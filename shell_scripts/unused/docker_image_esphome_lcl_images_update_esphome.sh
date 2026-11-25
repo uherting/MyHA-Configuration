@@ -1,5 +1,8 @@
 # this script updaates the local standalone ESPHome dashboard docker image
 
+echo "Please use the script 'espdash' instead. This script is deprecated and will be removed in future versions."
+exit 0
+
 BNAME=$(basename $0 .sh)
 DNAME=$(dirname $0)
 if [ "$DNAME" == "." ];then

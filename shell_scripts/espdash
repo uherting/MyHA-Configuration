@@ -1,0 +1,81 @@
+#!/bin/bash
+
+##########################################################################################
+#
+#  this script starts the ESPHome dashboard service or updates it
+#
+##########################################################################################
+
+BNAME=$(basename $0 .sh)
+DNAME=$(dirname $0)
+if [ "$DNAME" == "." ];then
+ DNAME=$(pwd)
+fi
+
+. ${DNAME}/scriptConfig
+# echo "BUILD_DIR_FOR_DOCKER=${BUILD_DIR_FOR_DOCKER}"
+
+# ------------------------------------------------------------------------
+# define usage function
+# ------------------------------------------------------------------------
+function usage {
+  echo "Usage: $0 [start|update]"
+  exit 1
+}
+
+# ------------------------------------------------------------------------
+# main script
+# ------------------------------------------------------------------------
+
+# check for correct number of arguments and valid argument
+if [ $# -ne 1 ]; then
+  usage
+fi
+if [ "$1" != "start" ] && [ "$1" != "update" ]; then
+  usage
+fi
+
+# now the "real" thing(TM)
+if [ "$1" == "start" ]; then
+  echo "Starting ESPHome dashboard service..."
+  # generated command first
+  #  docker run -d --name esphome-dashboard -p 6052:6052 esphome/esphome-dashboard:latest
+  USB_TO_TEST="/dev/ttyUSB0 /dev/ttyACM0"
+  ADDITIONAL_USB=""
+
+  for USB in ${USB_TO_TEST}; do
+    if [ -e ${USB} ]; then
+      ADDITIONAL_USB="${ADDITIONAL_USB} --device=${USB}"
+    fi
+  done
+
+    if [ "${ADDITIONAL_USB}" == "" ]; then
+      echo "No USB devices found. ESPHome dashboard will not be able to connect to any devices."
+    else
+      echo "Found USB devices: ${ADDITIONAL_USB}"
+    fi
+
+    # create a container and start it. if the container is stopped it will be removed (--rm)
+    sudo docker run --rm --net=host \
+      -v "${BUILD_DIR_FOR_DOCKER}":/config \
+      ${ADDITIONAL_USB} \
+      -it esphome/esphome
+  elif [ "$1" == "update" ]; then
+    echo "Updating ESPHome dashboard service..."
+    # generated command first
+    # docker pull esphome/esphome-dashboard:latest
+    # docker stop esphome-dashboard
+    # docker rm esphome-dashboard
+    # docker run -d --name esphome-dashboard -p 6052:6052 esphome/esphome-dashboard:latest
+    echo "Is the esphome dashboard container running? See the following output:"
+    sudo docker ps
+    echo "any running container has to be stopped."
+    echo "press STRC-c if any container shows up."
+    echo "in any other case press the enter key"
+    read -r c
+    echo "${c}"
+
+    # update the image to the latest version
+    sudo docker pull esphome/esphome:latest
+fi
+  
