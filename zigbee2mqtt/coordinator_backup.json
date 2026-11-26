@@ -4,7 +4,7 @@
     "version": 1,
     "source": "zigbee-herdsman@11.2.0",
     "internal": {
-      "date": "2026-11-20T15:55:09.607Z",
+      "date": "2026-11-25T17:52:34.358Z",
       "znpVersion": 1
     }
   },
@@ -25,7 +25,7 @@
   "network_key": {
     "key": "01030507090b0d0f00020406080a0c0d",
     "sequence_number": 0,
-    "frame_counter": 38340181
+    "frame_counter": 38542639
   },
   "devices": [
     {
@@ -35,7 +35,7 @@
       "link_key": {
         "key": "8345ed1f736f05910ca7305633d481cd",
         "rx_counter": 0,
-        "tx_counter": 671
+        "tx_counter": 682
       }
     },
     {
@@ -45,7 +45,7 @@
       "link_key": {
         "key": "39c9345633d481cdb62be91f736f0591",
         "rx_counter": 0,
-        "tx_counter": 2035
+        "tx_counter": 2046
       }
     },
     {
@@ -55,7 +55,7 @@
       "link_key": {
         "key": "e7ead8e18b11d5905c6e846e69cc9cd0",
         "rx_counter": 0,
-        "tx_counter": 0
+        "tx_counter": 11
       }
     },
     {
@@ -65,7 +65,7 @@
       "link_key": {
         "key": "fea763d3beaefc0cbe1ce78f314c2145",
         "rx_counter": 0,
-        "tx_counter": 2013
+        "tx_counter": 2024
       }
     },
     {
@@ -75,7 +75,7 @@
       "link_key": {
         "key": "57f0953ce4d94d3ad3ac1ade39900d81",
         "rx_counter": 0,
-        "tx_counter": 2013
+        "tx_counter": 2024
       }
     },
     {
@@ -85,7 +85,7 @@
       "link_key": {
         "key": "66523408c927b5442f128f8c95a85799",
         "rx_counter": 0,
-        "tx_counter": 2013
+        "tx_counter": 2024
       }
     },
     {
@@ -95,7 +95,7 @@
       "link_key": {
         "key": "4876cb210127b544013670a55da85799",
         "rx_counter": 0,
-        "tx_counter": 2013
+        "tx_counter": 2024
       }
     },
     {
@@ -105,7 +105,7 @@
       "link_key": {
         "key": "a21e54b009094c3440c31df0b28d10bb",
         "rx_counter": 0,
-        "tx_counter": 1848
+        "tx_counter": 1859
       }
     },
     {
@@ -115,7 +115,7 @@
       "link_key": {
         "key": "a83186a10005696813b5da2ee2d82028",
         "rx_counter": 0,
-        "tx_counter": 1848
+        "tx_counter": 1859
       }
     },
     {
@@ -125,7 +125,7 @@
       "link_key": {
         "key": "f68a857929a6f02979685830691d7475",
         "rx_counter": 0,
-        "tx_counter": 1848
+        "tx_counter": 1859
       }
     },
     {
@@ -135,7 +135,7 @@
       "link_key": {
         "key": "2bba360c0a094c34c9677f4cb18d10bb",
         "rx_counter": 0,
-        "tx_counter": 2013
+        "tx_counter": 2024
       }
     },
     {
@@ -145,7 +145,7 @@
       "link_key": {
         "key": "0a57f98eb227b5444317420aeea85799",
         "rx_counter": 26223030,
-        "tx_counter": 1871
+        "tx_counter": 1882
       }
     },
     {
@@ -155,7 +155,7 @@
       "link_key": {
         "key": "754e89bcdfaefc0c35f50de0504c2145",
         "rx_counter": 0,
-        "tx_counter": 1870
+        "tx_counter": 1881
       }
     },
     {
@@ -165,7 +165,7 @@
       "link_key": {
         "key": "169df7058527b5445fdd4c81d9a85799",
         "rx_counter": 0,
-        "tx_counter": 1870
+        "tx_counter": 1881
       }
     },
     {
@@ -175,7 +175,7 @@
       "link_key": {
         "key": "5d78293efd900d81d924a6dc20d94d3a",
         "rx_counter": 0,
-        "tx_counter": 1848
+        "tx_counter": 1859
       }
     },
     {
@@ -185,7 +185,7 @@
       "link_key": {
         "key": "9bc98d0e5ef4e411c7466fd317b45f95",
         "rx_counter": 0,
-        "tx_counter": 770
+        "tx_counter": 781
       }
     },
     {
@@ -200,7 +200,7 @@
       "link_key": {
         "key": "490c446e69b994ccf28818e18b64dd8c",
         "rx_counter": 0,
-        "tx_counter": 1430
+        "tx_counter": 1441
       }
     },
     {
@@ -210,7 +210,7 @@
       "link_key": {
         "key": "e5c8b829b9a85799ac8803ade527b544",
         "rx_counter": 0,
-        "tx_counter": 770
+        "tx_counter": 781
       }
     },
     {
@@ -220,7 +220,7 @@
       "link_key": {
         "key": "11cf2a94c6a85799588f91109a27b544",
         "rx_counter": 0,
-        "tx_counter": 770
+        "tx_counter": 781
       }
     },
     {
@@ -230,7 +230,7 @@
       "link_key": {
         "key": "15b9c755bfd82028ae3d9bda5d056968",
         "rx_counter": 0,
-        "tx_counter": 11
+        "tx_counter": 22
       }
     },
     {
@@ -240,7 +240,7 @@
       "link_key": {
         "key": "29738aee6427b5446033316a38a85799",
         "rx_counter": 0,
-        "tx_counter": 660
+        "tx_counter": 671
       }
     },
     {
@@ -250,7 +250,7 @@
       "link_key": {
         "key": "3bdfed6d34e9ded0e696add6b0b55132",
         "rx_counter": 0,
-        "tx_counter": 352
+        "tx_counter": 363
       }
     },
     {
@@ -260,7 +260,7 @@
       "link_key": {
         "key": "835cd995b3b551325e15992e37e9ded0",
         "rx_counter": 0,
-        "tx_counter": 132
+        "tx_counter": 143
       }
     },
     {
@@ -270,7 +270,7 @@
       "link_key": {
         "key": "5eb54bdd7927b54417f5f05925a85799",
         "rx_counter": 0,
-        "tx_counter": 132
+        "tx_counter": 143
       }
     },
     {
@@ -280,7 +280,7 @@
       "link_key": {
         "key": "1fbe6b20764c21455f05ef7cf9aefc0c",
         "rx_counter": 0,
-        "tx_counter": 33
+        "tx_counter": 44
       }
     },
     {
@@ -290,7 +290,7 @@
       "link_key": {
         "key": "b1ef958cdab551326ca6d5375ee9ded0",
         "rx_counter": 0,
-        "tx_counter": 33
+        "tx_counter": 44
       }
     },
     {
@@ -300,7 +300,7 @@
       "link_key": {
         "key": "dffe67d023d94d3a5ba2e832fe900d81",
         "rx_counter": 0,
-        "tx_counter": 11
+        "tx_counter": 22
       }
     },
     {
@@ -310,17 +310,17 @@
       "link_key": {
         "key": "9f1875e34ea85799d658ce671227b544",
         "rx_counter": 0,
-        "tx_counter": 33
+        "tx_counter": 44
       }
     },
     {
       "nwk_address": "e5bd",
       "ieee_address": "a4c1386544d8ad1c",
-      "is_child": true,
+      "is_child": false,
       "link_key": {
         "key": "684d39c8fb094c348a907088408d10bb",
         "rx_counter": 0,
-        "tx_counter": 33
+        "tx_counter": 44
       }
     },
     {
@@ -330,7 +330,7 @@
       "link_key": {
         "key": "aa8f7af61cd82028110b2679fe056968",
         "rx_counter": 0,
-        "tx_counter": 0
+        "tx_counter": 11
       }
     },
     {
@@ -340,7 +340,7 @@
       "link_key": {
         "key": "d8366324514c2145988de778deaefc0c",
         "rx_counter": 0,
-        "tx_counter": 33
+        "tx_counter": 44
       }
     },
     {
@@ -350,7 +350,7 @@
       "link_key": {
         "key": "1e3b3332da031763fce67a7261874bec",
         "rx_counter": 0,
-        "tx_counter": 33
+        "tx_counter": 44
       }
     },
     {
@@ -360,7 +360,7 @@
       "link_key": {
         "key": "aa79e7cce5f4e411f6f60511acb45f95",
         "rx_counter": 0,
-        "tx_counter": 33
+        "tx_counter": 44
       }
     },
     {
@@ -370,7 +370,7 @@
       "link_key": {
         "key": "08ffe1eb468d10bbea22a8abfd094c34",
         "rx_counter": 0,
-        "tx_counter": 11
+        "tx_counter": 22
       }
     },
     {
@@ -380,7 +380,7 @@
       "link_key": {
         "key": "a237901346900d81266b1ff19bd94d3a",
         "rx_counter": 0,
-        "tx_counter": 11
+        "tx_counter": 22
       }
     },
     {
@@ -390,7 +390,7 @@
       "link_key": {
         "key": "66474d2823a857992f07f6ac7f27b544",
         "rx_counter": 0,
-        "tx_counter": 11
+        "tx_counter": 22
       }
     },
     {
@@ -400,7 +400,7 @@
       "link_key": {
         "key": "46228303d38d10bba4ffca4368094c34",
         "rx_counter": 0,
-        "tx_counter": 11
+        "tx_counter": 22
       }
     },
     {
@@ -410,7 +410,7 @@
       "link_key": {
         "key": "9b86c487294c2145db3d40dba6aefc0c",
         "rx_counter": 0,
-        "tx_counter": 11
+        "tx_counter": 22
       }
     },
     {
@@ -420,7 +420,7 @@
       "link_key": {
         "key": "569c483b03094c34b441017bb88d10bb",
         "rx_counter": 0,
-        "tx_counter": 0
+        "tx_counter": 11
       }
     }
   ]
