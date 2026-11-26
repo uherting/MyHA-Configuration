@@ -138,7 +138,8 @@ sensor:
   - <<: !include conf/sensor/l2kitchen01/l2kitchen01_env01.yaml
   - <<: !include conf/sensor/l2kitchen01/l2kitchen01_env10.yaml
   - <<: !include conf/common/sensor/veml7700_standard_long.yaml
-  - <<: !include conf/common/sensor/vl53L0x_single.yaml
+  # - <<: !include conf/common/sensor/vl53L0x_single.yaml
+  - <<: !include conf/sensor/l2kitchen01/vl53L0x_single.yaml
   # - <<: !include conf/common/sensor/vl53L0x_single_long_distance.yaml
   # - <<: !include conf/common/sensor/bh1750_01.yaml
   # - <<: !include conf/common/sensor/dht_esp8266_01.yaml
