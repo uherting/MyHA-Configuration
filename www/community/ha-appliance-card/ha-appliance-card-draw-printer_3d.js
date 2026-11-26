@@ -1,6 +1,9 @@
 // Built by tools/build.mjs from the files of src/: edit those, not this file.
 // The printer_3d drawing and its CSS, loaded by the card the first time it shows one.
-export default function defineDrawing({ BATTERY_LAYOUTS, CAMERA_LAYOUTS, CO2_ALERT, CO2_COLORS, CO2_WARN, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FR3, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHELTER_COLORS, SOLAR_LAYOUTS, T, TOASTER_LAYOUTS, TREE_PALETTES, co2LevelOf, esc, ntFlake, ntTint, numberOrNull, shdBlur, t, thsColor, zoneColumns }) {
+export default function defineDrawing(deps) {
+// A page still running the card of an earlier release: an arrow to reload.
+if (!deps || deps.__v !== "5.1.1") return { draw: () => '<div class="machine" style="display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.5">\u21bb</div>', css: "" };
+let { ARC_BUTTONS, ARC_COLORS, BATTERY_LAYOUTS, CAMERA_LAYOUTS, CHARGER_MODES, CO2_ALERT, CO2_COLORS, CO2_WARN, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FT_FLAVORS, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHELTER_COLORS, SOLAR_LAYOUTS, T, TOASTER_LAYOUTS, TREE_PALETTES, co2LevelOf, esc, ntTint, numberOrNull, t, thsColor, zoneColumns } = deps;
 // Height of a finished part on the drawing, in pixels.
 const P3_PART_MAX = 40;
 // The printers drawn after real ones (#93). All in one 120 x 135 box, 0.8 px to
@@ -111,11 +114,11 @@ const P3_BODY = {
   bambu_a: { left: 8, right: 88, top: 13.6, bottom: 96.8, inlet: 16 },
   elegoo_n: { left: 8, right: 88, top: 15.2, bottom: 98.7, inlet: 16 },
 };
-function p3Spool(cx, cy, r, s) {
+function p3Spool(cx, cy, r, s, ccw) {
   if (s.empty) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#1b1e22" stroke="#59606a" stroke-width=".7" stroke-dasharray="1.8 1.8"/><circle cx="${cx}" cy="${cy}" r="${r * .26}" fill="#3a4046"/>`;
   const spokes = [0, 120, 240].map((a) => `<rect x="${cx - r * .04}" y="${cy - r * .24}" width="${r * .08}" height="${r * .24}" fill="#7d848c" transform="rotate(${a} ${cx} ${cy})"/>`).join("");
   const rings = [.82, .66, .5].map((k) => `<circle cx="${cx}" cy="${cy}" r="${r * k}" fill="none" stroke="#000" stroke-opacity=".13" stroke-width="${Math.max(.4, r * .03)}"/>`).join("");
-  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#2a2e33"/><circle cx="${cx}" cy="${cy}" r="${r * .91}" fill="${esc(s.color)}"/>${rings}<circle cx="${cx}" cy="${cy}" r="${r * .34}" fill="#eef0f2" stroke="#9aa1a8" stroke-width=".4"/><g class="${s.on ? "p3a-turn" : ""}">${spokes}<circle cx="${cx}" cy="${cy}" r="${r * .3}" fill="none"/></g><circle cx="${cx}" cy="${cy}" r="${r * .09}" fill="#5a6168"/>${s.on ? `<circle class="p3a-on" cx="${cx}" cy="${cy + r + 1.9}" r="1.1"/>` : ""}`;
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#2a2e33"/><circle cx="${cx}" cy="${cy}" r="${r * .91}" fill="${esc(s.color)}"/>${rings}<circle cx="${cx}" cy="${cy}" r="${r * .34}" fill="#eef0f2" stroke="#9aa1a8" stroke-width=".4"/><g class="${s.on ? `p3a-turn${ccw ? " p3a-ccw" : ""}` : ""}">${spokes}<circle cx="${cx}" cy="${cy}" r="${r * .3}" fill="none"/></g><circle cx="${cx}" cy="${cy}" r="${r * .09}" fill="#5a6168"/>${s.on ? `<circle class="p3a-on" cx="${cx}" cy="${cy + r + 1.9}" r="1.1"/>` : ""}`;
 }
 // A filament box (#93): on top of the printer, or beside it with a tube that
 // rises beside the body, passes over its roof and comes down into a coupler.
@@ -136,7 +139,11 @@ function p3AmsParts(p, body) {
   } else {
     const cols = n === 1 ? 1 : 2, rows = Math.ceil(n / cols), w = cols * 24 + 4, h = rows * 24 + 8, r = 10.6;
     const x = body.right + 6, y = body.bottom - h;
-    const slots = a.slots.map((s, i) => p3Spool(x + 14 + (i % cols) * 24, y + 14 + Math.floor(i / cols) * 24, r, s)).join("");
+    // Elegoo's CANVAS numbers its trays round the box: 1 and 2 down the left,
+    // 3 and 4 back up the right (1 4 over 2 3), the left spools unwinding
+    // anticlockwise and the right ones clockwise.
+    const at = (i) => (cols === 2 && n > 2 ? (i < rows ? [0, i] : [1, n - 1 - i]) : [i % cols, Math.floor(i / cols)]);
+    const slots = a.slots.map((s, i) => { const [c, rw] = at(i); return p3Spool(x + 14 + c * 24, y + 14 + rw * 24, r, s, cols === 2 && c === 0); }).join("");
     const sx = x + w / 2, cy = body.top - 24;
     const path = `M${sx} ${y - 2} C${sx} ${cy},${ix + 6} ${cy},${ix} ${body.top - 1}`;
     const fil = a.active ? `<path d="${path}" fill="none" stroke="${esc(a.active.color)}" stroke-width="1.2"/><path class="p3a-flow" d="${path}" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round"/>` : "";
@@ -296,6 +303,7 @@ css: (color) => `
         .p3a-on { fill: #2ecc71; }
         .p3a-turn { transform-box: fill-box; transform-origin: 50% 50%; }
         .machine.moving .p3a-turn { animation: p3r-fan 2.4s linear infinite; animation-delay: var(--anim-offset, 0s); }
+        .machine.moving .p3a-turn.p3a-ccw { animation-direction: reverse; }
         .p3a-flow { stroke-dasharray: 2 10; }
         .machine.moving .p3a-flow { animation: p3a-flow 1.2s linear infinite; animation-delay: var(--anim-offset, 0s); }
         @keyframes p3a-flow { to { stroke-dashoffset: -12; } }
