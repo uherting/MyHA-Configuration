@@ -1,0 +1,18 @@
+##########################################################################################
+# Scenes
+##########################################################################################
+
+#scene:
+- name: "Good night"
+  id: "cb29db60-7e38-4f06-ba91-326ad5dc0991"
+  icon: mdi:weather-night
+  entities:
+    switch.l2storage01_spy_mode: "off"
+    switch.l2storage01_l2_kitchen01_ssr_09: "off"
+    switch.l2kitchen01_ssr_01: "off"
+    switch.l2storage01_ssr_01: "off"
+    switch.zb_plug_l2_lounge_light_corner: "off"
+    switch.zb_plug_l2_lounge_tv: "off"
+    switch.zb_plug_l2_kitchen_microwave: "off"
+    switch.zb_plug_l2_kitchen_kettle: "off"
+    switch.zb_plug_l2_kitchen_coffeemachine: "off"
