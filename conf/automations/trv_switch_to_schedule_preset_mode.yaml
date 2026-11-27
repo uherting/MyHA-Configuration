@@ -16,18 +16,26 @@
   initial_state: true
   # --------------------- TRIGGER ---------------------
   triggers:
+    # execute at 8pm or if any of the TRVs is heating for more than 5 minutes
     - trigger: time
       at: "20:00:00"
+    - trigger: state
+      entity_id:
+        - climate.zb_trv_kitchen_l2
+        - climate.zb_trv_lounge_l2
+        - climate.zb_trv_bedroom_l2
+      attribute: hvac_action
+      to: "heating"
+      for: "00:05:00"
   # -------------------- CONDITIONS -------------------
-  condition: []
+  condition:
+    - alias: "Allowing the switching of trv preset mode based on enable switch"
+      condition: state
+      entity_id: input_boolean.trv_enable_preset_mode_switching
+      state: "on"
   # --------------------- ACTIONS ---------------------
   actions:
     # ------------- TRV SETTING preset_mode ----------
-    - action: climate.set_preset_mode
-      target:
-        entity_id: climate.zb_trv_bedroom_l2
-      data:
-        preset_mode: "schedule"
     - action: climate.set_preset_mode
       target:
         entity_id: climate.zb_trv_kitchen_l2
@@ -36,6 +44,11 @@
     - action: climate.set_preset_mode
       target:
         entity_id: climate.zb_trv_lounge_l2
+      data:
+        preset_mode: "schedule"
+    - action: climate.set_preset_mode
+      target:
+        entity_id: climate.zb_trv_bedroom_l2
       data:
         preset_mode: "schedule"
 # ############################################################
