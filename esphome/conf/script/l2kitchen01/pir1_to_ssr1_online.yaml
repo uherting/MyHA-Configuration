@@ -8,7 +8,9 @@
     mode: restart
     then:
       # ESP_LOGD("binary_sensor", "l2kitchen01: PIR #01 detected motion, switching SSR01 on.");
+      - switch.turn_on: ${ssr01_id}
       - delay: !secret DELAY_02MIN
+      - switch.turn_off: ${ssr01_id}
       # ESP_LOGD("binary_sensor", "l2kitchen01: switching SSR01 off.");
 
 ####################################################################

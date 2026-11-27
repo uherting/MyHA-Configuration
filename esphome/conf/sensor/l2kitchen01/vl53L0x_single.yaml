@@ -26,12 +26,24 @@
       then:
         - if:
             condition:
-              lambda: 'return (id($vl53l0x_01_id).state > 0.30) && (id($vl53l0x_01_id).state < 0.7);'
+              lambda: 'return (id($vl53l0x_01_id).state > 0.30) && (id($vl53l0x_01_id).state < 0.6);'
             then:
               - homeassistant.action:
                   action: switch.turn_on
                   data:
                     entity_id: switch.zb_plug_l2_kitchen_microwave
+        - if:
+            condition:
+              lambda: 'return (id($vl53l0x_01_id).state > 0.75);'
+            then:
+              - homeassistant.action:
+                  action: switch.turn_on
+                  data:
+                    entity_id: switch.zb_plug_l2_kitchen_kettle
+              - homeassistant.action:
+                  action: switch.turn_on
+                  data:
+                    entity_id: switch.zb_plug_l2_kitchen_coffeemachine
 ####################################################################
 # EOF
 ####################################################################
