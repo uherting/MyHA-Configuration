@@ -54,6 +54,7 @@ from homeassistant.util import dt as dt_util
 from vtherm_api import ValveCommand, ValveCommandCause
 from vtherm_api.log_collector import get_vtherm_logger
 from .opening_degree_algorithm import OpeningClosingDegreeCalculation
+from .commons import round_to_nearest
 
 
 from .const import *  # pylint: disable=wildcard-import, unused-wildcard-import
@@ -129,6 +130,11 @@ class UnderlyingEntity:
     def entity_id(self):
         """The entity id represented by this class"""
         return self._entity_id
+
+    @property
+    def last_command_sent_datetime(self) -> datetime:
+        """Return the time of the last successfully sent command."""
+        return self._last_command_sent_datetime
 
     @property
     def power_reservation_key(self) -> str:
@@ -582,6 +588,7 @@ class UnderlyingSwitch(UnderlyingEntity):
                 self._thermostat.power_manager.sub_power_consumption_to_central_power_manager(self.power_reservation_key)
                 _LOGGER.debug("%s - Sending command %s with data=%s", self, command, data)
                 await self._hass.services.async_call(self._domain, command, data)
+                self._last_command_sent_datetime = self._thermostat.now
                 self._is_on_part_running = False
                 self._keep_alive.set_async_action(self._keep_alive_callback)
             except Exception:
@@ -599,7 +606,10 @@ class UnderlyingSwitch(UnderlyingEntity):
 
         if not await self.check_overpowering():
             self._thermostat.requested_state.force_changed()
-            await self._thermostat.update_states(force=True)
+            if self._thermostat.proportional_function == PROPORTIONAL_FUNCTION_TPI:
+                await self._thermostat.update_states(force=True, _control_heating=False)
+            else:
+                await self._thermostat.update_states(force=True)
             return False
 
         command = self._on_command.get("command")
@@ -609,6 +619,7 @@ class UnderlyingSwitch(UnderlyingEntity):
                 self._thermostat.power_manager.add_power_consumption_to_central_power_manager(self.power_reservation_key)
                 _LOGGER.debug("%s - Sending command %s with data=%s", self, command, data)
                 await self._hass.services.async_call(self._domain, command, data)
+                self._last_command_sent_datetime = self._thermostat.now
                 self._is_on_part_running = True
                 self._keep_alive.set_async_action(self._keep_alive_callback)
                 return True
@@ -663,6 +674,14 @@ class UnderlyingSwitch(UnderlyingEntity):
             if self._thermostat.hvac_mode == HVACMode.OFF:
                 _LOGGER.debug(
                     "%s - Skipping switch ON repair because thermostat HVAC mode is OFF (expected=%s, observed=%s)",
+                    self,
+                    should_be_on,
+                    is_on,
+                )
+                return False
+            if self._thermostat.on_percent == 0:
+                _LOGGER.debug(
+                    "%s - Skipping switch ON repair because thermostat demand is zero (expected=%s, observed=%s)",
                     self,
                     should_be_on,
                     is_on,
@@ -1079,6 +1098,9 @@ class UnderlyingClimate(UnderlyingEntity):
         """Get the last send temperature. None if no temperature have been sent yet"""
         return self._last_sent_temperature
 
+    def mark_temperature_as_sent(self, temperature: float):
+        self._last_sent_temperature = temperature
+
     @property
     def hvac_action(self) -> HVACAction | None:
         """Get the hvac action of the underlying"""
@@ -1191,17 +1213,17 @@ class UnderlyingClimate(UnderlyingEntity):
         return self.get_underlying_attribute("temperature_unit") or UnitOfTemperature.CELSIUS
 
     @property
-    def min_temp(self) -> str:
+    def min_temp(self) -> float | None:
         """Get the min_temp"""
         return self.get_underlying_attribute(ATTR_MIN_TEMP)
 
     @property
-    def max_temp(self) -> str:
+    def max_temp(self) -> float | None:
         """Get the max_temp"""
         return self.get_underlying_attribute(ATTR_MAX_TEMP)
 
     @property
-    def target_temperature_step(self) -> float:
+    def target_temperature_step(self) -> float | None:
         """Get the target_temperature_step"""
         return self.get_underlying_attribute(ATTR_TARGET_TEMP_STEP)
 
@@ -1253,11 +1275,7 @@ class UnderlyingClimate(UnderlyingEntity):
 
     @overrides
     def clamp_sent_value(self, value) -> float:
-        """Try to adapt the target temp value to the min_temp / max_temp found
-        in the underlying entity (if any)"""
-        min_val = None
-        max_val = None
-
+        """Adapt the target temperature to the device's setpoint step and bounds."""
         if not self.is_initialized:
             raise RuntimeError(f"{self} - cannot cap sent value because underlying is not initialized")
             # return value
@@ -1267,18 +1285,22 @@ class UnderlyingClimate(UnderlyingEntity):
         # because HA's climate component normalizes them via show_temp() before storing.
         # No unit conversion is needed here.
 
-        if self.min_temp is not None:
-            min_val = self.min_temp
-            max_val = self.max_temp
+        min_val = self.min_temp
+        max_val = self.max_temp
+        new_value = self.adapt_to_device_step(value)
 
-            new_value = max(min_val, min(value, max_val))
-        else:
-            _LOGGER.debug("%s - no min and max attributes on underlying", self)
-            new_value = value
+        if min_val is not None:
+            new_value = max(min_val, new_value)
+        if max_val is not None:
+            max_step_value = self.adapt_to_device_step(max_val)
+            step = self.target_temperature_step
+            if max_step_value > max_val and step is not None:
+                max_step_value = round(max_step_value - step, 6)
+            new_value = min(new_value, max_step_value)
 
         if new_value != value:
             _LOGGER.info(
-                "%s - Target temp have been updated due min, max of the underlying entity. new_value=%.0f value=%.0f min=%.0f max=%.0f",
+                "%s - Target temperature adapted to device constraints. new_value=%s value=%s min=%s max=%s",
                 self,
                 new_value,
                 value,
@@ -1287,6 +1309,14 @@ class UnderlyingClimate(UnderlyingEntity):
             )
 
         return new_value
+
+    def adapt_to_device_step(self, value: float) -> float:
+        """Round to the device's step relative to its minimum temperature, if known."""
+        step = self.target_temperature_step
+        if step is None or not math.isfinite(step) or step <= 0:
+            return value
+        base = self.min_temp or 0.0
+        return round(base + round_to_nearest(value - base, step), 6)
 
     def set_min_max_step_sync_entity(
         self,
@@ -1314,13 +1344,6 @@ class UnderlyingClimate(UnderlyingEntity):
             return False
 
         if str(expected_hvac_mode) == str(under_hvac_mode):
-            return False
-
-        if self._thermostat.now < self._last_command_sent_datetime + timedelta(seconds=resend_delay_sec):
-            _LOGGER.debug(
-                "%s - Skipping climate state repair while waiting for the last command to be applied",
-                self,
-            )
             return False
 
         # Only count a repair if something has really been sent
@@ -1604,13 +1627,6 @@ class UnderlyingValve(UnderlyingEntity):
         _LOGGER.debug("%s - Checking if underlying valve state needs repair. expected=%s, current=%s", self, expected_opening, current)
 
         if abs(current - expected_opening) <= 0.5:
-            return False
-
-        if self._thermostat.now < self._last_command_sent_datetime + timedelta(seconds=resend_delay_sec):
-            _LOGGER.debug(
-                "%s - Skipping valve state repair while waiting for the last command to be applied",
-                self,
-            )
             return False
 
         await self.send_percent_open(cause=ValveCommandCause.REPAIR)

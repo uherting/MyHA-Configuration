@@ -24,6 +24,7 @@ from .const import (
     ALL_AREAS_IDENTIFIER,
     CONF_AREA_ID,
     CONF_AREAS,
+    CONF_CLOSED_DOOR_HOLD,
     CONF_DECAY_ENABLED,
     CONF_DECAY_HALF_LIFE,
     CONF_MIN_PRIOR_OVERRIDE,
@@ -74,6 +75,7 @@ SETTABLE_AREA_OPTIONS: dict[str, Any] = {
     ),
     CONF_MIN_PRIOR_OVERRIDE: vol.Coerce(float),
     CONF_WASP_ENABLED: cv.boolean,
+    CONF_CLOSED_DOOR_HOLD: cv.boolean,
 }
 
 
@@ -161,7 +163,7 @@ def _collect_likelihood_data(area: Area) -> dict[str, dict[str, Any]]:
                 # Handle case where iteration fails (e.g. non-iterable Mock)
                 active_range_val = None
 
-        raw_data = {
+        raw_data: dict[str, Any] = {
             "type": entity.type.input_type.value,
             "weight": entity.type.weight,
             "prob_given_true": prob_given_true,  # Runtime calculated value
@@ -250,6 +252,8 @@ async def _run_analysis(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any
         all_areas_data = {}
         for area_name_item in coordinator.get_area_names():
             area = coordinator.get_area(area_name_item)
+            if area is None:
+                continue
             all_areas_data[area_name_item] = _build_analysis_data(
                 hass, area, area_name_item
             )
@@ -272,7 +276,7 @@ async def _export_config(hass: HomeAssistant, call: ServiceCall) -> dict[str, An
     The areas are read from their config subentries, which is where they have
     lived since CONF_VERSION 19; an entry that still carries the legacy list
     (one that has not been migrated yet) is read from that instead. The
-    export is what users paste into bug reports and the simulator, so it has
+    export is what users paste into bug reports, so it has
     to describe the whole instance either way.
     """
     try:

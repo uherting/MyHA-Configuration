@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import calendar
-from collections.abc import Awaitable
-from datetime import datetime, timedelta
+from collections.abc import Coroutine, Sequence
+from datetime import date, datetime, timedelta
 import logging
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -41,7 +41,8 @@ from ..db.utils import (
 from ..time_utils import ensure_utc_datetime, to_local, to_utc
 from ..utils import format_area_names
 from .entity import entity_signature, ground_truth_signature
-from .online_prior import is_stale
+from .entity_type import BINARY_INPUT_TYPES, NUMERIC_INPUT_TYPES
+from .online_prior import OnlinePriorEstimator, is_stale
 from .prior import DEFAULT_SLOT_MINUTES, Prior
 from .types import ZonePriors
 
@@ -91,7 +92,9 @@ async def run_full_analysis(
     cancelled = False
     total_steps = 14
 
-    async def _run_step(step_num: int, step_name: str, coro: Awaitable[None]) -> None:
+    async def _run_step(
+        step_num: int, step_name: str, coro: Coroutine[Any, Any, object]
+    ) -> None:
         """Run a single analysis step with timing and error tracking."""
         nonlocal cancelled
         # Skip remaining steps once HA has signalled shutdown — the inner
@@ -251,12 +254,21 @@ async def _run_health_check_and_prune(coordinator: AreaOccupancyCoordinator) -> 
 async def _run_sensor_health_check(coordinator: AreaOccupancyCoordinator) -> None:
     """Check per-entity sensor health for every area (repairs pipeline)."""
     if not coordinator.integration_config.health_enabled:
+        coordinator.sensor_health_repairs.clear()
         for area in coordinator.areas.values():
             area.health_monitor.clear_all_issues()
             for entity in area.entities.entities.values():
                 entity.stuck_since = None
         return
     away_entity = coordinator.integration_config.away_mode_entity
+    # Know every sensor's rooms before publishing the first finding: an
+    # Ignore saved under a later room's legacy repair ID applies everywhere.
+    for area in coordinator.areas.values():
+        coordinator.sensor_health_repairs.register_area(
+            area.config.area_id or area.area_name,
+            area.area_name,
+            set(area.entities.entity_ids),
+        )
     for area in coordinator.areas.values():
         excluded = set()
         if area.wasp_entity_id:
@@ -307,6 +319,53 @@ async def _run_transition_learning(coordinator: AreaOccupancyCoordinator) -> Non
     )
 
 
+def _db_occupied_seconds(
+    coordinator: AreaOccupancyCoordinator, area_name: str, day: str
+) -> tuple[float, float]:
+    """Return the DB's occupied seconds within a local day, and its length."""
+    start = to_utc(dt_util.start_of_local_day(date.fromisoformat(day)))
+    end = to_utc(
+        dt_util.start_of_local_day(date.fromisoformat(day) + timedelta(days=1))
+    )
+    intervals = coordinator.db.get_occupied_intervals(
+        area_name=area_name, start_time=start
+    )
+    occupied = intersect_intervals(
+        merge_overlapping_intervals(
+            [(ensure_utc_datetime(a), ensure_utc_datetime(b)) for a, b in intervals]
+        ),
+        [(start, end)],
+    )
+    return (
+        sum((b - a).total_seconds() for a, b in occupied),
+        (end - start).total_seconds(),
+    )
+
+
+async def _compare_online_days(
+    coordinator: AreaOccupancyCoordinator,
+    area_name: str,
+    estimator: OnlinePriorEstimator,
+    now: datetime,
+) -> None:
+    """Compare each completed day's live occupied time with the DB's."""
+    for day in estimator.days_to_compare(now):
+        db_seconds, day_seconds = await coordinator.hass.async_add_executor_job(
+            _db_occupied_seconds, coordinator, area_name, day
+        )
+        entry = estimator.record_day(day, db_seconds, day_seconds)
+        _LOGGER.debug(
+            "Online prior (shadow) for area %s, %s: online=%ds db=%ds "
+            "diff=%+.4f partial=%s",
+            area_name,
+            day,
+            entry["online_seconds"],
+            entry["db_seconds"],
+            entry["diff"],
+            entry["partial"],
+        )
+
+
 async def _run_shadow_metrics(coordinator: AreaOccupancyCoordinator) -> None:
     """Score each area's probability stream against ground truth (#499).
 
@@ -319,27 +378,43 @@ async def _run_shadow_metrics(coordinator: AreaOccupancyCoordinator) -> None:
     from .metrics import (  # noqa: PLC0415
         ACCURACY_MIN_CLASS_SECONDS,
         compute_accuracy_metrics,
+        tally_by_day,
     )
 
     now = dt_util.utcnow()
     window_start = now - timedelta(hours=ACCURACY_WINDOW_HOURS)
     for area_name in coordinator.areas:
-        samples = [
-            s
-            for s in coordinator.accuracy_samples_for(area_name)
-            if s.timestamp >= window_start
-        ]
+        buffered = coordinator.accuracy_samples_for(area_name)
+        samples = [s for s in buffered if s.timestamp >= window_start]
         if not samples:
             continue
+        # Ticks not yet in the daily tallies: those since the last batch
+        # ended (it ends on a tick it doesn't score, which starts this one).
+        scored_until = coordinator.accuracy_scored_until(area_name)
+        unscored = [
+            s for s in buffered if scored_until is None or s.timestamp >= scored_until
+        ]
+        since = min(window_start, unscored[0].timestamp) if unscored else window_start
         intervals = await coordinator.hass.async_add_executor_job(
-            lambda name=area_name: coordinator.db.get_occupied_intervals(
-                area_name=name, start_time=window_start
+            lambda name=area_name, since=since: coordinator.db.get_occupied_intervals(
+                area_name=name, start_time=since
             )
         )
         metrics = compute_accuracy_metrics(
             samples, intervals, min_class_seconds=ACCURACY_MIN_CLASS_SECONDS
         )
         coordinator.set_accuracy_metrics(area_name, metrics)
+        if len(unscored) >= 2:
+            coordinator.add_accuracy_tallies(
+                area_name,
+                tally_by_day(
+                    unscored,
+                    intervals,
+                    lambda ts: to_local(ts).date().isoformat(),
+                    score_last=False,
+                ),
+                scored_until=unscored[-1].timestamp,
+            )
 
         # Learned-fusion shadow update (#501): one gradient pass over the
         # same window's fusion ticks against the SAME ground-truth
@@ -372,6 +447,9 @@ async def _run_shadow_metrics(coordinator: AreaOccupancyCoordinator) -> None:
                 for entity_id, entity in area.entities.entities.items()
             }
             learner = coordinator.ensure_fusion_learner(area_name)
+            # Score first, so each tick is predicted by weights that have
+            # not trained on it yet.
+            learner.score(fusion_ticks, intervals, defaults, area.config.threshold)
             consumed = learner.update(fusion_ticks, intervals, defaults)
             _LOGGER.debug(
                 "Fusion (shadow) for area %s: consumed=%d total_samples=%d "
@@ -410,7 +488,9 @@ async def _run_shadow_metrics(coordinator: AreaOccupancyCoordinator) -> None:
             continue
         # Statistics gathered under another sensor set (or before a DB
         # reset) would never line up with the DB again: start them over.
-        signature = ground_truth_signature(area.entities.entities)
+        signature = ground_truth_signature(
+            area.entities.entities, area.config.sensors.motion_timeout
+        )
         db_first_seen = None
         if estimator.state.config_signature is None:
             db_first_seen = await coordinator.hass.async_add_executor_job(
@@ -425,6 +505,7 @@ async def _run_shadow_metrics(coordinator: AreaOccupancyCoordinator) -> None:
             coordinator.reset_online_prior(area_name, signature)
             continue
         estimator.state.config_signature = signature
+        await _compare_online_days(coordinator, area_name, estimator, now)
         online = estimator.prior(now)
         if online is None:
             continue
@@ -482,9 +563,29 @@ async def _run_shadow_metrics(coordinator: AreaOccupancyCoordinator) -> None:
             buckets_compared,
             estimator.observed_days(now),
         )
+    # Shadow likelihoods (#603): compare with what the database taught each
+    # sensor, and fold the day's worst gap into the switch-over streak.
+    today = to_local(now).date().isoformat()
+    for area_name, area in coordinator.areas.items():
+        shadow = coordinator.likelihood_shadow_for(area_name)
+        if shadow is None:
+            continue
+        shadow.forget_others(set(area.entities.entities))
+        result = shadow.compare(db_likelihoods(area))
+        shadow.record_divergence(today, result["max_diff"])
+    transitions = coordinator.transition_shadow
+    transitions.record_divergence(
+        today, transitions.compare(coordinator.db_transition_counts())["max_diff"]
+    )
+    await coordinator.async_save_transition_shadow()
+    await coordinator.async_save_likelihood_shadow()
     await coordinator.async_save_online_priors()
     await coordinator.async_save_accuracy_history()
     await coordinator.async_save_away_shadow()
+    await coordinator.async_save_ground_truth()
+    await coordinator.async_save_door_holds()
+    await coordinator.async_save_continuity()
+    await coordinator.async_save_shower_shadow()
     await coordinator.async_save_fusion_state()
 
 
@@ -501,6 +602,7 @@ async def _run_pipeline_health_check(
     to keep the orchestrator's complexity inside ruff's threshold.
     """
     if not coordinator.integration_config.health_enabled:
+        coordinator.sensor_health_repairs.clear()
         for area in coordinator.areas.values():
             area.health_monitor.clear_all_issues()
         return
@@ -592,12 +694,42 @@ async def start_prior_analysis(
     await coordinator.hass.async_add_executor_job(prior.load_time_priors)
 
 
+def db_likelihoods(area: Area) -> dict[str, dict[str, float]]:
+    """What the database-driven analysis has taught each sensor (#603).
+
+    Binary sensors: ``p_true``/``p_false`` once analysed without error.
+    Numeric sensors: the Gaussian means and deviations and the Pearson
+    coefficient. The baseline the shadow likelihoods are compared against.
+    """
+    values: dict[str, dict[str, float]] = {}
+    for entity_id, entity in area.entities.entities.items():
+        input_type = entity.type.input_type
+        if input_type in BINARY_INPUT_TYPES:
+            if entity.analysis_error is None:
+                values[entity_id] = {
+                    "p_true": entity.prob_given_true,
+                    "p_false": entity.prob_given_false,
+                }
+        elif input_type in NUMERIC_INPUT_TYPES:
+            params = entity.learned_gaussian_params
+            coefficient = entity.correlation_coefficient
+            if params is not None and coefficient is not None:
+                values[entity_id] = {
+                    "mean_occupied": params.mean_occupied,
+                    "std_occupied": params.std_occupied,
+                    "mean_unoccupied": params.mean_unoccupied,
+                    "std_unoccupied": params.std_unoccupied,
+                    "correlation": coefficient,
+                }
+    return values
+
+
 def observed_coverage(
     observed: list[tuple[datetime, datetime]],
     occupied: list[tuple[datetime, datetime]],
     period_start: datetime,
     period_end: datetime,
-    excluded: list[tuple[datetime, datetime]] = (),
+    excluded: Sequence[tuple[datetime, datetime]] = (),
 ) -> tuple[list[tuple[datetime, datetime]], list[tuple[datetime, datetime]]]:
     """The time a prior should learn from, and the occupied part of it (#574).
 
@@ -749,7 +881,7 @@ def compute_zone_priors(
     period_start: datetime,
     period_end: datetime,
     member_observed: list[list[tuple[datetime, datetime]]] | None = None,
-    excluded: list[tuple[datetime, datetime]] = (),
+    excluded: Sequence[tuple[datetime, datetime]] = (),
 ) -> ZonePriors | None:
     """Priors for an aggregate zone from the union of its rooms' intervals.
 

@@ -2,8 +2,8 @@
 // The lamp drawing and its CSS, loaded by the card the first time it shows one.
 export default function defineDrawing(deps) {
 // A page still running the card of an earlier release: an arrow to reload.
-if (!deps || deps.__v !== "5.5.0") return { draw: () => '<div class="machine" style="display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.5">\u21bb</div>', css: "" };
-let { ARC_BUTTONS, ARC_COLORS, BATTERY_LAYOUTS, CAMERA_LAYOUTS, CHARGER_MODES, CO2_ALERT, CO2_COLORS, CO2_WARN, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FT_FLAVORS, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHELTER_COLORS, SOLAR_LAYOUTS, T, TOASTER_LAYOUTS, TREE_PALETTES, co2LevelOf, esc, ntTint, numberOrNull, t, thsColor, zoneColumns } = deps;
+if (!deps || deps.__v !== "5.16.0") return { draw: () => '<div class="machine" style="display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.5">\u21bb</div>', css: "" };
+let { ARC_BUTTONS, ARC_COLORS, BATTERY_LAYOUTS, CAMERA_LAYOUTS, CHARGER_MODES, CO2_ALERT, CO2_COLORS, CO2_WARN, CONVECTOR_LAYOUTS, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FT_FLAVORS, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHELTER_COLORS, SOFA_COLORS, SOLAR_LAYOUTS, STAIR_MATERIALS, T, TOASTER_LAYOUTS, TREE_PALETTES, VEHICLE_COLORS, co2LevelOf, esc, ntTint, numberOrNull, t, thsColor, zoneColumns } = deps;
 // A soft shadow on the floor, blurred so it reads as the object standing on
 // the floor rather than a grey plate laid under it. footPath takes the outline
 // of the footprint itself, for an appliance drawn in three-quarter view.
@@ -78,6 +78,26 @@ ${!open ? curt : ""}
 ${hoop(108)}${hoop(116, 3)}
 ${lit && open ? `<path d="${arch}" fill="none" stroke="#ffe7a0" stroke-width=".8" opacity=".6"/>` : ""}`;
 }
+// The light bar (#153): y0 the top of the rod, y1 where its foot stands.
+function lpLightBar(c, table) {
+  const y0 = table ? 40 : 8, y1 = table ? 70 : 87, h = y1 - 3 - y0, n = table ? 6 : 12, seg = h / n;
+  const wash = Array.from({ length: n }, (_, i) => `<ellipse class="lp-seg lp-lit" cx="48" cy="${(y0 + seg * (i + 0.5)).toFixed(1)}" rx="${table ? 15 : 19}" ry="${(seg * 1.3).toFixed(1)}" opacity=".3"/>`).join("");
+  const leds = Array.from({ length: n }, (_, i) => `<rect class="lp-seg lp-lit" x="47.3" y="${(y0 + 1 + seg * i).toFixed(1)}" width="1.4" height="${(seg - 0.8).toFixed(1)}" rx=".5"/>`).join("");
+  const furniture = table
+    ? `<rect x="14" y="70" width="68" height="4" rx="1" fill="#a87b4f"/><rect x="18" y="74" width="60" height="16" fill="#8d6640"/><path d="M48 74 V90" stroke="#6f4f30" stroke-width=".8"/><circle cx="44" cy="82" r=".9" fill="#d8c3a5"/><circle cx="52" cy="82" r=".9" fill="#d8c3a5"/><rect x="22" y="90" width="3" height="4" fill="#5a3f26"/><rect x="71" y="90" width="3" height="4" fill="#5a3f26"/><rect x="64" y="60" width="9" height="10" rx="1.5" fill="#5f8fa8"/><path d="M66 60 Q68.5 52 71 60" fill="none" stroke="#4f7a5c" stroke-width="1.2"/>`
+    : `<rect x="0" y="88" width="96" height="8" class="lp-ceiling"/>`;
+  return `<defs>${lpHalo("gH")}${lpMetal("gM", "#8b949d", "#f4f6f8")}</defs>
+<rect x="0" y="4" width="96" height="${table ? 66 : 84}" rx="3" class="lp-wall"/>
+${table ? `<rect x="0" y="70" width="96" height="26" class="lp-ceiling"/>` : ""}
+<ellipse class="lp-halo" cx="48" cy="${(y0 + h / 2).toFixed(1)}" rx="${table ? 26 : 34}" ry="${(h / 2 + 10).toFixed(1)}" fill="url(#lp-gH)"/>
+<g class="lp-wash">${wash}</g>
+${furniture}
+${softShadow(48, y1 + 0.4, table ? 7 : 9, 2.2, 0.3)}
+<ellipse class="lp-wash lp-lit" cx="48" cy="${y1}" rx="${table ? 14 : 22}" ry="2.2" opacity=".55"/>
+<rect x="46.2" y="${y0}" width="3.6" height="${y1 - 2 - y0}" rx="1.4" fill="url(#lp-gM)"/>
+<g>${leds}</g>
+<path d="M${table ? 41 : 39} ${y1 - 1} Q48 ${y1 - 3.4} ${table ? 55 : 57} ${y1 - 1} Q48 ${y1 + 1.6} ${table ? 41 : 39} ${y1 - 1} Z" fill="#c5ccd3" stroke="#8f98a2" stroke-width=".5"/>`;
+}
 const LAMP_SVGS = {
   barrel_bar: (c) => `<g transform="translate(0 2) scale(.8)">${lpBarrelBar(c)}</g>`,
   bulb: () => `<defs>${lpHalo("bH")}
@@ -124,6 +144,12 @@ ${softShadow(48, 87.4, 11.2, 3.4, 0.29)}
 <path d="M36 86 Q36 83 48 83 Q60 83 60 86 Q60 88.4 48 88.4 Q36 88.4 36 86 Z" fill="#2b3036"/>
 <path d="M34 15 H62 L52 23 H44 Z" fill="url(#lp-tB)" stroke="#8f98a2" stroke-width=".6" stroke-linejoin="round"/>
 <ellipse class="lp-lit" cx="48" cy="15" rx="14" ry="1.8"/>`,
+  // A slim LED light bar standing near a wall (Hue Signe, #153): an
+  // aluminium rod on a round foot, its light thrown on the wall behind,
+  // tall on the floor or short on a sideboard. An effect walks down its
+  // segments like a gradient.
+  light_bar: (c) => lpLightBar(c, false),
+  light_bar_table: (c) => lpLightBar(c, true),
   // A tree floor lamp: adjustable heads up one pole, turning side to side.
   floor_tree: (c) => {
     const n = LAMP_SPOTS.includes(c.spots) ? c.spots : 3;
@@ -205,6 +231,27 @@ ${[19, 38, 58, 77].map((x) => `<rect x="${x - 4}" y="23" width="8" height="1.6" 
 <ellipse class="lp-halo" cx="48" cy="80" rx="50" ry="12" fill="url(#lp-kH)"/>
 <path class="lp-beam" d="M14 65 L0 96 H96 L82 65 Z" fill="url(#lp-kB)"/>
 <g>${Array.from({ length: 11 }, (_, i) => `<rect class="lp-seg lp-lit" x="${14.2 + i * 6.2}" y="63" width="5.4" height="2" rx="1"/>`).join("")}</g>`,
+  // A two-seater sofa, a strip run along the underside of its frame washing
+  // the floor all round it (#146).
+  strip_sofa: (c) => {
+    const [f0, f1, k0, k1, ln] = SOFA_COLORS[c && c.sofaColor] || SOFA_COLORS.grey;
+    return `<defs>${lpHalo("cH")}
+<linearGradient id="lp-cF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${f0}"/><stop offset="1" stop-color="${f1}"/></linearGradient>
+<linearGradient id="lp-cK" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${k0}"/><stop offset="1" stop-color="${k1}"/></linearGradient></defs>
+<rect x="0" y="4" width="96" height="72" rx="3" class="lp-wall"/>
+<rect x="0" y="76" width="96" height="20" class="lp-ceiling"/>
+${softShadow(48, 76.6, 40, 3.2, 0.3)}
+<ellipse class="lp-halo" cx="48" cy="80" rx="52" ry="13" fill="url(#lp-cH)"/>
+<g class="lp-wash">${Array.from({ length: 11 }, (_, i) => `<ellipse class="lp-seg lp-lit" cx="${(17 + i * 6.2).toFixed(1)}" cy="79" rx="5.4" ry="4.2" opacity=".4"/>`).join("")}</g>
+<rect x="15" y="70" width="2.4" height="6" rx=".6" fill="#3a3f45"/><rect x="78.6" y="70" width="2.4" height="6" rx=".6" fill="#3a3f45"/>
+<path d="M20 26 Q20 22 24 22 H72 Q76 22 76 26 V52 H20 Z" fill="url(#lp-cF)"/>
+<rect x="22.5" y="25" width="25" height="26" rx="4" fill="url(#lp-cK)"/><rect x="48.5" y="25" width="25" height="26" rx="4" fill="url(#lp-cK)"/>
+<rect x="18" y="49" width="60" height="10" rx="3" fill="url(#lp-cK)" stroke="${ln}" stroke-width=".5"/>
+<path d="M48 49.6 V58.4" stroke="${ln}" stroke-width=".7"/>
+<rect x="10" y="38" width="12" height="32" rx="4" fill="url(#lp-cF)"/><rect x="74" y="38" width="12" height="32" rx="4" fill="url(#lp-cF)"/>
+<rect x="18" y="59" width="60" height="11" fill="url(#lp-cF)"/>
+<g>${Array.from({ length: 11 }, (_, i) => `<rect class="lp-seg lp-lit" x="${(14.4 + i * 6.2).toFixed(1)}" y="70" width="5.2" height="1.6" rx=".8"/>`).join("")}</g>`;
+  },
   // Wooden slats on a wall, a strip running up behind each one's edge.
   strip_slats: () => `<defs><linearGradient id="lp-vG" x1="0" x2="1"><stop offset="0" class="lp-stop" stop-opacity="0"/><stop offset=".5" class="lp-stop" stop-opacity=".95"/><stop offset="1" class="lp-stop" stop-opacity="0"/></linearGradient>
 <linearGradient id="lp-vW" x1="0" x2="1"><stop offset="0" stop-color="#b98757"/><stop offset=".5" stop-color="#d2a271"/><stop offset="1" stop-color="#8d6640"/></linearGradient></defs>
@@ -237,6 +284,31 @@ ${[["24,58 36,37 48,58", 0], ["36,37 48,58 60,37", 1], ["48,58 60,37 72,58", 2],
 <path d="M61 37 C61 29 65 24.5 71 24.5 C77 24.5 81 29 81 37 Z" fill="#2b3036"/>
 <circle cx="66" cy="27" r="2.3" fill="#3a4047"/>
 <ellipse class="lp-lit" cx="71" cy="37" rx="10" ry="1.8"/>`,
+  // Small lights in the wall above the steps, each lighting its tread.
+  stair: (c) => {
+    const { W, dx, dy, t, x } = LP_STAIR;
+    const lit = lpStairLit(c);
+    let lamps = "";
+    for (const i of lit) {
+      // On the wall, halfway along the tread, before the next riser.
+      const lx = x(i) + dx / 2, ly = t(i) + dy / 2 - 11;
+      lamps += `<ellipse class="lp-halo" cx="${lx + 2}" cy="${ly + 8}" rx="11" ry="10" fill="url(#lp-sH)"/>`;
+      lamps += `<path class="lp-beam" d="M${lx - 1.8} ${ly + 4.2} L${lx + 3.4} ${ly + 4.2} L${lx + 17} ${t(i) + dy * 0.4} L${lx - 1} ${t(i) + dy * 0.4} Z" fill="url(#lp-sB)"/>`;
+      lamps += `<path d="M${lx - 2} ${ly} L${lx + 2.6} ${ly - 0.6} L${lx + 3.6} ${ly + 4.2} L${lx - 2} ${ly + 4.6} Z" fill="#2b3036"/><path d="M${lx + 2.6} ${ly - 0.6} L${lx + 4} ${ly} L${lx + 4.6} ${ly + 4} L${lx + 3.6} ${ly + 4.2} Z" fill="#454c54"/>`;
+      lamps += `<path class="lp-litS" d="M${lx - 1.6} ${ly + 4.5} L${lx + 3.4} ${ly + 4.1}" stroke-width=".9" stroke-linecap="round"/>`;
+    }
+    const pools = (i) => (lit.includes(i) ? `<ellipse class="lp-halo" cx="${x(i) + 9 + dx * 0.5}" cy="${t(i) + dy * 0.5}" rx="11" ry="3.2" fill="url(#lp-sH)"/>` : "");
+    return `<defs>${lpHalo("sH")}${lpBeam("sB")}</defs>${lpStairs(pools, c)}${lamps}`;
+  },
+  // A strip under each tread's nose, washing the riser below it and the
+  // back of the step underneath.
+  stair_under: (c) => {
+    const { W, H, dx, t, x } = LP_STAIR;
+    const under = (i) => `<rect class="lp-halo" x="${x(i)}" y="${t(i) + 1.8}" width="${W}" height="${H - 1.8}" fill="url(#lp-uS)"/>`
+      + `<path class="lp-litS" d="M${x(i) + 0.6} ${t(i) + 2.3} H${x(i) + W - 0.6}" stroke-width="1.1" stroke-linecap="round"/>`
+      + `<ellipse class="lp-halo" cx="${x(i) + W / 2 - dx * 0.2}" cy="${t(i) + H + 1.2}" rx="${W / 2 + 1}" ry="2.6" fill="url(#lp-uH)"/>`;
+    return `<defs>${lpBeam("uS")}${lpHalo("uH")}</defs>${lpStairs(under, c)}`;
+  },
   wall: () => `<defs>${lpHalo("oH")}
 <radialGradient id="lp-oG" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="#fff"/><stop offset="1" class="lp-stop"/></radialGradient></defs>
 <rect x="0" y="4" width="34" height="88" fill="#d7c6ad"/>
@@ -479,6 +551,40 @@ ${lpGrass()}
 <path d="M44.6 29 V44 M51.4 29 V44" stroke="#2b3036" stroke-width=".9"/>
 <path d="M36 29 Q48 20 60 29 Z" fill="#2b3036"/>
 <rect x="46.6" y="20.4" width="2.8" height="3" rx="1" fill="#2b3036"/>`;
+// Stairs (#144) in 3/4, as seen from below: five wooden steps climbing away
+// to the right along the wall on their left. Each riser faces us, each tread
+// is seen from above, the stairs' right side is the darker wood.
+const LP_STAIR = { N: 5, W: 30, dx: 10, dy: -5, H: 12, x: (i) => 10 + i * 10, t: (i) => 90 - i * 17 };
+function lpStairs(extra, c) {
+  const { N, W, dx, dy, H, x, t } = LP_STAIR;
+  const [tread, edge, riser, nose, grain, sideC] = STAIR_MATERIALS[(c && c.stairMaterial) || "oak"] || STAIR_MATERIALS.oak;
+  // A dark grey wall, the way step lights are usually seen, unless
+  // stair_wall is off: then the stairs stand on the card's own background,
+  // like the other drawings (HACF #243).
+  let h = c && c.stairWall === false ? ""
+    : `<defs><linearGradient id="lp-sW" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5f5b57"/><stop offset="1" stop-color="#46423f"/></linearGradient></defs>`
+    + `<rect x="0" y="-6" width="96" height="108" fill="url(#lp-sW)"/>`;
+  // The right side, a sawtooth down to the bottom of the card (no floor band,
+  // the stairs simply run out of the picture).
+  let side = `M${x(0) + W} 102 L${x(0) + W} ${t(0)}`;
+  for (let i = 0; i < N; i++) side += ` L${x(i) + W + dx} ${t(i) + dy}${i < N - 1 ? ` L${x(i + 1) + W} ${t(i + 1)}` : ""}`;
+  h += `<path class="lp-st-side" d="${side} L${x(N - 1) + W + dx} ${102 + N * dy} Z" fill="${sideC}"/>`;
+  for (let i = N - 1; i >= 0; i--) {
+    h += `<polygon points="${x(i)},${t(i)} ${x(i) + W},${t(i)} ${x(i) + W + dx},${t(i) + dy} ${x(i) + dx},${t(i) + dy}" fill="${tread}" stroke="${edge}" stroke-width=".4"/>`;
+    h += `<rect x="${x(i)}" y="${t(i)}" width="${W}" height="${H}" fill="${riser}"/><rect x="${x(i) - 0.6}" y="${t(i)}" width="${W + 0.6}" height="1.8" fill="${nose}"/>`;
+    if (grain) h += `<path d="M${x(i) + 3} ${t(i) + 5} H${x(i) + W - 4} M${x(i) + 6} ${t(i) + 8.6} H${x(i) + W - 2}" stroke="${grain}" stroke-width=".4" opacity=".7"/>`;
+    if (extra) h += extra(i);
+  }
+  // Where the stairs meet the wall.
+  h += `<path d="M${x(0)} 102 L${x(0)} ${t(0)}${Array.from({ length: N }, (_, i) => ` L${x(i) + dx} ${t(i) + dy}${i < N - 1 ? ` L${x(i + 1)} ${t(i + 1)}` : ""}`).join("")}" fill="none" stroke="rgba(0,0,0,.18)" stroke-width=".8"/>`;
+  return h;
+}
+// Which steps get a light when there are fewer lights than steps.
+function lpStairLit(c) {
+  const n = LAMP_SPOTS.includes(c.spots) ? c.spots : 3;
+  const { N } = LP_STAIR;
+  return n === 1 ? [2] : Array.from({ length: n }, (_, k) => Math.round(k * (N - 1) / (n - 1)));
+}
 // A strip of lawn for the garden lights.
 const lpGrass = () => `<path d="M0 84 Q48 80 96 84 V94 H0 Z" fill="#6f9e4a"/>
 <path d="M0 86 Q48 82.4 96 86" fill="none" stroke="#8bbd5c" stroke-width="1"/>

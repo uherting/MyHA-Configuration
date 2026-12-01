@@ -8,9 +8,10 @@ This represents a single device area in the multi-area architecture.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.util import dt as dt_util
 
 from ..const import (
     AWAY_PRIOR,
@@ -23,12 +24,18 @@ from ..const import (
 from ..data.activity import ActivityId, DetectedActivity, detect_activity
 from ..data.adjacency import apply_logit_boost
 from ..data.analysis import start_prior_analysis
-from ..data.health import HealthMonitor
+from ..data.door_hold import DoorHold
+from ..data.entity_type import InputType
+from ..data.health import HealthMonitor, delete_pipeline_repairs
 from ..utils import (
+    activity_boost_fade,
     apply_activity_boost,
+    clamp_probability,
     combined_probability as calc_combined,
     environmental_confidence as calc_env,
+    logit,
     presence_probability as calc_presence,
+    sigmoid,
 )
 
 if TYPE_CHECKING:
@@ -99,7 +106,7 @@ class Area:
         self,
         coordinator: AreaOccupancyCoordinator,
         area_name: str,
-        area_data: dict | None = None,
+        area_data: dict[str, Any] | None = None,
         subentry_id: str | None = None,
     ) -> None:
         """Initialize the Area instance.
@@ -141,7 +148,9 @@ class Area:
 
         # Activity detection cache
         self._activity_cache: DetectedActivity | None = None
-        self._activity_cache_key: tuple[frozenset[str], float] | None = None
+        self._activity_cache_key: (
+            tuple[frozenset[str], float, frozenset[tuple[str, str | None, bool]]] | None
+        ) = None
 
     @property
     def factory(self) -> EntityFactory:
@@ -184,6 +193,7 @@ class Area:
                 area_id,
                 self.coordinator.hass,
                 purpose=self.purpose.purpose,
+                sensor_repairs=self.coordinator.sensor_health_repairs,
             )
         return self._health_monitor
 
@@ -191,18 +201,29 @@ class Area:
         """Run prior analysis for this area."""
         await start_prior_analysis(self.coordinator, self.area_name, self.prior)
 
-    async def async_cleanup(self) -> None:
+    async def async_cleanup(self, *, removed: bool = True) -> None:
         """Clean up the area's resources.
 
         This should be called when the area is being removed or the
-        integration is shutting down.
+        integration is shutting down. Pass ``removed=False`` on an unload or
+        shutdown so the area's pipeline repairs, and their age, survive the
+        reload (#683).
         """
         # Clear prior cache first to release cached data
         if self._prior is not None:
             self._prior.clear_cache()
         # Clean up health monitor repair issues to prevent orphans
         if self._health_monitor is not None:
-            self._health_monitor.cleanup()
+            self._health_monitor.cleanup(delete_repairs=removed)
+        else:
+            # Options updates can replace an Area before its lazy monitor is
+            # accessed. Withdraw any findings its previous instance reported.
+            area_key = self.config.area_id or self.area_name
+            self.coordinator.sensor_health_repairs.remove_area(area_key)
+            if removed:
+                # Repairs kept from an earlier unload (#683) have no monitor
+                # in memory to delete them.
+                delete_pipeline_repairs(self.coordinator.hass, area_key)
         await self.entities.cleanup()
         self.purpose.cleanup()
 
@@ -288,14 +309,40 @@ class Area:
         if activity.activity_id in (ActivityId.UNOCCUPIED, ActivityId.IDLE):
             result = base
         else:
+            # Fade the boost in above the threshold: activity is only detected
+            # while ``base`` is at or above it, so a full-strength boost was
+            # removed in a single step as ``base`` crossed.
             result = apply_activity_boost(
-                base, activity.occupancy_boost, activity.confidence
+                base,
+                activity.occupancy_boost,
+                activity.confidence * activity_boost_fade(base, self.config.threshold),
             )
 
         boost = self.coordinator.adjacency_boost_for(self.area_name)
         if boost is not None:
             result = apply_logit_boost(result, boost)
-        return result
+        return self._apply_door_hold(result)
+
+    def _apply_door_hold(self, result: float) -> float:
+        """Floor the probability while the closed-door hold is on (#558).
+
+        Applied last, as a floor rather than evidence, so it never adds to
+        what the sensors say and nothing can dilute it.
+        """
+        if not self.config.closed_door_hold:
+            return result
+        hold = self.coordinator.door_hold_for(self.area_name)
+        if not isinstance(hold, DoorHold):
+            return result
+        floor = hold.floor_logit(
+            dt_util.utcnow(),
+            bias=logit(self.prior.value),
+            threshold=self.config.threshold,
+            fade_half_life=self.config.decay.half_life,
+        )
+        if floor is None:
+            return result
+        return max(result, clamp_probability(sigmoid(floor)))
 
     def presence_probability(self, prior: float | None = None) -> float:
         """Calculate presence probability from strong binary indicators.
@@ -395,15 +442,22 @@ class Area:
         """Detect the current activity in this area.
 
         Results are cached and recomputed only when the set of active
-        entity IDs or the base probability changes.
+        entity IDs, the base probability or what an active media player
+        says it is playing (which decides TV or music) changes.
 
         Returns:
             DetectedActivity with activity_id, confidence, and matching indicators.
         """
-        active_ids = frozenset(e.entity_id for e in self.entities.active_entities)
+        active = self.entities.active_entities
+        active_ids = frozenset(e.entity_id for e in active)
+        media = frozenset(
+            (e.entity_id, e.media_content_kind, e.media_is_tv_source)
+            for e in active
+            if e.type.input_type == InputType.MEDIA
+        )
         base = self._base_probability()
         prob = round(base, 4)
-        cache_key = (active_ids, prob)
+        cache_key = (active_ids, prob, media)
 
         if self._activity_cache_key == cache_key and self._activity_cache is not None:
             return self._activity_cache
