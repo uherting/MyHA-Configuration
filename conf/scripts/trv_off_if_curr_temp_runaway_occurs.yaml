@@ -1,0 +1,39 @@
+# ############################################################
+#
+#  Customised scripts for all TRVs
+#
+# ############################################################
+
+# --------------------------------------------------------------
+# This script switches TRVs HVAC mode to off, waits and restores its original value
+# --------------------------------------------------------------
+trv_overheat_protection:
+  alias: TRV overheat protection (single device)
+  mode: parallel
+  max: 50
+  fields:
+    trv:
+      description: Climate entity ID of the TRV
+      example: climate.living_room_trv
+  sequence:
+    # store the current hvac_mode temporarily
+    - variables:
+        original_mode: "{{ states(trv) }}"
+    # switch the TRV off
+    - action: climate.set_hvac_mode
+      target:
+        entity_id: "{{ trv }}"
+      data:
+        hvac_mode: "off"
+    # wait until current_temperature is below 22
+    - wait_template: >
+        {{ state_attr(trv, 'current_temperature') | float(99) < 22 }}
+    # restore the stored hvac_mode
+    - action: climate.set_hvac_mode
+      target:
+        entity_id: "{{ trv }}"
+      data:
+        hvac_mode: "{{ original_mode }}"
+# ############################################################
+#  END OF FILE
+# ############################################################

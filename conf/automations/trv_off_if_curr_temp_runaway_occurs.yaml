@@ -1,0 +1,50 @@
+# ############################################################
+#
+#  Automation for all TRVs
+#
+# ############################################################
+
+# ############################################################
+#  TRV overheat check
+# ############################################################
+- alias: TRV overheat check
+  id: "01a2604d-d65b-757f-a473-b55fbd524d5e"
+  description: "This automation handles L2 TRV overheated conditions"
+  mode: single
+  max_exceeded: silent
+  initial_state: true
+  # --------------------- TRIGGER ---------------------
+  triggers:
+    - trigger: template
+      value_template: >
+        {{ states.climate
+          | selectattr('entity_id', 'search', 'trv')
+          | rejectattr('state', 'in', ['off', 'unavailable', 'unknown'])
+          | selectattr('attributes.current_temperature', 'is_number')
+          | selectattr('attributes.current_temperature', 'gt', 24)
+          | list | count > 0 }}
+  # -------------------- CONDITIONS -------------------
+  condition: []
+  # --------------------- ACTIONS ---------------------
+  actions:
+    # ------------- TRV GETS SWITCHED OFF ----------
+    - variables:
+        hot_trvs: >
+          {{ states.climate
+            | selectattr('entity_id', 'search', 'trv')
+            | rejectattr('state', 'in', ['off', 'unavailable', 'unknown'])
+            | selectattr('attributes.current_temperature', 'is_number')
+            | selectattr('attributes.current_temperature', 'gt', 24)
+            | map(attribute='entity_id') | list }}
+    - repeat:
+        for_each: "{{ hot_trvs }}"
+        sequence:
+          - action: script.execute
+            target:
+              entity_id: script.trv_overheat_protection
+            data:
+              variables:
+                trv: "{{ repeat.item }}"
+# ############################################################
+#  END OF FILE
+# ############################################################
