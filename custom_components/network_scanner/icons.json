@@ -1,0 +1,31 @@
+{
+  "entity": {
+    "button": {
+      "scan_now": {
+        "default": "mdi:radar"
+      }
+    },
+    "sensor": {
+      "devices": {
+        "default": "mdi:lan"
+      },
+      "inactive_devices": {
+        "default": "mdi:lan-disconnect"
+      },
+      "last_scan": {
+        "default": "mdi:clock-check-outline"
+      },
+      "last_activity": {
+        "default": "mdi:history"
+      }
+    }
+  },
+  "services": {
+    "name_device": {
+      "service": "mdi:tag-edit-outline"
+    },
+    "ignore_device": {
+      "service": "mdi:eye-off-outline"
+    }
+  }
+}

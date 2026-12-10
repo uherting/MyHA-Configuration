@@ -186,6 +186,55 @@ async def ws_get_trailer(hass: HomeAssistant, connection: websocket_api.ActiveCo
     connection.send_result(msg["id"], {"trailer": trailer})
 
 
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/preview_movie", vol.Required("movie_id"): str}
+)
+@websocket_api.async_response
+async def ws_preview_movie(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    """Liefert Details eines (noch nicht verfolgten) Films für die Vorschau.
+
+    Nichts wird gespeichert: Die Daten kommen direkt von TMDB, damit man einen
+    Film anhand von Beschreibung, Bewertung, Genres und Streaming-Angebot
+    erkennen kann, bevor man ihn hinzufügt.
+    """
+    entry_data = _get_entry_data(hass)
+    if entry_data is None:
+        connection.send_error(msg["id"], "not_configured", "Integration ist nicht eingerichtet.")
+        return
+    client = entry_data["client"]
+    movie_id = msg["movie_id"]
+    try:
+        info = await client.async_get_movie(movie_id)
+    except TMDBError as err:
+        connection.send_error(msg["id"], "tmdb_error", str(err))
+        return
+    region = entry_data["coordinator"].region
+    try:
+        providers = await client.async_get_watch_providers(movie_id, region)
+        providers["region"] = region
+    except TMDBError as err:
+        # Das Streaming-Angebot ist eine Zusatzinfo: ohne sie wird die Vorschau trotzdem gezeigt.
+        _LOGGER.debug("Vorschau: Streaming-Angebot für %s nicht geladen: %s", movie_id, err)
+        providers = {"region": region}
+    connection.send_result(
+        msg["id"],
+        {
+            "movie_id": info["movie_id"],
+            "title": info["title"],
+            "overview": info["overview"],
+            "image": info["image"],
+            "release_year": info["release_year"],
+            "runtime": info["runtime"],
+            "genres": info["genres"],
+            "rating": info["rating"],
+            "votes": info["votes"],
+            "watch_providers": providers,
+        },
+    )
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/list_tracked"})
 @websocket_api.async_response
 async def ws_list_tracked(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
@@ -237,6 +286,9 @@ async def ws_get_movie(hass: HomeAssistant, connection: websocket_api.ActiveConn
             "image": movie.get("image"),
             "release_year": movie.get("release_year"),
             "runtime": movie.get("runtime"),
+            "genres": movie.get("genres", []),
+            "rating": movie.get("rating", 0),
+            "votes": movie.get("votes", 0),
             "archived": movie.get("archived", False),
             "watched_at": movie.get("watched_at"),
             "persons": movie.get("persons", []),
@@ -409,6 +461,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_get_trailer)
     websocket_api.async_register_command(hass, ws_list_tracked)
     websocket_api.async_register_command(hass, ws_get_movie)
+    websocket_api.async_register_command(hass, ws_preview_movie)
     websocket_api.async_register_command(hass, ws_get_watch_providers)
     websocket_api.async_register_command(hass, ws_add_movie)
     websocket_api.async_register_command(hass, ws_remove_movie)

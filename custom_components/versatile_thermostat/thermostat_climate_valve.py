@@ -12,6 +12,8 @@ from homeassistant.components.climate import HVACAction, HVACMode
 from homeassistant.helpers.event import EventStateChangedData, async_call_later
 from homeassistant.exceptions import ServiceValidationError
 
+from vtherm_api import ExternalCommandKind, ExternalCommandSource, ValveCommandCause
+
 from .underlyings import UnderlyingValveRegulation, UnderlyingClimate
 
 from .base_thermostat import ConfigData
@@ -22,6 +24,7 @@ from .valve_command import ValveCommandMixin
 
 from .const import *  # pylint: disable=wildcard-import, unused-wildcard-import
 from .commons import write_event_log
+from .external_demand import async_notify_external_command
 from .vtherm_hvac_mode import VThermHvacMode, VThermHvacMode_COOL, VThermHvacMode_HEAT, VThermHvacMode_OFF, VThermHvacMode_SLEEP
 
 # from .vtherm_central_api import VersatileThermostatAPI
@@ -147,6 +150,8 @@ class ThermostatOverClimateValve(ValveCommandMixin, ThermostatProp[UnderlyingCli
     async def async_startup(self, central_configuration):
         """Startup the Entity. Listen to the underlying state changes"""
         await super().async_startup(central_configuration)
+        if self._is_removed:
+            return
 
         # Register the valve listener
         for under in self._underlyings_valve_regulation:
@@ -302,8 +307,6 @@ class ThermostatOverClimateValve(ValveCommandMixin, ThermostatProp[UnderlyingCli
         # Don't send temperature if hvac_mode is off
         if self.vtherm_hvac_mode != VThermHvacMode_OFF:
             for under in self._underlyings:
-                if _command_cause == COMMAND_CAUSE_UNDERLYING_TRACKING and under.underlying_target_temperature == self.target_temperature:
-                    continue
                 if self.target_temperature != under.last_sent_temperature:
                     await under.set_temperature(
                         self.target_temperature,
@@ -483,6 +486,11 @@ class ThermostatOverClimateValve(ValveCommandMixin, ThermostatProp[UnderlyingCli
             return await super().async_set_preset_mode(preset_mode)
         _LOGGER.info("%s - ignore preset mode change because recalibration is in progress", self)
 
+    @property
+    def accepts_external_demands(self) -> bool:
+        """Keep external demands out of the exclusive recalibration operation."""
+        return not self._recalibrate_lock.locked()
+
     async def service_recalibrate_valves(self, delay_seconds: int):
         """Start recalibration of valve opening/closing degrees for each underlying valve in background.
 
@@ -560,6 +568,7 @@ class ThermostatOverClimateValve(ValveCommandMixin, ThermostatProp[UnderlyingCli
             return {"message": "recalibrage en cours"}
 
         self._on_external_command_received()
+        await async_notify_external_command(self, ExternalCommandKind.RECALIBRATION, ExternalCommandSource.INTERNAL)
 
         # Define the background coroutine
         async def _recalibrate_task():
@@ -589,6 +598,7 @@ class ThermostatOverClimateValve(ValveCommandMixin, ThermostatProp[UnderlyingCli
                         await under.send_value_to_number(opening, open_val)
                         if closing:
                             await under.send_value_to_number(closing, close_val)
+                        await under._notify_valve_command(100, open_val, close_val if closing else None, ValveCommandCause.RECALIBRATION)
 
                     await asyncio.sleep(delay_seconds)
 
@@ -605,6 +615,7 @@ class ThermostatOverClimateValve(ValveCommandMixin, ThermostatProp[UnderlyingCli
                         await under.send_value_to_number(opening, open_val2)
                         if closing:
                             await under.send_value_to_number(closing, close_val2)
+                        await under._notify_valve_command(0, open_val2, close_val2 if closing else None, ValveCommandCause.RECALIBRATION)
                     await asyncio.sleep(delay_seconds)
 
                 except Exception as exc:  # pylint: disable=broad-except

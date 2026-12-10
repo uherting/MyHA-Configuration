@@ -206,8 +206,14 @@ class ThermostatProp(BaseThermostat[T], Generic[T]):
             # Catch up on the lifecycle call that was skipped at entity creation.
             await self._algo_handler.async_added_to_hass()
 
+        # The entity can be removed while the handler loads its data (a reload of the
+        # entry is not serialized with this startup): the removal has already stopped
+        # the handler and the managers, so nothing must be started again.
+        if self._is_removed:
+            return
+
         await super().async_startup(central_configuration)
-        if self._algo_handler:
+        if self._algo_handler and not self._is_removed:
             await self._algo_handler.async_startup()
 
     def remove_thermostat(self):
@@ -242,7 +248,6 @@ class ThermostatProp(BaseThermostat[T], Generic[T]):
         self,
         force=False,
         _command_cause: str | None = None,
-        _preserve_underlying_temperature_candidates: bool = False,
         *,
         _control_heating: bool = True,
     ):
@@ -250,7 +255,6 @@ class ThermostatProp(BaseThermostat[T], Generic[T]):
         changed = await super().update_states(
             force,
             _command_cause,
-            _preserve_underlying_temperature_candidates,
             _control_heating=_control_heating,
         )
         if self._algo_handler:
@@ -295,34 +299,12 @@ class ThermostatProp(BaseThermostat[T], Generic[T]):
         self,
         auto_tpi_mode: bool,
         reinitialise: bool = True,
-        allow_kint_boost_on_stagnation: bool = False,
-        allow_kext_compensation_on_overshoot: bool = False,
     ):
         """Service: set Auto TPI mode."""
         if hasattr(self._algo_handler, 'service_set_auto_tpi_mode'):
             await self._algo_handler.service_set_auto_tpi_mode(
                 auto_tpi_mode=auto_tpi_mode,
                 reinitialise=reinitialise,
-                allow_kint_boost_on_stagnation=allow_kint_boost_on_stagnation,
-                allow_kext_compensation_on_overshoot=allow_kext_compensation_on_overshoot,
-            )
-        else:
-            raise ServiceValidationError(f"{self} - This service is only available for TPI algorithm.")
-
-    async def service_auto_tpi_calibrate_capacity(
-        self,
-        save_to_config: bool,
-        min_power_threshold: int,
-        start_date=None,
-        end_date=None,
-    ):
-        """Service: calibrate Auto TPI capacity."""
-        if hasattr(self._algo_handler, 'service_auto_tpi_calibrate_capacity'):
-            return await self._algo_handler.service_auto_tpi_calibrate_capacity(
-                save_to_config=save_to_config,
-                min_power_threshold=min_power_threshold,
-                start_date=start_date,
-                end_date=end_date,
             )
         else:
             raise ServiceValidationError(f"{self} - This service is only available for TPI algorithm.")
@@ -331,16 +313,12 @@ class ThermostatProp(BaseThermostat[T], Generic[T]):
         self,
         auto_tpi_mode: bool,
         reinitialise: bool = True,
-        allow_kint_boost: bool = False,
-        allow_kext_overshoot: bool = False,
     ):
         """Set the auto TPI mode."""
         if hasattr(self._algo_handler, 'async_set_auto_tpi_mode'):
             await self._algo_handler.async_set_auto_tpi_mode(
                 auto_tpi_mode=auto_tpi_mode,
                 reinitialise=reinitialise,
-                allow_kint_boost=allow_kint_boost,
-                allow_kext_overshoot=allow_kext_overshoot,
             )
 
     def _bind_scheduler(self, scheduler) -> None:

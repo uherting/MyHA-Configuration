@@ -314,7 +314,7 @@ class TMDBClient:
         return _pick_trailer(data.get("results", []), language)
 
     async def async_get_movie(self, movie_id: str) -> dict[str, Any]:
-        """Holt Filminfos (Titel, Poster, Beschreibung, Laufzeit, Jahr)."""
+        """Holt Filminfos (Titel, Poster, Beschreibung, Laufzeit, Jahr, Genres, Bewertung)."""
         movie = await self._request(f"/movie/{movie_id}")
         year = (movie.get("release_date") or "")[:4]
         return {
@@ -324,6 +324,9 @@ class TMDBClient:
             "image": _image_url(movie.get("poster_path"), TMDB_POSTER_SIZE),
             "release_year": year,
             "runtime": movie.get("runtime"),
+            "genres": [g["name"] for g in movie.get("genres", []) if g.get("name")],
+            "rating": movie.get("vote_average") or 0,
+            "votes": movie.get("vote_count") or 0,
             "language": self._language,
         }
 

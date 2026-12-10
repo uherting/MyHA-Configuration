@@ -9,6 +9,7 @@ noch auf der aktiven Watchlist sind (archivierte Filme werden übersprungen).
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import timedelta
 from typing import Any
@@ -17,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import TMDBClient, TMDBError
-from .const import DOMAIN, UPDATE_INTERVAL_HOURS
+from .const import DOMAIN, REFRESH_CONCURRENCY, UPDATE_INTERVAL_HOURS
 from .store import TMDBStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -36,32 +37,59 @@ class TMDBCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.client = client
         self.store = store
         self.region = region
+        self._refresh_lock = asyncio.Lock()
 
     async def _async_update_data(self) -> dict[str, Any]:
+        # Ein Abgleich zur Zeit: Der erste läuft nach dem Start im Hintergrund,
+        # ein manuell angestoßener soll nicht parallel dieselbe Arbeit machen.
+        async with self._refresh_lock:
+            return await self._async_refresh_all()
+
+    async def _async_refresh_all(self) -> dict[str, Any]:
+        semaphore = asyncio.Semaphore(REFRESH_CONCURRENCY)
         summary: dict[str, Any] = {}
 
-        # Wechselt die Home-Assistant-Sprache, werden Titel/Beschreibungen/Poster
-        # einmalig in der neuen Sprache nachgeladen (auch für archivierte Filme).
-        for movie_id in self.store.get_ids_needing_meta_refresh(self.client.language):
-            try:
-                info = await self.client.async_get_movie(movie_id)
-                await self.store.async_add_movie(movie_id, info)
-            except TMDBError as err:
-                _LOGGER.warning(
-                    "Konnte Filmdaten für %s nicht in der neuen Sprache laden: %s", movie_id, err
-                )
+        async def _meta(movie_id: str) -> None:
+            async with semaphore:
+                try:
+                    info = await self.client.async_get_movie(movie_id)
+                    await self.store.async_add_movie(movie_id, info, save=False)
+                except TMDBError as err:
+                    _LOGGER.warning(
+                        "Konnte Filmdaten für %s nicht in der neuen Sprache laden: %s",
+                        movie_id,
+                        err,
+                    )
 
-        for movie_id in self.store.get_watchlist_ids():
-            try:
-                providers = await self.client.async_get_watch_providers(movie_id, self.region)
-                providers["region"] = self.region
-                await self.store.async_update_watch_providers(movie_id, providers)
-            except TMDBError as err:
-                _LOGGER.warning(
-                    "Konnte Watch-Provider für Film %s nicht aktualisieren: %s", movie_id, err
-                )
-                continue
-            summary[movie_id] = {"has_providers": bool(providers.get("flatrate"))}
+        async def _providers(movie_id: str) -> None:
+            async with semaphore:
+                try:
+                    providers = await self.client.async_get_watch_providers(
+                        movie_id, self.region
+                    )
+                    providers["region"] = self.region
+                    await self.store.async_update_watch_providers(
+                        movie_id, providers, save=False
+                    )
+                except TMDBError as err:
+                    _LOGGER.warning(
+                        "Konnte Watch-Provider für Film %s nicht aktualisieren: %s",
+                        movie_id,
+                        err,
+                    )
+                    return
+                summary[movie_id] = {"has_providers": bool(providers.get("flatrate"))}
+
+        try:
+            # Wechselt die Home-Assistant-Sprache, werden Titel/Beschreibungen/Poster
+            # einmalig in der neuen Sprache nachgeladen (auch für archivierte Filme).
+            await asyncio.gather(
+                *(_meta(i) for i in self.store.get_ids_needing_meta_refresh(self.client.language))
+            )
+            await asyncio.gather(*(_providers(i) for i in self.store.get_watchlist_ids()))
+        finally:
+            # Alles auf einmal schreiben statt nach jedem einzelnen Film.
+            await self.store.async_save()
         return summary
 
     async def async_refresh_watch_providers(self, movie_id: str) -> None:

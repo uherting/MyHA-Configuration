@@ -21,6 +21,11 @@ CARD_URL_PATH = "/notification_history/notification-history-card.js"
 _REGISTERED = f"{DOMAIN}_frontend_registered"
 
 
+def _is_card_url(url: object) -> bool:
+    """The card's URL, with or without a query string (?v=…) or the host."""
+    return isinstance(url, str) and url.split("?", 1)[0].endswith(CARD_URL_PATH)
+
+
 async def async_register_frontend(hass: HomeAssistant) -> None:
     """Serve the card file and add it as a Lovelace resource, once."""
     if hass.data.get(_REGISTERED):
@@ -46,10 +51,14 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
 
     resources = lovelace_data.resources
     if not isinstance(resources, ResourceStorageCollection):
+        # Resources in YAML: only the user can add the card. The file is served without
+        # cache headers, so the URL needs no ?v= (it would have to change at each update).
+        if any(_is_card_url(item.get("url")) for item in resources.async_items() or []):
+            return
         _LOGGER.warning(
-            "Lovelace is in YAML mode: add %s?v=%s (type: module) to your resources manually",
+            "Lovelace resources are in YAML mode and the card is not in them: add "
+            "'- url: %s' with 'type: module' under 'lovelace: resources:' in configuration.yaml",
             CARD_URL_PATH,
-            CARD_VERSION,
         )
         return
 

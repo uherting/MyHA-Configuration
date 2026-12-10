@@ -2,11 +2,30 @@
 // The screen drawing and its CSS, loaded by the card the first time it shows one.
 export default function defineDrawing(deps) {
 // A page still running the card of an earlier release: an arrow to reload.
-if (!deps || deps.__v !== "5.16.0") return { draw: () => '<div class="machine" style="display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.5">\u21bb</div>', css: "" };
-let { ARC_BUTTONS, ARC_COLORS, BATTERY_LAYOUTS, CAMERA_LAYOUTS, CHARGER_MODES, CO2_ALERT, CO2_COLORS, CO2_WARN, CONVECTOR_LAYOUTS, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FT_FLAVORS, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHELTER_COLORS, SOFA_COLORS, SOLAR_LAYOUTS, STAIR_MATERIALS, T, TOASTER_LAYOUTS, TREE_PALETTES, VEHICLE_COLORS, co2LevelOf, esc, ntTint, numberOrNull, t, thsColor, zoneColumns } = deps;
+if (!deps || deps.__v !== "5.30.0") return { draw: () => '<div class="machine" style="display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.5">\u21bb</div>', css: "" };
+let { ARC_BUTTONS, ARC_COLORS, BATTERY_LAYOUTS, BBQ_LAYOUTS, BLANKET_COLORS, CAMERA_LAYOUTS, CHARGER_MODES, CO2_ALERT, CO2_COLORS, CO2_WARN, CONVECTOR_LAYOUTS, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FT_FLAVORS, GAS_COLORS, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MOWER_COLORS, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHADE_COLORS, SHELTER_COLORS, SOFA_COLORS, SOLAR_LAYOUTS, STAIR_MATERIALS, T, TANK_COLORS, TOASTER_LAYOUTS, TOOL_PACK_COLORS, TREE_PALETTES, TV_LIFT_LAYOUTS, VACUUM_COLORS, VEHICLE_COLORS, co2LevelOf, cvF, esc, hueFinishOf, ntPhotoArea, ntTint, numberOrNull, photoH, t, thsColor, zoneColumns } = deps;
 // [top of the drawing, its height, how much larger it is drawn].
 const SCREEN_BANDS = { tv_feet: [28, 66, 2], tv_stand: [26, 68, 2], tv_wall: [25, 62, 2], projector: [0, 87, 1.8], computer: [24, 62, 1.6], laptop: [24, 64, 1.6],
-  tablet_wall: [26, 59, 2], tablet_frame: [26, 59, 2], tablet_portrait: [24, 64, 2] };
+  tablet_wall: [26, 59, 2], tablet_frame: [26, 59, 2], tablet_portrait: [24, 64, 2], mirror: [0, 100, 1.4] };
+// A box with rounded corners in three-quarter view, its depth going up and
+// to the right at 45 degrees: the top and the side are the rounded outline
+// swept back, so a rounded corner stays rounded on every face. They meet at
+// the corner's 45 degree point, where the curve turns from one to the other.
+function ntRoundBox(x0, y0, w, h, d, r, front, side, top, stroke = "") {
+  const x1 = x0 + w, y1 = y0 + h, k = r * Math.SQRT1_2;
+  const n = (v) => +v.toFixed(2);
+  const B = (x, y) => `${n(x + d)} ${n(y - d)}`, F = (x, y) => `${n(x)} ${n(y)}`;
+  const A = (sw, pt) => r ? `A${r} ${r} 0 0 ${sw} ${pt}` : `L${pt}`;
+  const tl = [x0 + r - k, y0 + r - k], tr = [x1 - r + k, y0 + r - k], br = [x1 - r + k, y1 - r + k];
+  const topFace = `M${F(...tl)} ${A(1, F(x0 + r, y0))} L${F(x1 - r, y0)} ${A(1, F(...tr))} L${B(...tr)} ${A(0, B(x1 - r, y0))} L${B(x0 + r, y0)} ${A(0, B(...tl))} Z`;
+  const sideFace = `M${F(...tr)} ${A(1, F(x1, y0 + r))} L${F(x1, y1 - r)} ${A(1, F(...br))} L${B(...br)} ${A(0, B(x1, y1 - r))} L${B(x1, y0 + r)} ${A(0, B(...tr))} Z`;
+  const frontFace = `M${F(x0 + r, y0)} H${n(x1 - r)} ${A(1, F(x1, y0 + r))} V${n(y1 - r)} ${A(1, F(x1 - r, y1))} H${n(x0 + r)} ${A(1, F(x0, y1 - r))} V${n(y0 + r)} ${A(1, F(x0 + r, y0))} Z`;
+  return `<path d="${topFace}" fill="${top}"/><path d="${sideFace}" fill="${side}"/>
+<path d="${frontFace}" fill="${front}"${stroke ? ` stroke="${stroke}" stroke-width=".7"` : ""}/>`;
+}
+// How wide the drawing is then, in px: as tall as the others, 240 px at most.
+const photoBoxStyle = (ph) => photoH(ph) >= 134.9 ? "" : ` style="--ph-w: ${Math.round(Math.min(240, 108 * 120 / ph.h))}px; --ph-r: ${+(120 / ph.h).toFixed(4)}"`;
+const photoBoxClass = (ph) => photoH(ph) >= 134.9 ? "" : " ph-wide";
 // The pictures a lit screen can show. The logo's three animations share one
 // delay, so it reaches a corner exactly when the flash and the confetti go
 // off: the two bounces take 4.1 s and 2.9 s, and they meet at an end together
@@ -84,6 +103,97 @@ function laptopKeys(classic) {
   });
   return `<svg class="lap-keys" viewBox="0 0 96 106" aria-hidden="true">${cells.map((c) => `<polygon points="${c}"/>`).join("")}</svg>`;
 }
+// A smart mirror (HACF #264; MagicMirror\u00b2 and its like): a black frame
+// round two-way glass. Lit, the screen behind it writes in white on the
+// dark glass, MagicMirror's way: the clock and the date, the weather, the
+// next appointments and a greeting, the rest of it a mirror; off, a mirror.
+let mirN = 0;
+function mirrorSvg(sc, lit) {
+  const id = (k) => `mir${++mirN}${k}`;
+  const fr = id("f"), gl = id("g"), rf = id("r"), sh = id("s");
+  const x0 = 20, y0 = 6, w = 56, h = 88, gx = x0 + 3, gy = y0 + 3, gw = w - 6, gh = h - 6;
+  const F = "font-family=\"system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif\"";
+  const wx = sc.weather ? weatherGlyph(sc.weather.cond, gx + gw - 10, gy + 7) : "";
+  const ui = !lit ? "" : `<text x="${gx + 3}" y="${gy + 11}" font-size="9.4" font-weight="300" fill="#fff" ${F}>${esc(sc.clock || "")}</text>
+<text x="${gx + 3}" y="${gy + 15.6}" font-size="2.6" fill="#b0b6bb" ${F}>${esc(sc.date || "")}</text>
+${wx}${sc.weather && sc.weather.temp ? `<text x="${gx + gw - 3}" y="${gy + 17}" font-size="4.4" font-weight="300" fill="#fff" text-anchor="end" ${F}>${esc(sc.weather.temp)}</text>` : ""}
+${[0, 1, 2, 3].map((i) => `<rect x="${gx + 3}" y="${gy + 21.6 + i * 3.6}" width="2" height="2" rx=".4" fill="none" stroke="#9aa0a6" stroke-width=".35"/><rect x="${gx + 6.4}" y="${gy + 22.1 + i * 3.6}" width="${[16, 12, 18, 10][i]}" height="1" rx=".5" fill="#fff" opacity="${(.85 - i * .17).toFixed(2)}"/><rect x="${gx + gw - 9}" y="${gy + 22.1 + i * 3.6}" width="6" height="1" rx=".5" fill="#9aa0a6" opacity="${(.8 - i * .15).toFixed(2)}"/>`).join("")}
+<rect x="${gx + gw / 2 - 14}" y="${gy + gh * .62}" width="28" height="1.8" rx=".9" fill="#fff" opacity=".92"/><rect x="${gx + gw / 2 - 9}" y="${gy + gh * .62 + 3.4}" width="18" height="1.4" rx=".7" fill="#fff" opacity=".6"/>
+<rect x="${gx + 6}" y="${gy + gh - 7}" width="${gw - 12}" height=".9" rx=".45" fill="#9aa0a6" opacity=".7"/><rect x="${gx + 10}" y="${gy + gh - 4.8}" width="${gw - 20}" height=".9" rx=".45" fill="#9aa0a6" opacity=".45"/>`;
+  return `<svg class="mir-svg" viewBox="0 0 96 100" style="position: absolute; left: 0; top: 0; width: 96px; height: 100px; overflow: visible" aria-hidden="true"><defs>
+<linearGradient id="${fr}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b4046"/><stop offset=".5" stop-color="#16181b"/><stop offset="1" stop-color="#2c3035"/></linearGradient>
+<linearGradient id="${gl}" x1="0" y1="0" x2="1" y2="1">${lit ? `<stop offset="0" stop-color="#20262c"/><stop offset=".55" stop-color="#0d1013"/><stop offset="1" stop-color="#1a1f24"/>` : `<stop offset="0" stop-color="#dde4ea"/><stop offset=".45" stop-color="#b3c0ca"/><stop offset="1" stop-color="#8d9ba6"/>`}</linearGradient>
+<linearGradient id="${rf}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity="${lit ? ".07" : ".45"}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<filter id="${sh}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6"/></filter></defs>
+<rect x="${x0 + 2}" y="${y0 + 3}" width="${w}" height="${h}" rx="2" fill="#000" opacity=".25" filter="url(#${sh})"/>
+<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="2" fill="url(#${fr})"/>
+<rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" fill="url(#${gl})"/>
+${lit ? "" : `<rect x="${gx + 8}" y="${gy + 14}" width="18" height="26" fill="#fff" opacity=".22"/><path d="M${gx + 17} ${gy + 14} V${gy + 40} M${gx + 8} ${gy + 27} H${gx + 26}" stroke="#8d9ba6" stroke-width=".7" opacity=".6"/><path d="M${gx} ${gy + gh - 18} H${gx + gw}" stroke="#7b8892" stroke-width=".5" opacity=".5"/>`}
+${ui}
+<polygon points="${gx + 6},${gy} ${gx + 20},${gy} ${gx + 4},${gy + gh} ${gx},${gy + gh}" fill="url(#${rf})" opacity="${lit ? 1 : .9}"/>
+<polygon points="${gx + 26},${gy} ${gx + 31},${gy} ${gx + 15},${gy + gh} ${gx + 10},${gy + gh}" fill="#fff" opacity="${lit ? ".03" : ".18"}"/>
+<path d="M${x0 + .6} ${y0 + .6} H${x0 + w - .6}" stroke="#fff" stroke-opacity=".25" stroke-width=".6"/></svg>`;
+}
+// A weather condition's small white glyph, MagicMirror's way.
+function weatherGlyph(cond, cx, cy) {
+  const sun = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#fff" stroke-width=".6"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const t = a * Math.PI / 180; return `<path d="M${(x + Math.cos(t) * (r + 1)).toFixed(2)} ${(y + Math.sin(t) * (r + 1)).toFixed(2)} L${(x + Math.cos(t) * (r + 2.2)).toFixed(2)} ${(y + Math.sin(t) * (r + 2.2)).toFixed(2)}" stroke="#fff" stroke-width=".55" stroke-linecap="round"/>`; }).join("")}`;
+  const cloud = (x, y) => `<path d="M${x - 4} ${y + 2} h8 a2.2 2.2 0 0 0 0 -4.4 a3 3 0 0 0 -5.6 -.8 a2.4 2.4 0 0 0 -2.4 5.2 Z" fill="#0d1013" stroke="#fff" stroke-width=".6" stroke-linejoin="round"/>`;
+  if (/clear.?night|night/.test(cond)) return `<path d="M${cx + 1.5} ${cy - 3} a3.4 3.4 0 1 0 2.6 5.6 a3 3 0 0 1 -2.6 -5.6 Z" fill="none" stroke="#fff" stroke-width=".6"/>`;
+  if (/sunny|clear/.test(cond)) return sun(cx, cy, 2.2);
+  if (/partly/.test(cond)) return sun(cx - 1.4, cy - 1.4, 1.6) + cloud(cx + 1, cy + 1);
+  const drops = /rain|pour|hail/.test(cond) ? [-2, 0, 2].map((d) => `<path d="M${cx + d} ${cy + 3.4} l-.6 1.6" stroke="#fff" stroke-width=".55" stroke-linecap="round"/>`).join("")
+    : /snow/.test(cond) ? [-2, 0, 2].map((d) => `<circle cx="${cx + d}" cy="${cy + 4.2}" r=".45" fill="#fff"/>`).join("")
+      : /lightning/.test(cond) ? `<path d="M${cx} ${cy + 2.6} l-1 2 h1.4 l-.8 1.8" stroke="#fff" stroke-width=".55" fill="none"/>` : "";
+  return cloud(cx, cy) + drops;
+}
+// A projector's motorised screen (HACF #264; Elite Screens Spectrum, Celexon,
+// Lumene): its case under the ceiling, the canvas down as far as the cover
+// is, its black drop and borders round the white picture area, its weighted
+// bar and pull tab. The picture is the projector's, so it stays where it
+// lands and shows only on what of the canvas is down. Moving, the canvas
+// sways the way it goes and an arrow says which.
+function projScreenHtml(ps, glassInner) {
+  const H = 49, top = 4.4, d = Math.max(0, Math.min(1, Number(ps.down) || 0));
+  const r = (v) => Math.round(v * 100) / 100;
+  const yb = top + H * d;
+  const vis = Math.max(0, Math.min(H - 8, yb - 2 - (top + 6)));
+  const mv = ps.moving === "closing" ? " pscr-dn" : ps.moving === "opening" ? " pscr-up" : "";
+  const arrow = !mv ? "" : `<svg class="pscr-arrow" viewBox="-7 -7 14 14" style="left: 84px; top: 7px"><circle r="7" fill="#1e88e5"/><path d="${ps.moving === "opening" ? "M-3.4 1.6 L0 -2 L3.4 1.6" : "M-3.4 -1.6 L0 2 L3.4 -1.6"}" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return `<div class="pscr${mv}">`
+    + `<div class="pscr-clip" style="left: 2px; top: ${top}px; width: 92px; height: ${H}px"><div class="pscr-fab" style="left: 0; top: ${r(H * d - H)}px; width: 92px; height: ${H}px"><div class="pscr-white"></div></div></div>`
+    + `<div class="pscr-pic" style="left: 4px; top: ${r(top + 6)}px; width: 88px; height: ${r(vis)}px"><div class="pscr-picin" style="height: ${H - 8}px">${glassInner}</div></div>`
+    + `<div class="pscr-bar" style="left: 1px; top: ${r(yb - 1.4)}px; width: 94px; height: 2.6px"></div><div class="pscr-tab" style="left: 44px; top: ${r(yb + 1)}px; width: 8px; height: 1.8px"></div>`
+    + `<div class="pscr-case" style="left: 0; top: 0; width: 96px; height: ${top + .2}px"></div>${arrow}</div>`;
+}
+// A television in its motorised lift cabinet (HACF #264; Touchstone, Nexus
+// 21, a motorised column in a sideboard): the wooden cabinet in three
+// quarters, its lid's slot, and the TV on its column, out of the slot as far
+// as the cover is open and hidden in the cabinet when closed. What the TV
+// plays shows on what of it is out. Moving, it bobs the way it goes and an
+// arrow says which.
+function tvLiftHtml(lift, tvInner) {
+  const up = Math.max(0, Math.min(1, Number(lift.up) || 0));
+  const r = (v) => Math.round(v * 100) / 100;
+  const x0 = 4, w = 82, y0 = 84, h = 24, d = 8, slot = y0 - d / 2, sx = d / 2;
+  const k = 0.8, cx = (x0 + sx) + w / 2;
+  const tvX = cx - 48 * k, tvTop = 31.8 + 48.7 * (1 - up), tvBot = tvTop + 54 * k;
+  const mv = lift.moving === "opening" ? " tvl-up" : lift.moving === "closing" ? " tvl-dn" : "";
+  const arrow = !mv ? "" : `<svg class="tvl-arrow" viewBox="-7 -7 14 14" style="left: 84px; top: 30px"><circle r="7" fill="#1e88e5"/><path d="${lift.moving === "opening" ? "M-3.4 1.6 L0 -2 L3.4 1.6" : "M-3.4 -1.6 L0 2 L3.4 -1.6"}" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const cab = `<svg class="tvl-cab" viewBox="0 70 96 42" style="left: 0; top: 70px; width: 96px; height: 42px"><defs>`
+    + `<linearGradient id="tvlwf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a87d5a"/><stop offset="1" stop-color="#805837"/></linearGradient>`
+    + `<linearGradient id="tvlws" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#755032"/><stop offset="1" stop-color="#5e4028"/></linearGradient>`
+    + `<linearGradient id="tvlwt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b59072"/><stop offset="1" stop-color="#9e6e47"/></linearGradient></defs>`
+    + ntRoundBox(x0, y0, w, h, d, 1.2, "url(#tvlwf)", "url(#tvlws)", "url(#tvlwt)")
+    + `<path d="M${x0 + 5 + sx} ${slot} H${x0 + w - 5 + sx}" stroke="${up > 0 ? "#050607" : "#65462c"}" stroke-width="${up > 0 ? 2.2 : .6}" stroke-linecap="round"/>`
+    + `<path d="M${r(x0 + w / 3)} ${y0 + 2} V${y0 + h - 2} M${r(x0 + 2 * w / 3)} ${y0 + 2} V${y0 + h - 2}" stroke="#5e4028" stroke-width=".6"/>`
+    + `<path d="M${x0 + 2} ${y0 + h / 2} H${r(x0 + w / 3 - 2)} M${r(x0 + w / 3 + 2)} ${y0 + h / 2} H${r(x0 + 2 * w / 3 - 2)} M${r(x0 + 2 * w / 3 + 2)} ${y0 + h / 2} H${x0 + w - 2}" stroke="#6d4b2f" stroke-width=".5"/>`
+    + [1, 3, 5].map((i) => `<rect x="${r(x0 + i * w / 6 - 3.5)}" y="${y0 + 5}" width="7" height="1.3" rx=".65" fill="#4e3622"/>`).join("")
+    + `<rect x="${x0 + 3}" y="${y0 + h}" width="4" height="2.6" fill="#563b25"/><rect x="${x0 + w - 7}" y="${y0 + h}" width="4" height="2.6" fill="#563b25"/></svg>`;
+  return `<div class="tvl${mv}">${cab}`
+    + `<div class="tvl-clip" style="left: 0; top: 0; width: 96px; height: ${slot}px"><div class="tvl-move">`
+    + `<div class="tvl-pole" style="left: ${r(cx - 2.5)}px; top: ${r(tvBot - 1)}px; width: 5px; height: ${r(Math.max(0, slot - tvBot + 2))}px"></div>`
+    + `<div class="tvl-tv" style="left: ${r(tvX)}px; top: ${r(tvTop)}px; transform: scale(${k})">${tvInner}</div></div></div>${arrow}</div>`;
+}
 function screenHtml(cls, sc) {
   const layout = SCREEN_LAYOUTS.includes(sc.layout) ? sc.layout : "tv_feet";
   const mode = sc.mode || "off";
@@ -97,11 +207,12 @@ function screenHtml(cls, sc) {
   const tv = (y) => `${box("scr-bezel", 1, y, 94, 54)}<div class="scr-glass" style="left: 3px; top: ${y + 2}px; width: 90px; height: 49px">${glassInner}</div>`
     + box("scr-led", 46.8, y + 51.8, 2.4, 2.4);
   let body;
-  if (layout === "tv_stand") body = tv(28) + box("scr-neck", 44, 82, 8, 7) + box("scr-base", 28, 88, 40, 5);
+  if (sc.lift && TV_LIFT_LAYOUTS.includes(layout)) body = box("tvl-shadow", 2, 106, 94, 5) + tvLiftHtml(sc.lift, tv(0));
+  else if (layout === "tv_stand") body = tv(28) + box("scr-neck", 44, 82, 8, 7) + box("scr-base", 28, 88, 40, 5);
   else if (layout === "tv_wall") body = box("scr-shade", 3, 31, 92, 54) + tv(27);
   else if (layout === "projector") {
-    body = box("scr-rod", 10, 0, 1, 3) + box("scr-rod", 85, 0, 1, 3)
-      + `<div class="scr-wall" style="left: 1px; top: 3px; width: 94px; height: 50px">${glassInner}</div>`
+    body = (sc.pscreen ? projScreenHtml(sc.pscreen, glassInner) : box("scr-rod", 10, 0, 1, 3) + box("scr-rod", 85, 0, 1, 3)
+      + `<div class="scr-wall" style="left: 1px; top: 3px; width: 94px; height: 50px">${glassInner}</div>`)
       + box("scr-beam", 1, 53, 94, 18) + box("scr-body", 24, 69, 48, 15) + box("scr-vent", 56, 73, 12, 7)
       + box("scr-lens", 46, 70, 11, 11) + box("scr-led", 29, 73, 2.4, 2.4) + box("scr-feet", 28, 84, 4, 2) + box("scr-feet", 64, 84, 4, 2);
   } else if (layout === "computer") {
@@ -142,13 +253,14 @@ function screenHtml(cls, sc) {
       body = box("tab-wallbg", 4, 26, 88, 59) + box("tab-shadow", 17, 37, 66, 42) + box("tab-body", 15, 33, 66, 43)
         + glass(18.5, 36.5, 59, 36) + box("tab-cam", 47.5, 34.25, 1.5, 1.5) + (sc.charging ? box("tab-cable", 47.5, 76, 1.25, 9) : "") + bolt(50, 77);
     }
-  } else body = tv(30) + box("scr-foot l", 12, 84, 3, 8) + box("scr-foot r", 81, 84, 3, 8);
+  } else if (layout === "mirror") body = mirrorSvg(sc, SCREEN_LIT.includes(mode));
+  else body = tv(30) + box("scr-foot l", 12, 84, 3, 8) + box("scr-foot r", 81, 84, 3, 8);
   const lit = SCREEN_LIT.includes(mode) ? " scr-lit" : "";
   // A television is wider than it is tall, and a computer too with its
   // tower, so in the box every other appliance fits in they came out small.
   // They are drawn larger, in a box cut to their own height, and so is the
   // projector's screen, as large as a television's.
-  const band = SCREEN_BANDS[layout];
+  const band = sc.lift && TV_LIFT_LAYOUTS.includes(layout) ? [28, 85, 2] : SCREEN_BANDS[layout];
   const px = (v) => Math.round(v * 10) / 10;
   // On a narrow card, a phone's two columns, the drawing shrinks to the
   // width there is: --scr-fit, set by the card from that width, never above 1.
@@ -166,16 +278,16 @@ function screenHtml(cls, sc) {
 // Your own photo for the types drawn in HTML (HACF #165): the photo in the
 // same box as ntPhoto's, cut to its crop, what moves drawn over it in SVG.
 function photoSvg(ph, over) {
-  const href = esc(ph.href);
+  const href = esc(ph.href), H = photoH(ph);
   let img;
-  if (!ph.crop) img = `<image href="${href}" x="0" y="-10" width="120" height="135" preserveAspectRatio="xMidYMid slice"/>`;
+  if (!ph.crop) img = `<image href="${href}" x="0" y="-10" width="120" height="${H}" preserveAspectRatio="xMidYMid slice"/>`;
   else {
     const [cx, cy, cw, ch] = ph.crop, f = (n) => +n.toFixed(2);
-    img = `<image href="${href}" x="${f(-cx / cw * 120)}" y="${f(-10 - cy / ch * 135)}" width="${f(12000 / cw)}" height="${f(13500 / ch)}" preserveAspectRatio="none"/>`;
+    img = `<image href="${href}" x="${f(-cx / cw * 120)}" y="${f(-10 - cy / ch * H)}" width="${f(12000 / cw)}" height="${f(H * 100 / ch)}" preserveAspectRatio="none"/>`;
   }
-  return `<svg class="ph-svg" viewBox="0 -10 120 135" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%"><defs><clipPath id="php-c"><rect x="0" y="-10" width="120" height="135" rx="7"/></clipPath></defs>
-<g clip-path="url(#php-c)"><rect x="0" y="-10" width="120" height="135" fill="#808080" opacity=".18"/><g class="ph-img">${img}</g>${over}</g>
-<rect x=".3" y="-9.7" width="119.4" height="134.4" rx="7" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".6"/></svg>`;
+  return `<svg class="ph-svg" viewBox="0 -10 120 ${H}" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%"><defs><clipPath id="php-c"><rect x="0" y="-10" width="120" height="${H}" rx="7"/></clipPath></defs>
+<g clip-path="url(#php-c)"><rect x="0" y="-10" width="120" height="${H}" fill="#808080" opacity=".18"/><g class="ph-img">${img}</g>${over}</g>
+<rect x=".3" y="-9.7" width="119.4" height="${+(H - .6).toFixed(2)}" rx="7" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".6"/></svg>`;
 }
 function screenPhotoHtml(cls, sc, ph) {
   const mode = sc.mode || "off", lit = SCREEN_LIT.includes(mode), a = ph.areas[0];
@@ -185,7 +297,7 @@ function screenPhotoHtml(cls, sc, ph) {
       : sc.cover ? `<img class="scr-cover" src="${esc(sc.cover)}" alt="">`
         : screenPictureHtml(sc.image);
   return `
-        <div class="machine ${cls} ph-machine mode-${mode}${lit ? " scr-lit" : ""}">${photoSvg(ph, "")}<div class="scr-glass" style="left: ${a[0]}%; top: ${a[1]}%; width: ${a[2]}%; height: ${a[3]}%; background: ${lit ? "#000" : "transparent"}${lit ? "; box-shadow: 0 0 8px rgba(150, 190, 255, .45)" : ""}"><div class="scr-pic">${lit ? picture : ""}</div>${mode === "locked" ? '<div class="scr-lock"></div>' : ""}</div></div>`;
+        <div class="machine ${cls} ph-machine mode-${mode}${lit ? " scr-lit" : ""}${photoBoxClass(ph)}"${photoBoxStyle(ph)}>${photoSvg(ph, "")}<div class="scr-glass" style="left: ${a[0]}%; top: ${a[1]}%; width: ${a[2]}%; height: ${a[3]}%; background: ${lit ? "#000" : "transparent"}${lit ? "; box-shadow: 0 0 8px rgba(150, 190, 255, .45)" : ""}"><div class="scr-pic">${lit ? picture : ""}</div>${mode === "locked" ? '<div class="scr-lock"></div>' : ""}</div></div>`;
 }
 
 return {
@@ -262,6 +374,36 @@ css: () => `
         .scr-shade { border-radius: 4px; background: rgba(0, 0, 0, 0.1); filter: blur(2.5px); }
         .scr-wall { overflow: hidden; border-radius: 1px; background: #f6f7f9; box-shadow: inset 0 0 0 1px #d4d9df, 0 1px 2px rgba(0, 0, 0, 0.12); }
         .scr-rod { background: #9aa2ab; }
+        /* A projector's motorised screen (HACF #264). */
+        .pscr { position: absolute; left: 0; top: 0; width: 96px; height: 60px; }
+        .pscr-clip, .pscr-fab, .pscr-pic, .pscr-bar, .pscr-tab, .pscr-case, .pscr-arrow { position: absolute; }
+        .pscr-clip, .pscr-pic { overflow: hidden; }
+        .pscr-fab { background: #16181b; }
+        .pscr-white { position: absolute; left: 2px; right: 2px; top: 6px; bottom: 2px; background: linear-gradient(135deg, #ffffff, #f2f3f5 60%, #e2e5e8); box-shadow: inset 0 0.6px 0 rgba(0, 0, 0, 0.25); }
+        .pscr-picin { position: absolute; left: 0; top: 0; width: 100%; }
+        .pscr-bar { border-radius: 1.3px; background: linear-gradient(180deg, #4a5057, #16181b); box-shadow: 0 0.6px 1px rgba(0, 0, 0, 0.3); }
+        .pscr-tab { border-radius: 0.9px; background: #2a2e33; }
+        .pscr-case { border-radius: 2.3px; background: linear-gradient(180deg, #ffffff, #e9ebee 55%, #bfc4ca); box-shadow: inset 0 0 0 0.4px #a9afb6, 0 1px 1.5px rgba(0, 0, 0, 0.18); }
+        .pscr-case::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: 0; height: 0.8px; background: #2a2e33; }
+        .pscr-arrow { width: 8px; height: 8px; overflow: visible; }
+        .pscr.pscr-dn .pscr-fab, .pscr.pscr-dn .pscr-bar, .pscr.pscr-dn .pscr-tab { animation: pscr-dn 1.6s ease-in-out infinite; animation-delay: var(--anim-offset, 0s); }
+        .pscr.pscr-up .pscr-fab, .pscr.pscr-up .pscr-bar, .pscr.pscr-up .pscr-tab { animation: pscr-up 1.6s ease-in-out infinite; animation-delay: var(--anim-offset, 0s); }
+        @keyframes pscr-dn { 0%, 100% { transform: none; } 50% { transform: translateY(2.2px); } }
+        @keyframes pscr-up { 0%, 100% { transform: none; } 50% { transform: translateY(-2.2px); } }
+        /* A television in its motorised lift cabinet (HACF #264). */
+        .tvl { position: absolute; left: 0; top: 0; width: 96px; height: 112px; }
+        .tvl-cab, .tvl-clip, .tvl-move, .tvl-pole, .tvl-tv, .tvl-arrow, .tvl-shadow { position: absolute; }
+        .tvl-cab, .tvl-arrow { overflow: visible; }
+        .tvl-clip { overflow: hidden; }
+        .tvl-move { left: 0; top: 0; width: 96px; height: 100%; }
+        .tvl-tv { width: 96px; height: 56px; transform-origin: 0 0; }
+        .tvl-pole { background: linear-gradient(90deg, #1b1e22, #3a3f46 45%, #15171a); }
+        .tvl-shadow { border-radius: 50%; background: rgba(0, 0, 0, 0.16); filter: blur(2px); }
+        .tvl-arrow { width: 8px; height: 8px; }
+        .tvl.tvl-up .tvl-move { animation: tvl-up 1.6s ease-in-out infinite; animation-delay: var(--anim-offset, 0s); }
+        .tvl.tvl-dn .tvl-move { animation: tvl-dn 1.6s ease-in-out infinite; animation-delay: var(--anim-offset, 0s); }
+        @keyframes tvl-up { 0%, 100% { transform: none; } 50% { transform: translateY(-1.6px); } }
+        @keyframes tvl-dn { 0%, 100% { transform: none; } 50% { transform: translateY(1.6px); } }
         .scr-beam { opacity: 0; transition: opacity 0.4s; clip-path: polygon(0 0, 100% 0, 57% 100%, 51% 100%); background: linear-gradient(0deg, rgba(255, 250, 230, 0.85), rgba(255, 250, 230, 0.12)); }
         .machine.scr-lit .scr-beam { opacity: 0.9; }
         .scr-body {

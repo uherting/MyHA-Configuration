@@ -1,0 +1,175 @@
+"""Presence entities for the devices in Known devices."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.device_tracker import ScannerEntity
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN
+from .coordinator import NetworkScannerConfigEntry, NetworkScannerCoordinator
+
+# Scans run one at a time in the coordinator; entities only read results.
+PARALLEL_UPDATES = 0
+
+
+def _unique_id(entry_id: str, mac: str) -> str:
+    # Per entry: two networks can both name the same device.
+    return f"{entry_id}_{mac}"
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: NetworkScannerConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Track each named device, adding trackers as devices are named."""
+    coordinator = entry.runtime_data
+
+    # Saving Settings reloads the entry: drop trackers of devices taken out
+    # of Known devices, rather than leave them unavailable forever.
+    registry = er.async_get(hass)
+    wanted = {_unique_id(entry.entry_id, mac) for mac in coordinator.known_devices}
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.domain == Platform.DEVICE_TRACKER and entity.unique_id not in wanted:
+            registry.async_remove(entity.entity_id)
+    _async_remove_unused_devices(hass, entry.entry_id)
+
+    tracked: set[str] = set()
+
+    @callback
+    def _add_named_devices() -> None:
+        new = [mac for mac in coordinator.known_devices if mac not in tracked]
+        if new:
+            tracked.update(new)
+            async_add_entities(NetworkScannerTracker(coordinator, mac) for mac in new)
+
+    _add_named_devices()
+    entry.async_on_unload(coordinator.async_add_listener(_add_named_devices))
+
+
+@callback
+def _async_remove_unused_devices(hass: HomeAssistant, entry_id: str) -> None:
+    """Detach the entry from devices that none of its trackers are on any more.
+
+    A tracker's device is Network Scanner's own from Home Assistant 2026.8
+    (removing the entry deletes it), and another integration's device with the
+    same MAC before that (it's left to that integration). The entry's own
+    Network Scanner device is kept.
+    """
+    devices = dr.async_get(hass)
+    entities = er.async_get(hass)
+    for device in dr.async_entries_for_config_entry(devices, entry_id):
+        if (DOMAIN, entry_id) in device.identifiers or any(
+            entity.config_entry_id == entry_id
+            for entity in er.async_entries_for_device(
+                entities, device.id, include_disabled_entities=True
+            )
+        ):
+            continue
+        devices.async_update_device(device.id, remove_config_entry_id=entry_id)
+
+
+class NetworkScannerTracker(
+    CoordinatorEntity[NetworkScannerCoordinator], ScannerEntity
+):
+    """Home while a named device is in the active list, away otherwise.
+
+    It has no device of its own: Home Assistant attaches it to the device
+    another integration added with the same MAC address, if there is one.
+    """
+
+    def __init__(self, coordinator: NetworkScannerCoordinator, mac: str) -> None:
+        """Initialize the tracker."""
+        super().__init__(coordinator)
+        self._mac = mac
+        self._attr_mac_address = mac
+        known = coordinator.known_devices.get(mac)
+        # Home Assistant 2026.8 and later give the tracker this device; earlier
+        # versions ignore it and use another integration's device with the MAC.
+        self._attr_device_info = DeviceInfo(
+            connections={(dr.CONNECTION_NETWORK_MAC, mac)},
+            name=known.name if known else None,
+        )
+        self._connected = False
+        # Before the first scan: home when the restart was long, unknown.
+        self._unsure = False
+        self._follow_lists()
+
+    @property
+    def unique_id(self) -> str:
+        """Return a unique ID per entry and device."""
+        return _unique_id(self.coordinator.config_entry.entry_id, self._mac)
+
+    @property
+    def entity_registry_enabled_default(self) -> bool:
+        """Enable it: the device was named on purpose."""
+        return True
+
+    @property
+    def is_connected(self) -> bool:
+        """Return whether the device is active."""
+        return self._connected
+
+    @property
+    def available(self) -> bool:
+        """Unavailable after a failed scan, and while unsure before the first one.
+
+        A device that was home when Home Assistant stopped, longer ago than
+        Mark inactive after, waits for the scan: showing away and then home
+        moments later would mark people as gone after every long restart.
+        """
+        if not super().available:
+            return False
+        return self.coordinator.data is not None or not self._unsure
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Follow the latest lists and names."""
+        self._follow_lists()
+        super()._handle_coordinator_update()
+
+    def _follow_lists(self) -> None:
+        """Take the name, state and addresses from the lists (or, before the
+        first scan, from the device memory)."""
+        coordinator = self.coordinator
+        if (known := coordinator.known_devices.get(self._mac)) is not None:
+            self._attr_name = known.name
+        found: dict[str, Any] | None = None
+        self._unsure = False
+        if coordinator.data is None:
+            remembered = coordinator.memory.get(self._mac)
+            grace = coordinator.inactive_after
+            self._connected = (
+                remembered is not None
+                and remembered.last_seen >= dt_util.utcnow() - grace
+            )
+            if remembered is not None:
+                found = {"ip": remembered.ip, "hostname": remembered.hostname}
+                # Home at the last scan before the restart, but not seen since:
+                # whether it's still home isn't known until the first scan.
+                latest = coordinator.memory.latest_seen
+                self._unsure = (
+                    not self._connected
+                    and latest is not None
+                    and remembered.last_seen >= latest - grace
+                )
+        else:
+            found = next(
+                (d for d in coordinator.data.devices if d["mac"] == self._mac), None
+            )
+            self._connected = found is not None
+            if found is None:
+                found = next(
+                    (d for d in coordinator.data.inactive if d["mac"] == self._mac),
+                    None,
+                )
+        self._attr_ip_address = (found or {}).get("ip") or None
+        self._attr_hostname = (found or {}).get("hostname") or None

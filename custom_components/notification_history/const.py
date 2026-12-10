@@ -8,9 +8,14 @@ CONF_MAX_DAYS = "max_days"
 CONF_MAX_COUNT = "max_count"
 CONF_LOGBOOK = "logbook"
 CONF_PERSISTENT = "persistent"
+CONF_DELETED_DAYS = "deleted_days"
 
 DEFAULT_MAX_DAYS = 90
 DEFAULT_MAX_COUNT = 500
+
+# A deleted notification is never removed for good less than this many seconds after
+# it was deleted, even with deleted_days = 0: time for Undo, or to restore a wrong tap.
+DELETED_GRACE = 600
 
 # Notify platforms that write to a log or a file: not notifications a person
 # receives, so never recorded. persistent_notification has its own panel in HA.

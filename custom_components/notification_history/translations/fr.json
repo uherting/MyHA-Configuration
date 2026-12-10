@@ -8,12 +8,14 @@
           "targets": "Cibles enregistrées",
           "max_days": "Conserver pendant (jours)",
           "max_count": "Conserver au plus (notifications)",
+          "deleted_days": "Conserver les notifications supprimées pendant (jours)",
           "logbook": "Écrire aussi une ligne dans le journal",
           "persistent": "Enregistrer aussi les notifications persistantes (la cloche de la barre latérale)"
         },
         "data_description": {
           "targets": "Laisser vide pour enregistrer toutes les cibles notify, sauf celles qui écrivent dans un journal ou un fichier.",
-          "persistent": "Les notifications de la cloche de la barre latérale, créées par des automatisations ou des intégrations, à partir de maintenant. Seuls les administrateurs les voient dans la carte."
+          "persistent": "Les notifications de la cloche de la barre latérale, créées par des automatisations ou des intégrations, à partir de maintenant. Seuls les administrateurs les voient dans la carte.",
+          "deleted_days": "Compté à partir de la suppression (✕ dans la carte). Vide : les notifications supprimées sont purgées comme les autres. 0 : effacées définitivement environ 10 minutes après la suppression (le temps d'annuler ou de restaurer). D'ici là, « Afficher les supprimées » les fait réapparaître."
         }
       }
     },
@@ -29,12 +31,14 @@
           "targets": "Cibles enregistrées",
           "max_days": "Conserver pendant (jours)",
           "max_count": "Conserver au plus (notifications)",
+          "deleted_days": "Conserver les notifications supprimées pendant (jours)",
           "logbook": "Écrire aussi une ligne dans le journal",
           "persistent": "Enregistrer aussi les notifications persistantes (la cloche de la barre latérale)"
         },
         "data_description": {
           "targets": "Laisser vide pour enregistrer toutes les cibles notify, sauf celles qui écrivent dans un journal ou un fichier.",
-          "persistent": "Les notifications de la cloche de la barre latérale, créées par des automatisations ou des intégrations, à partir de maintenant. Seuls les administrateurs les voient dans la carte."
+          "persistent": "Les notifications de la cloche de la barre latérale, créées par des automatisations ou des intégrations, à partir de maintenant. Seuls les administrateurs les voient dans la carte.",
+          "deleted_days": "Compté à partir de la suppression (✕ dans la carte). Vide : les notifications supprimées sont purgées comme les autres. 0 : effacées définitivement environ 10 minutes après la suppression (le temps d'annuler ou de restaurer). D'ici là, « Afficher les supprimées » les fait réapparaître."
         }
       }
     }

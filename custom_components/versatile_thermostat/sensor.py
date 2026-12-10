@@ -361,10 +361,7 @@ class AutoTpiSensor(VersatileThermostatBaseEntity, SensorEntity):
 
         # Determine state
         if manager.learning_active:
-            if manager.is_in_bootstrap:
-                self._attr_native_value = "bootstrap"
-            else:
-                self._attr_native_value = "active"
+            self._attr_native_value = "active"
         else:
             self._attr_native_value = "off" # Or "Completed" / "Idle" depending on context, but "Off" implies not learning.
 
@@ -378,23 +375,7 @@ class AutoTpiSensor(VersatileThermostatBaseEntity, SensorEntity):
             "model_confidence": manager.confidence,  # Model confidence (R² or percentage)
             "last_learning_status": manager.state.last_learning_status,  # Reason for last learning outcome
             "learning_start_dt": manager.state.learning_start_date,
-            "allow_kint_boost_on_stagnation": manager.state.allow_kint_boost,
-            "allow_kext_compensation_on_overshoot": manager.state.allow_kext_overshoot,
-            "bootstrap_failure_count": manager.state.bootstrap_failure_count,
         }
-
-        # Add mode-specific attributes
-        if manager._current_hvac_mode == "cool":
-            self._attr_extra_state_attributes.update({
-                "max_capacity_cool": manager.state.max_capacity_cool,
-            })
-        else:
-            self._attr_extra_state_attributes.update({
-                "max_capacity_heat": manager.state.max_capacity_heat,
-                "capacity_heat_status": "learning" if manager.is_in_bootstrap else "learned",
-                "capacity_heat_value": manager.state.max_capacity_heat,
-                "capacity_heat_count": manager.state.capacity_heat_learn_count,
-            })
 
         # Add calculated TPI coefficients
         calculated = manager.get_calculated_params()
@@ -784,7 +765,6 @@ class NbActiveDeviceForBoilerSensor(SensorEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "nb_device_active_boiler"
 
-    # TODO remove all listener mecanisms
     _entity_component_unrecorded_attributes = SensorEntity._entity_component_unrecorded_attributes.union(  # pylint: disable=protected-access
         frozenset({"active_device_ids"})
     )
@@ -838,45 +818,39 @@ class NbActiveDeviceForBoilerSensor(SensorEntity):
         api: VersatileThermostatAPI = VersatileThermostatAPI.get_vtherm_api(self._hass)
         api.central_boiler_manager.register_nb_device_active_boiler(self)
 
-    async def listen_vtherms_entities(self):
-        """Initialize the listening of state change of VTherms"""
-
-        # Listen to all VTherm underlying state change
+    async def listen_vtherms_entities(self) -> None:
+        """Rearm the count listener on the current boiler participants."""
+        self.cancel_listening_nb_active()
         self._entities = []
-        # underlying_entities_id = []
+        entities_id = []
 
         component: EntityComponent[ClimateEntity] = self.hass.data.get(CLIMATE_DOMAIN)
         if component is None:
             _LOGGER.warning("%s - No climate component found in hass.data", self)
             return
 
-        self.cancel_listening_nb_active()
-
         for entity in list(component.entities):
             if isinstance(entity, BaseThermostat) and entity.is_used_by_central_boiler:
                 self._entities.append(entity)
-                # for under in entity.activable_underlying_entities:
-                #    underlying_entities_id.append(under.entity_id)
-        # if len(underlying_entities_id) > 0:
-        # Arme l'écoute de la première entité
-        # self._cancel_listener_nb_active = async_track_state_change_event(
-        #     self._hass,
-        #     underlying_entities_id,
-        #     self.calculate_nb_active_devices,
-        # )
-        #    _LOGGER.info(
-        #        "%s - the underlyings that could control the central boiler are %s",
-        #        self,
-        #        underlying_entities_id,
-        #     )
-        # Fix 1406
-        # self.async_on_remove(self._cancel_listener_nb_active)
-        # else:
-        #    _LOGGER.debug("%s - no VTherm could control the central boiler", self)
+                entities_id.append(entity.entity_id)
+
+        if entities_id:
+            self._cancel_listener_nb_active = async_track_state_change_event(
+                self._hass,
+                entities_id,
+                self.calculate_nb_active_devices,
+            )
+            _LOGGER.info(
+                "%s - the VTherm that could control the central boiler are %s",
+                self,
+                entities_id,
+            )
+        else:
+            _LOGGER.debug("%s - no VTherm could control the central boiler", self)
 
         await self.calculate_nb_active_devices(None)
 
-    async def calculate_nb_active_devices(self, event: Event):
+    async def calculate_nb_active_devices(self, event: Event | None) -> None:
         """Calculate the number of active VTherm and the total active power that have an
         influence on the central boiler and update the list of active device names."""
 
@@ -892,19 +866,10 @@ class NbActiveDeviceForBoilerSensor(SensorEntity):
 
             old_state: State = event.data.get("old_state")
 
-            # For underlying climate, we need to observe also the hvac_action if available
-            new_hvac_action = new_state.attributes.get("hvac_action")
-            old_hvac_action = old_state.attributes.get("hvac_action") if old_state is not None else None
+            new_nb_device_actives = new_state.attributes.get("specific_states", {}).get("nb_device_actives")
+            old_nb_device_actives = old_state.attributes.get("specific_states", {}).get("nb_device_actives") if old_state is not None else None
 
-            # Filter events that are not interesting for us
-            if (
-                old_state is not None
-                and new_state.state == old_state.state
-                and new_hvac_action == old_hvac_action
-                # issue 698 - force recalculation when underlying climate doesn't have any hvac_action
-                and new_hvac_action is not None
-            ):
-                # A false state change
+            if old_state is not None and new_nb_device_actives == old_nb_device_actives:
                 return
 
             _LOGGER.debug(
@@ -948,7 +913,7 @@ class NbActiveDeviceForBoilerSensor(SensorEntity):
         return f"{self.name}"
 
     def cancel_listening_nb_active(self):
-        """Cancel the listening of underlying VTherm state changes"""
+        """Cancel the listening of participant VTherm state changes."""
         if self._cancel_listener_nb_active is not None:
             try:
                 self._cancel_listener_nb_active()  # pylint: disable=not-callable

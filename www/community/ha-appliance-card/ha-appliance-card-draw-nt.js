@@ -2,13 +2,16 @@
 // The nt drawing and its CSS, loaded by the card the first time it shows one.
 export default function defineDrawing(deps) {
 // A page still running the card of an earlier release: an arrow to reload.
-if (!deps || deps.__v !== "5.16.0") return { draw: () => '<div class="machine" style="display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.5">\u21bb</div>', css: "" };
-let { ARC_BUTTONS, ARC_COLORS, BATTERY_LAYOUTS, CAMERA_LAYOUTS, CHARGER_MODES, CO2_ALERT, CO2_COLORS, CO2_WARN, CONVECTOR_LAYOUTS, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FT_FLAVORS, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHELTER_COLORS, SOFA_COLORS, SOLAR_LAYOUTS, STAIR_MATERIALS, T, TOASTER_LAYOUTS, TREE_PALETTES, VEHICLE_COLORS, co2LevelOf, esc, ntTint, numberOrNull, t, thsColor, zoneColumns } = deps;
+if (!deps || deps.__v !== "5.30.0") return { draw: () => '<div class="machine" style="display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.5">\u21bb</div>', css: "" };
+let { ARC_BUTTONS, ARC_COLORS, BATTERY_LAYOUTS, BBQ_LAYOUTS, BLANKET_COLORS, CAMERA_LAYOUTS, CHARGER_MODES, CO2_ALERT, CO2_COLORS, CO2_WARN, CONVECTOR_LAYOUTS, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FT_FLAVORS, GAS_COLORS, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MOWER_COLORS, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHADE_COLORS, SHELTER_COLORS, SOFA_COLORS, SOLAR_LAYOUTS, STAIR_MATERIALS, T, TANK_COLORS, TOASTER_LAYOUTS, TOOL_PACK_COLORS, TREE_PALETTES, TV_LIFT_LAYOUTS, VACUUM_COLORS, VEHICLE_COLORS, co2LevelOf, cvF, esc, hueFinishOf, ntPhotoArea, ntTint, numberOrNull, photoH, t, thsColor, zoneColumns } = deps;
 // A soft shadow on the floor, blurred so it reads as the object standing on
 // the floor rather than a grey plate laid under it. footPath takes the outline
 // of the footprint itself, for an appliance drawn in three-quarter view.
 const shdBlur = (id, b) => `<filter id="${id}" x="-40%" y="-200%" width="180%" height="500%"><feGaussianBlur stdDeviation="${b}"/></filter>`;
 const softShadow = (cx, cy, rx, ry, op = .26, b = 1.6) => { const id = `shd-${cx}-${cy}-${rx}`.replace(/\./g, "_"); return `${shdBlur(id, b)}<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#000" opacity="${op}" filter="url(#${id})"/>`; };
+// Width and full height in the drawing, after the real ratios (5 kg 229 x
+// 505 mm, 11 kg 300 x 610 mm, 33 kg 318 x 1300 mm).
+const GAS_SIZES = { "5kg": [46, 101], "11kg": [55, 112], "33kg": [29, 119] };
 // Drawing helpers
 let ntN = 0;
 const ntId = () => `nt${++ntN}`;
@@ -1172,6 +1175,7 @@ ${chgBatSmall(11, 74, 11, 8)}
   },
 };
 function mobBatCharger(c) {
+  if (c.target === "tool") return mobToolCharger(c);
   const T = (CHG_TARGET_DRAW[c.target] || CHG_TARGET_DRAW.battery)(c.vcolor);
   const f = (n) => +n.toFixed(2), tip = (x, y, a, k) => [f(x + 13 * k * Math.sin(a * Math.PI / 180)), f(y - 13 * k * Math.cos(a * Math.PI / 180))];
   const [ax, ay] = T.at, cs = T.cs, tp = tip(T.p[0], T.p[1], -18, T.k), tm = tip(T.m[0], T.m[1], 18, T.k);
@@ -1928,6 +1932,8 @@ const SPK_PALETTES = {
   boseultra: { black: ["#4a4e54", "#2a2d31", "#141619", "#1f2226", "#5d646b"], sand: ["#f1ebe1", "#d9cfc0", "#b3a794", "#e6ded2", "#8c8272"] },
   echo: { black: ["#6f7983", "#3a4249", "#1a1e22", "#2a2f34", "#5d6670"], white: ["#ffffff", "#e4e5e3", "#b9bbb8", "#dfe1df", "#9a9d9a"],
     blue: ["#86a6bf", "#41637f", "#213d53", "#2d4a62", "#5b7c96"] },
+  yamaha: { black: ["#4a4f55", "#26292d", "#121416", "#3a3e43", "#08090a"], white: ["#ffffff", "#f1f2f3", "#cfd3d6", "#fafbfb", "#b4babf"] },
+  sub: { black: ["#4d545b", "#31363c", "#1d2024", "#565d65", "#0b0c0e"], white: ["#ffffff", "#eceeef", "#c6cacd", "#f8f9fa", "#aab0b5"], silver: ["#dfe3e6", "#b9bfc5", "#868d94", "#d0d5d9", "#6b7279"] },
   wave: { black: ["#5e636a", "#3a3e44", "#1f2226", "#4a4f55", "#15171a"], silver: ["#eef0f2", "#c9cdd1", "#959ca3", "#dfe2e5", "#6f767d"] },
   focal: { white: ["#ffffff", "#eef0f1", "#cfd4d8", "#f7f8f9", "#aab1b7"], black: ["#4a4f55", "#2a2d31", "#141619", "#3a3e43", "#0c0d0f"] },
   wiim: { black: ["#5f6469", "#45494e", "#2c2f33", "#6e7379", "#1b1d20"], silver: ["#e3e5e7", "#c3c7cb", "#8f959b", "#eef0f1", "#6d7379"] },
@@ -2068,8 +2074,15 @@ ${sonosTop(c, 60, 29, .7, light ? "#8f8e89" : "#c7ccd1")}${spkLed(c, 60, 101, 1)
 <path d="M41 42 V94" stroke="#fff" stroke-width="2" opacity="${light ? .6 : .1}" stroke-linecap="round"/>
 ${c.st === "paused" ? spkPause(60, 66, light ? "#6f6e69" : "#fff") : ""}${c.muted ? spkMute(70, 22) : ""}`;
 }
-// The television and the low cabinet a soundbar sits on.
-function spkTvCabinet(tv, sc, cb, ct) {
+// The television and the low cabinet a soundbar sits on; without the
+// television (#162), a sideboard on its legs.
+function spkTvCabinet(c, tv, sc, cb, ct) {
+  if (c.tv === false) return `${spkNotes(60, 30)}
+${ntWaves(60, 54, "var(--primary-color, #03a9f4)", 54)}
+${spkBoxShadow(6, 112, 96, 11)}
+<path d="M103 94 H107 L106 101 H104.4 Z" fill="#2b2118"/><path d="M11 106 H16 L14.4 112.4 H12.4 Z M92 106 H97 L95.6 112.4 H93.6 Z" fill="#3a2c20"/>
+${ntRoundBox(6, 70, 96, 37, 11, 2, `url(#${cb})`, "#5d4430", `url(#${ct})`)}
+<path d="M38 72.4 V105 M70 72.4 V105" stroke="#5d4430" stroke-width=".8"/><path d="M34.4 84 V92 M41.6 84 V92 M73.6 84 V92" stroke="#e0d2bf" stroke-width="1.1" stroke-linecap="round"/>`;
   return `${ntPatch(60, 30, 66, 46, "#e9edf0")}
 <rect x="10" y="-2" width="100" height="58" rx="2.6" fill="url(#${tv})"/>
 <rect x="13" y="1" width="94" height="52" rx="1.2" fill="url(#${sc})"/>
@@ -2082,6 +2095,31 @@ ${ntRoundBox(6, 94, 96, 24, 11, 2, `url(#${cb})`, "#5d4430", `url(#${ct})`)}
 }
 const spkTvDefs = (tv, sc, cb, ct) => `${ntV(tv, "#2b3036", "#121518")}${ntV(cb, "#a98a66", "#7a5f42")}${ntV(ct, "#c9ab84", "#a98a66")}
 <linearGradient id="${sc}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a5878"/><stop offset=".6" stop-color="#1d3047"/><stop offset="1" stop-color="#0f1c2b"/></linearGradient>`;
+// A subwoofer on the floor beside the cabinet (#162), its cone pumping while
+// it plays.
+function spkSub(c, p, light, floor) {
+  const f = ntId(), s = ntId(), h = ntId(), cone = ntId();
+  const y = floor - 39;
+  return `<defs>${ntV(f, p[1], p[2])}${ntV(s, p[2], p[4])}${spkHoles(h, light ? "#a9a8a3" : "#08090a", 1.5, .38)}
+<radialGradient id="${cone}" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="#4a4f55"/><stop offset="1" stop-color="#16181b"/></radialGradient></defs>
+${spkBoxShadow(86, floor, 23, 7)}<path d="M88 ${floor - 2} h4 v1.8 h-4 Z M103 ${floor - 2} h4 v1.8 h-4 Z" fill="#0b0d0f"/>
+${ntRoundBox(86, y, 23, 37.4, 7, 2.6, `url(#${f})`, `url(#${s})`, p[3])}
+<rect x="87.8" y="${y + 1.8}" width="19.4" height="33.8" rx="1.8" fill="url(#${h})"/>
+${hfCone(97.5, y + 21.4, 8, !!c.on, cone)}
+<path d="M92.5 ${y + 6.4} H102.5" stroke="${light ? "#a9a8a3" : "#5d646b"}" stroke-width="1.2" stroke-linecap="round"/>`;
+}
+// A soundbar's scene: the bar on its cabinet, under its television or not, a
+// subwoofer beside it or not.
+function spkBarScene(c, p, light, cabinet, bar, muteX) {
+  const tv = c.tv !== false, dy = tv ? 0 : -24;
+  const scene = `${cabinet}
+${dy ? `<g transform="translate(0 ${dy})">${bar}</g>` : bar}
+${c.st === "paused" ? (tv ? spkPause(60, 28) : spkPause(60, 30, "#8f98a2")) : ""}${c.muted ? spkMute(muteX, 62 + dy) : ""}`;
+  if (!c.sub) return scene;
+  // Smaller, the pair without its television is drawn a little higher.
+  const floor = tv ? 118 : 102, k = .76;
+  return `<g transform="translate(-3.4 ${cvF(floor - (tv ? 118 : 112) * k)}) scale(${k})">${scene}</g>${spkSub(c, p, light, floor)}`;
+}
 // A soundbar (Sonos Arc, Beam) on a low cabinet under the television: a long
 // rounded bar, perforated all along, its light on top.
 function ntSpkBar(c) {
@@ -2089,12 +2127,10 @@ function ntSpkBar(c) {
   const b = ntId(), tv = ntId(), cb = ntId(), ct = ntId(), sc = ntId(), h = ntId(), sd = ntId();
   const light = c.color === "white";
   return `<defs>${spkTvDefs(tv, sc, cb, ct)}${ntV(b, p[0], p[2])}${ntV(sd, p[2], p[4])}${spkHoles(h, light ? "#a9a8a3" : "#08090a", 1.6, .42)}</defs>
-${spkTvCabinet(tv, sc, cb, ct)}
-<g transform="translate(3 7)">${spkBoxShadow(10, 84, 92, 5, .32)}
+${spkBarScene(c, p, light, spkTvCabinet(c, tv, sc, cb, ct), `<g transform="translate(3 7)">${spkBoxShadow(10, 84, 92, 5, .32)}
 ${ntRoundBox(10, 71, 92, 13, 5, 6, `url(#${b})`, `url(#${sd})`, p[3])}
 <path d="M14 74.4 H98 Q100.6 74.4 100.6 78 Q100.6 82 96 82 H16 Q11.4 82 11.4 78 Q11.4 74.4 14 74.4 Z" fill="url(#${h})"/>
-${spkLed(c, 58, 68.6, .8)}</g>
-${c.st === "paused" ? spkPause(60, 28) : ""}${c.muted ? spkMute(92, 62) : ""}`;
+${spkLed(c, 58, 68.6, .8)}</g>`, 92)}`;
 }
 // A Bose Smart Soundbar on the same cabinet and seen like it: a slim bar
 // wrapped in its metal grille, the glass on top with its light bar.
@@ -2104,13 +2140,11 @@ function ntSpkBoseBar(c) {
   const light = c.color === "white" || c.color === "silver";
   return `<defs>${spkTvDefs(tv, sc, cb, ct)}${ntV(b, p[0], p[2])}${ntV(sd, p[2], p[4])}${spkHoles(h, light ? "#7d848b" : "#050607", 1.3, .36)}${ntBlur(g, 1.2)}
 <linearGradient id="${gl}" x1="0" x2="1"><stop offset="0" stop-color="#0b0d0f"/><stop offset=".3" stop-color="#3a3f45"/><stop offset=".42" stop-color="#0b0d0f"/><stop offset="1" stop-color="#16191c"/></linearGradient></defs>
-${spkTvCabinet(tv, sc, cb, ct)}
-<g transform="translate(2 8)">${spkBoxShadow(12, 83, 90, 4, .32)}
+${spkBarScene(c, p, light, spkTvCabinet(c, tv, sc, cb, ct), `<g transform="translate(2 8)">${spkBoxShadow(12, 83, 90, 4, .32)}
 ${ntRoundBox(12, 73, 90, 10, 4, 2.4, `url(#${b})`, `url(#${sd})`, `url(#${gl})`)}
 <path d="M12 74.6 H102 V80.6 Q102 83 99.6 83 H14.4 Q12 83 12 80.6 Z" fill="url(#${h})"/>
 ${c.on ? `<path class="nta-glow" d="M52 71 H68" stroke="#fff" stroke-width="1.2" stroke-linecap="round" filter="url(#${g})"/><path d="M53 71 H67" stroke="#fff" stroke-width=".6" stroke-linecap="round"/>` : ""}
-${spkLogo(57, 81, light ? "#5d646b" : "#9aa1a8", 2.8)}</g>
-${c.st === "paused" ? spkPause(60, 28) : ""}${c.muted ? spkMute(92, 62) : ""}`;
+${spkLogo(57, 81, light ? "#5d646b" : "#9aa1a8", 2.8)}</g>`, 92)}`;
 }
 // A Bose Wave SoundTouch in three-quarter view: the wide unit, its grilles
 // either side of the black glass with the display and the CD slot, on its
@@ -2207,6 +2241,142 @@ ${[0, 1, 2, 3].map((i) => { const a = Math.PI / 4 + i * Math.PI / 2; return `<ci
 <circle cx="54" cy="78" r="6.4" fill="#3a4047"/><circle cx="52.4" cy="76.4" r="2.4" fill="#8f98a2" opacity=".5"/></g>
 <circle class="${c.on ? "nta-glow" : ""}" cx="54" cy="108" r="1.6" fill="${c.on ? "#69f0ae" : c.st === "paused" ? "#ffb300" : "#5d6773"}"/>
 ${c.st === "paused" ? spkPause(54, 78) : ""}${c.muted ? spkMute(66, 26) : ""}`;
+}
+// A subwoofer on its own (#164): a cube on its feet, the knobs in a notch at
+// the top of its front, one big driver pumping and its light lit while it
+// plays.
+function ntSpkSub(c) {
+  const p = spkPal("sub", c.color);
+  const f = ntId(), s = ntId(), tp = ntId(), n = ntId(), ring = ntId(), rub = ntId(), cone = ntId(), cap = ntId(), k = ntId(), g = ntId();
+  const light = c.color === "white" || c.color === "silver";
+  const cx = 53, cy = 78;
+  const screw = (x, y, r = 1.5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${light ? "#8d949b" : "#0b0c0e"}"/><circle cx="${x}" cy="${y}" r="${cvF(r * .68)}" fill="${light ? "#c6cbd0" : "#34393f"}"/><circle cx="${x}" cy="${y}" r="${cvF(r * .28)}" fill="#0b0c0e"/>`;
+  const knob = (x, r, a) => `<circle cx="${x}" cy="44.2" r="${r}" fill="#0b0c0e"/><circle cx="${x}" cy="43.9" r="${cvF(r * .82)}" fill="url(#${k})"/><path d="M${x} 43.9 V${cvF(44.2 - r * .72)}" stroke="#e8ebee" stroke-width=".7" stroke-linecap="round" transform="rotate(${a} ${x} 43.9)"/>`;
+  const led = c.on ? "#5fd0ff" : c.st === "off" ? "#3d444b" : "#ffb300";
+  return `<defs>${ntV(f, p[0], p[1])}${ntV(s, p[1], p[2])}<linearGradient id="${tp}" x1="0" y1="1" x2=".3" y2="0"><stop offset="0" stop-color="${p[3]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient>${ntV(n, p[2], p[1])}${ntBlur(g, 1.4)}
+${ntKeep(`<linearGradient id="${ring}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4b5259"/><stop offset=".5" stop-color="#1b1e22"/><stop offset="1" stop-color="#33383e"/></linearGradient>
+<radialGradient id="${rub}"><stop offset=".72" stop-color="#0b0c0e"/><stop offset=".84" stop-color="#454b52"/><stop offset=".92" stop-color="#23272b"/><stop offset="1" stop-color="#08090a"/></radialGradient>
+<radialGradient id="${cone}" cx=".5" cy=".5" r=".5"><stop offset=".3" stop-color="#14171a"/><stop offset=".75" stop-color="#34393f"/><stop offset="1" stop-color="#1d2024"/></radialGradient>
+<radialGradient id="${cap}" cx=".4" cy=".32" r=".75"><stop offset="0" stop-color="#6b737b"/><stop offset=".45" stop-color="#34393f"/><stop offset="1" stop-color="#111316"/></radialGradient>
+<radialGradient id="${k}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#6b737b"/><stop offset="1" stop-color="#1b1e22"/></radialGradient>`)}</defs>
+${spkNotes(84, 12)}${ntWaves(60, 72, "var(--primary-color, #03a9f4)", 47)}
+${spkBoxShadow(21, 113, 64, 13)}
+<path d="M27 109 h8 v3 q0 1.4 -1.4 1.4 h-5.2 q-1.4 0 -1.4 -1.4 Z M71 109 h8 v3 q0 1.4 -1.4 1.4 h-5.2 q-1.4 0 -1.4 -1.4 Z" fill="#0b0c0e"/>
+${ntRoundBox(20, 38, 66, 72, 13, 4, `url(#${f})`, `url(#${s})`, `url(#${tp})`, p[4])}
+<path d="M23 38.9 H83" stroke="#fff" stroke-width=".7" opacity="${light ? .8 : .16}" stroke-linecap="round"/>
+<path d="M30 38.4 H76 L73.4 47.6 Q73 49 71.6 49 H34.4 Q33 49 32.6 47.6 Z" fill="url(#${n})"/><path d="M32.6 47.6 Q33 49 34.4 49 H71.6 Q73 49 73.4 47.6" fill="none" stroke="#fff" stroke-width=".5" opacity="${light ? .9 : .2}"/>
+${knob(39, 1.9, -30)}${knob(45.4, 2.7, 20)}${knob(64, 2.7, -60)}
+${screw(25, 43)}${screw(81, 43)}${screw(25, 105)}${screw(81, 105)}
+${ntKeep(`<circle cx="${cx}" cy="${cy}" r="27.4" fill="#050607"/><circle cx="${cx}" cy="${cy}" r="26.6" fill="url(#${ring})"/>
+${[45, 135, 225, 315].map((a) => { const r = a * Math.PI / 180; return `<circle cx="${cvF(cx + Math.cos(r) * 24.9)}" cy="${cvF(cy + Math.sin(r) * 24.9)}" r=".9" fill="#0b0c0e" stroke="#6b737b" stroke-width=".3"/>`; }).join("")}
+<circle cx="${cx}" cy="${cy}" r="23.2" fill="url(#${rub})"/>
+<g class="nta-thump"><circle cx="${cx}" cy="${cy}" r="17.8" fill="url(#${cone})"/><circle cx="${cx}" cy="${cy}" r="14.6" fill="none" stroke="#000" stroke-opacity=".45" stroke-width=".6"/>
+<path d="M${cx - 13} ${cy - 10} A16.4 16.4 0 0 1 ${cx + 6} ${cy - 15.2}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="${cx}" cy="${cy}" r="9.6" fill="#0b0c0e"/><circle cx="${cx}" cy="${cy}" r="9" fill="url(#${cap})"/></g>`)}
+${ntKeep(`${c.on ? `<circle class="nta-glow" cx="29.5" cy="102" r="2.6" fill="${led}" filter="url(#${g})"/>` : ""}<circle cx="29.5" cy="102" r="1.1" fill="${led}"/>`)}
+${c.st === "paused" ? spkPause(cx, cy) : ""}${c.muted ? spkMute(92, 20) : ""}`;
+}
+// Sound leaving both sides of a subwoofer, in rings that fade outwards.
+const spkWavesLR = (xl, xr, y, color = "var(--primary-color, #03a9f4)") => `<g class="nt-run">${[0, 1, 2].map((i) => `<path class="nta-beacon ntd${i + 1}" d="M${xl - i * 6} ${y - 6 - i * 3} q-${4 + i * 2} ${6 + i * 3} 0 ${12 + i * 6} M${xr + i * 6} ${y - 6 - i * 3} q${4 + i * 2} ${6 + i * 3} 0 ${12 + i * 6}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round"/>`).join("")}</g>`;
+// A Sonos Sub (HACF #272): a rounded block with a slot through its middle,
+// its two drivers facing each other inside it and pumping while it plays.
+function ntSpkSonosSub(c) {
+  const p = spkPal("sonos", c.color);
+  const f = ntId(), sd = ntId(), tp = ntId(), sl = ntId(), wl = ntId(), cn = ntId();
+  const light = c.color === "white";
+  const x0 = 16, y0 = 36, w = 72, h = 70, d = 9, cx = x0 + w / 2;
+  const sx = cx - 8, sw = 16, sy = 50, sh = 42;
+  return `<defs>${ntV(f, p[0], p[1])}${ntV(sd, p[1], p[2])}${ntV(tp, p[3], p[1])}
+${ntKeep(`<linearGradient id="${sl}" x1="0" x2="1"><stop offset="0" stop-color="#050607"/><stop offset=".55" stop-color="#16191c"/><stop offset="1" stop-color="#2a2e33"/></linearGradient>
+<linearGradient id="${wl}" x1="0" x2="1"><stop offset="0" stop-color="#3b4046"/><stop offset="1" stop-color="#181b1e"/></linearGradient>
+<radialGradient id="${cn}" cx=".4" cy=".5" r=".6"><stop offset="0" stop-color="#5a6168"/><stop offset=".6" stop-color="#2b2f34"/><stop offset="1" stop-color="#121417"/></radialGradient>`)}</defs>
+${spkNotes(92, 16)}${spkWavesLR(x0 - 5, x0 + w + d + 4, sy + sh / 2)}
+${spkBoxShadow(x0, y0 + h, w, d)}
+${ntRoundBox(x0, y0, w, h, d, 13, `url(#${f})`, `url(#${sd})`, `url(#${tp})`, p[4])}
+<path d="M${x0 + 13} ${y0 + 1.2} H${x0 + w - 13}" stroke="#fff" stroke-width=".7" opacity="${light ? .9 : .18}" stroke-linecap="round"/>
+${ntKeep(`<rect x="${sx - .9}" y="${sy - .9}" width="${sw + 1.8}" height="${sh + 1.8}" rx="6.4" fill="${light ? "#c3c2be" : "#060708"}"/>
+<rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" rx="5.6" fill="url(#${sl})"/>
+<path d="M${sx + .6} ${sy + 5.6} Q${sx + .6} ${sy + .6} ${sx + 5.6} ${sy + .6} L${sx + 6.6} ${sy + 3.4} Q${sx + 3.6} ${sy + 3.4} ${sx + 3.6} ${sy + 7.2} V${sy + sh - 7.2} Q${sx + 3.6} ${sy + sh - 3.4} ${sx + 6.6} ${sy + sh - 3.4} L${sx + 5.6} ${sy + sh - .6} Q${sx + .6} ${sy + sh - .6} ${sx + .6} ${sy + sh - 5.6} Z" fill="url(#${wl})"/>
+<g class="nta-thump"><ellipse cx="${sx + 2.3}" cy="${sy + sh / 2}" rx="1.5" ry="11.5" fill="url(#${cn})"/><ellipse cx="${sx + 2.3}" cy="${sy + sh / 2}" rx=".6" ry="4" fill="#0b0c0e"/></g>
+<g class="nta-thump"><ellipse cx="${sx + sw - 1.4}" cy="${sy + sh / 2}" rx="1" ry="10" fill="#1b1e22"/></g>
+<path d="M${sx + 6.6} ${sy + sh - 3.4} H${sx + sw - 4}" stroke="#4a5057" stroke-width=".6" opacity=".7"/>`)}
+<text x="${cx}" y="${y0 + h - 5}" text-anchor="middle" font-size="3.2" font-weight="700" letter-spacing="1" fill="${light ? "#a3a29e" : "#5b6168"}" ${NT_FONT}>SONOS</text>
+${spkLed(c, x0 + 7, y0 + h - 6.5, 1, "#ffffff")}
+${c.st === "paused" ? spkPause(cx, sy + sh / 2) : ""}${c.muted ? spkMute(94, 22) : ""}`;
+}
+// A Focal Cub (HACF #280): a glossy cube with soft edges on four little
+// feet, its round port in the middle of its front, its driver firing down
+// into the gap under it, the sound leaving at the port's height while it
+// plays.
+function ntSpkFocalCub(c) {
+  const p = spkPal("focal", c.color);
+  const f = ntId(), sd = ntId(), tp = ntId(), pt = ntId(), fl = ntId(), gl = ntId(), cn = ntId();
+  const light = c.color !== "black";
+  const x0 = 22, y0 = 36, w = 62, h = 63, d = 12, cx = x0 + w / 2, cy = y0 + h / 2 + 1;
+  const foot = (x, y) => `<rect x="${cvF(x - 2.6)}" y="${y}" width="5.2" height="5.4" rx="1.2" fill="${light ? "#d9dcdf" : "#1b1e22"}"/><rect x="${cvF(x - 2.6)}" y="${y}" width="5.2" height="1.4" fill="#000" opacity=".18"/>`;
+  return `<defs>${ntV(f, p[0], p[1])}${ntV(sd, p[1], p[2])}${ntV(tp, p[3], p[0])}
+${ntKeep(`<radialGradient id="${fl}" cx=".5" cy=".5" r=".5"><stop offset=".62" stop-color="${light ? "#8e959c" : "#050607"}"/><stop offset=".82" stop-color="${light ? "#dfe2e5" : "#2c3035"}"/><stop offset=".94" stop-color="${light ? "#ffffff" : "#4a5057"}"/><stop offset="1" stop-color="${light ? "#c9ced2" : "#16191c"}"/></radialGradient>
+<radialGradient id="${pt}" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="${light ? "#a7adb3" : "#1d2024"}"/><stop offset=".6" stop-color="${light ? "#6f767d" : "#0b0c0e"}"/><stop offset="1" stop-color="#050607"/></radialGradient>
+<linearGradient id="${gl}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${light ? .75 : .22}"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<radialGradient id="${cn}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#4b5158"/><stop offset=".7" stop-color="#1c1f23"/><stop offset="1" stop-color="#0b0c0e" stop-opacity="0"/></radialGradient>`)}</defs>
+${spkNotes(92, 16)}
+${spkBoxShadow(x0, y0 + h + 6, w, d)}
+${ntKeep(`<g class="nta-thump"><ellipse cx="${cvF(cx + d / 2)}" cy="${cvF(y0 + h + 1.6)}" rx="${cvF(w / 2 - 2)}" ry="3.4" fill="url(#${cn})"/></g>`)}
+${foot(x0 + d + 6, y0 + h - d + 3)}${foot(x0 + w + d - 6, y0 + h - d + 3)}${foot(x0 + 7, y0 + h)}${foot(x0 + w - 7, y0 + h)}
+${ntRoundBox(x0, y0, w, h, d, 9, `url(#${f})`, `url(#${sd})`, `url(#${tp})`, p[4])}
+<path d="M${x0 + 9} ${y0 + 1.2} H${x0 + w - 9}" stroke="#fff" stroke-width=".8" opacity="${light ? .95 : .25}" stroke-linecap="round"/>
+<path d="M${x0 + 4} ${y0 + 6} Q${x0 + 4} ${y0 + 3} ${x0 + 9} ${y0 + 3} H${x0 + 30} L${x0 + 4} ${y0 + 34} Z" fill="url(#${gl})"/>
+<ellipse cx="${cvF(cx + d / 2 + 3)}" cy="${cvF(y0 - d / 2)}" rx="2.4" ry="1.2" fill="${light ? "#2b2f34" : "#c9ced2"}" opacity=".8"/>
+${ntKeep(`<circle cx="${cx}" cy="${cy}" r="12.6" fill="url(#${fl})"/><circle cx="${cx}" cy="${cy}" r="8" fill="url(#${pt})"/>
+<g class="nta-thump"><circle cx="${cx}" cy="${cy}" r="4.6" fill="#030304" opacity=".85"/></g>
+<path d="M${cx - 9.6} ${cy - 5} A11 11 0 0 1 ${cx + 1} ${cy - 10.8}" fill="none" stroke="#fff" stroke-width=".9" opacity="${light ? .9 : .3}" stroke-linecap="round"/>`)}
+${spkWavesLR(x0 - 5, x0 + w + d + 4, cy)}
+${c.st === "paused" ? spkPause(cx, cy) : ""}${c.muted ? spkMute(94, 22) : ""}`;
+}
+// A Yamaha NS-SW700 (HACF #272): a glossy body narrowing to its top, its
+// controls on its top, its port on its side, its driver firing down into the
+// scooped plinth, which spreads the sound all round while it plays.
+function ntSpkYamahaSub(c) {
+  const p = spkPal("yamaha", c.color);
+  const f = ntId(), sd = ntId(), tp = ntId(), pl = ntId(), ps = ntId(), sc = ntId(), cn = ntId(), pt = ntId(), g = ntId();
+  const light = c.color === "white";
+  // The body: its front a trapezium, its side receding to the right.
+  const FB = [[16, 98], [82, 98]], FT = [[28, 28], [70, 28]];
+  const dB = [16, -8.5], dT = [11, -6];
+  const P = (a) => a.map((v) => cvF(v)).join(" ");
+  const add = (a, d) => [a[0] + d[0], a[1] + d[1]];
+  const front = `M${P(FT[0])} L${P(FT[1])} L${P(FB[1])} L${P(FB[0])} Z`;
+  const side = `M${P(FT[1])} L${P(add(FT[1], dT))} L${P(add(FB[1], dB))} L${P(FB[1])} Z`;
+  const top = `M${P(FT[0])} L${P(add(FT[0], dT))} L${P(add(FT[1], dT))} L${P(FT[1])} Z`;
+  // The plinth under it, a little wider, its front scooped out.
+  const pa = [12, 98.5], pb = [86, 98.5], pc = [88, 113], pd = [10, 113], dp = [17, -9];
+  const plFront = `M${P(pa)} L${P([18, 98.5])} Q49 121 ${P([80, 98.5])} L${P(pb)} L${P(pc)} L${P(pd)} Z`;
+  const plSide = `M${P(pb)} L${P(add(pb, dp))} L${P(add(pc, dp))} L${P(pc)} Z`;
+  const led = c.on ? "#9be15d" : c.st === "off" ? "#c9b45a" : "#ffb300";
+  return `<defs>${ntV(f, p[0], p[1])}${ntV(sd, p[1], p[2])}${ntV(tp, p[3], p[0])}${ntV(pl, "#2b2e33", "#0d0e10")}${ntV(ps, "#1d2024", "#08090a")}${ntBlur(g, 1.2)}
+${ntKeep(`<linearGradient id="${sc}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".7" stop-color="#15181b"/><stop offset="1" stop-color="#3a3f45"/></linearGradient>
+<radialGradient id="${cn}" cx=".5" cy=".3" r=".7"><stop offset="0" stop-color="#4b5158"/><stop offset=".7" stop-color="#1c1f23"/><stop offset="1" stop-color="#0b0c0e"/></radialGradient>
+<radialGradient id="${pt}" cx=".45" cy=".5" r=".55"><stop offset=".35" stop-color="#030304"/><stop offset=".8" stop-color="#2a2e33"/><stop offset="1" stop-color="#5d646b"/></radialGradient>`)}</defs>
+${spkNotes(90, 2)}${spkWavesLR(5, 108, 106)}
+${spkBoxShadow(10, 113, 78, 17)}
+${ntKeep(`<path d="${plSide}" fill="url(#${ps})"/><path d="M${P([86.6, 98.2])} Q96 106 ${P([102.4, 89.8])} Z" fill="url(#${sc})"/>
+<path d="${plFront}" fill="url(#${pl})"/>
+<path d="M18 98.5 Q49 121 80 98.5 Z" fill="url(#${sc})"/>
+<g class="nta-thump"><ellipse cx="49" cy="100.6" rx="25" ry="3.6" fill="url(#${cn})"/><ellipse cx="49" cy="100.2" rx="7" ry="1.2" fill="#090a0b"/></g>
+<path d="M18.6 98.8 Q49 120.4 79.4 98.8" fill="none" stroke="#7a828a" stroke-width=".6" opacity=".7"/>
+<path d="M11 112.3 H87" stroke="#000" stroke-width=".8" opacity=".6"/>`)}
+<path d="${side}" fill="url(#${sd})"/><path d="${top}" fill="url(#${tp})"/>
+<path d="${front}" fill="url(#${f})" stroke="${p[4]}" stroke-width=".5"/>
+<path d="M28.8 29 Q31 74 80.6 96.6 L82 98 L70 28 Z" fill="#fff" opacity="${light ? .35 : .07}"/>
+<path d="M28.8 29 Q31 74 80.6 96.6" fill="none" stroke="#fff" stroke-width=".9" opacity="${light ? .9 : .3}"/>
+<path d="M28.6 28.6 H69.4" stroke="#fff" stroke-width=".6" opacity="${light ? .9 : .35}"/>
+${ntKeep(`<ellipse cx="80.4" cy="46" rx="4.4" ry="9.4" fill="url(#${pt})" transform="rotate(6 80.4 46)"/><ellipse cx="80.1" cy="46" rx="2" ry="5.2" fill="#000" transform="rotate(6 80.1 46)"/>
+<path d="M42.6 26.6 L60.6 26.6 L64.8 23.4 L46.8 23.4 Z" fill="#0b0c0e" stroke="#5d646b" stroke-width=".4"/>
+<circle cx="49.2" cy="25" r=".7" fill="#8d949b"/><circle cx="53.6" cy="25" r=".7" fill="#8d949b"/><circle cx="58" cy="25" r=".7" fill="#8d949b"/>
+${c.on ? `<circle class="nta-glow" cx="61.6" cy="25" r="1.6" fill="${led}" filter="url(#${g})"/>` : ""}<circle cx="61.6" cy="25" r=".65" fill="${led}"/>`)}
+<circle cx="42.4" cy="92.4" r="1.15" fill="none" stroke="${light ? "#9aa0a6" : "#8d949b"}" stroke-width=".35"/>
+<text x="44.4" y="93.6" font-size="3.1" font-weight="700" letter-spacing=".4" fill="${light ? "#9aa0a6" : "#8d949b"}" ${NT_FONT}>YAMAHA</text>
+${c.st === "paused" ? spkPause(49, 62, light ? "#5d6773" : "#fff") : ""}${c.muted ? spkMute(94, 16) : ""}`;
 }
 // A Focal Bird (HACF #172): a glossy egg tilted on a slim tripod, its front
 // an oval of perforated grille in a silver frame.
@@ -2409,14 +2579,12 @@ function ntSpkRay(c) {
   const b = ntId(), tv = ntId(), cb = ntId(), ct = ntId(), sc = ntId(), h = ntId(), sd = ntId();
   const light = c.color === "white";
   return `<defs>${spkTvDefs(tv, sc, cb, ct)}${ntV(b, p[0], p[2])}${ntV(sd, p[2], p[4])}${spkHoles(h, light ? "#a9a8a3" : "#08090a", 1.4, .38)}</defs>
-${spkTvCabinet(tv, sc, cb, ct)}
-<g transform="translate(-2 7)">${spkBoxShadow(32, 84, 54, 4, .32)}
+${spkBarScene(c, p, light, spkTvCabinet(c, tv, sc, cb, ct), `<g transform="translate(-2 7)">${spkBoxShadow(32, 84, 54, 4, .32)}
 ${ntRoundBox(32, 72, 54, 12, 4, 5, `url(#${b})`, `url(#${sd})`, p[3])}
 <path d="M37 73.4 H81 Q84.6 73.4 84.6 77 V79.6 H33.4 V77 Q33.4 73.4 37 73.4 Z" fill="url(#${h})"/>
 <path d="M33.6 80 H84.4 Q83 82.8 81 82.8 H37 Q35 82.8 33.6 80 Z" fill="${p[2]}" opacity=".6"/>
 <text x="59" y="82.4" text-anchor="middle" font-size="1.8" font-weight="700" letter-spacing=".6" fill="${light ? "#a9a8a3" : "#5d646b"}" ${NT_FONT}>SONOS</text>
-${spkLed(c, 74, 70, .65)}</g>
-${c.st === "paused" ? spkPause(60, 28) : ""}${c.muted ? spkMute(80, 62) : ""}`;
+${spkLed(c, 74, 70, .65)}</g>`, 80)}`;
 }
 // A flat square box seen from above at an angle: a Sonos Amp with the dish of
 // its top, a Sonos Port with a plain one, a Bose Music Amplifier with glass.
@@ -3826,7 +3994,6 @@ ${thsDepth(X, Y, shape, 12, `url(#${e})`)}${thsFace(X, Y, `${shape(`url(#${t})`)
 // (amt > 0) or darker (amt < 0).
 const cvH = (id, stops) => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient>`;
 const cvBlur = (id, s = 1.5) => `<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${s}"/></filter>`;
-const cvF = (n) => +n.toFixed(2);
 function cvTone(hex, amt) {
   const h = String(hex || "#888888").replace("#", "");
   const v = [0, 2, 4].map((i) => parseInt(h.length === 3 ? h[i / 2] + h[i / 2] : h.slice(i, i + 2), 16) || 0);
@@ -4525,8 +4692,11 @@ ${c.heat ? fpSteam(60, 9) : ""}`;
 function ntFoodTm6(c) {
   const b = ntId(), st = ntId(), lid = ntId(), sc = ntId(), fr = ntId(), cv = ntId();
   const lit = c.on || c.ready;
+  // The black edition (HACF #264): a matt black body and screen frame, the
+  // steel bowl unchanged.
+  const dk = c.bodyColor === "black";
   const val = fpReadout(c, c.ready);
-  const led = (x, y) => [0, 1, 2].map((r) => [0, 1, 2].map((k) => `<circle cx="${x + k * 2.2}" cy="${y + r * 2.2}" r=".75" fill="${lit && !c.unav ? "#4cd964" : "#d6dbe0"}"/>`).join("")).join("");
+  const led = (x, y) => [0, 1, 2].map((r) => [0, 1, 2].map((k) => `<circle cx="${x + k * 2.2}" cy="${y + r * 2.2}" r=".75" fill="${lit && !c.unav ? "#4cd964" : (dk ? "#3f454b" : "#d6dbe0")}"/>`).join("")).join("");
   const on = lit && !c.unav;
   // Its screen: three round dials, the time, the temperature and the speed.
   // The one that matters is drawn large so its value reads; the others
@@ -4534,12 +4704,12 @@ function ntFoodTm6(c) {
   const big = c.heat ? 1 : c.on ? 2 : 0;
   const ring = (x, r, k) => `<circle cx="${x}" cy="93.5" r="${r}" fill="${on ? "#ffffff" : "#3a4449"}" stroke="${on ? (k === big && c.on ? (c.heat ? "#ef6c00" : "#43a047") : "#c3cad0") : "#4d585e"}" stroke-width="${k === big ? 1.2 : .7}"/>`;
   const smalls = [0, 1, 2].filter((k) => k !== big);
-  return `<defs>${ntV(b, "#ffffff", "#e3e6e9")}<linearGradient id="${st}" x1="0" x2="1"><stop offset="0" stop-color="#7f8891"/><stop offset=".32" stop-color="#f1f3f5"/><stop offset=".68" stop-color="#b3bbc2"/><stop offset="1" stop-color="#78818a"/></linearGradient>${ntV(lid, "#4b5259", "#2a2f34")}${ntV(sc, "#fbfcfc", "#e6ebee")}${ntV(fr, "#d9dde1", "#a9b0b6")}<clipPath id="${cv}"><path d="M31 14 V30 Q31 73 60 75 Q89 73 89 30 V14 Z"/></clipPath></defs>
+  return `<defs>${dk ? ntV(b, "#4b5157", "#24282c") : ntV(b, "#ffffff", "#e3e6e9")}<linearGradient id="${st}" x1="0" x2="1"><stop offset="0" stop-color="#7f8891"/><stop offset=".32" stop-color="#f1f3f5"/><stop offset=".68" stop-color="#b3bbc2"/><stop offset="1" stop-color="#78818a"/></linearGradient>${ntV(lid, "#4b5259", "#2a2f34")}${ntV(sc, "#fbfcfc", "#e6ebee")}${dk ? ntV(fr, "#4a5056", "#25292d") : ntV(fr, "#d9dde1", "#a9b0b6")}<clipPath id="${cv}"><path d="M31 14 V30 Q31 73 60 75 Q89 73 89 30 V14 Z"/></clipPath></defs>
 ${ntShadow(60, 118, 46)}
 <g class="${c.on && !c.heat ? "nta-vib" : ""}">
-<path d="M18 40 Q18 22 34 22 H86 Q102 22 102 40 V100 Q102 116 86 116 H34 Q18 116 18 100 Z" fill="url(#${b})" stroke="#c4c9ce" stroke-width=".7"/>
-<path d="M24 34 Q26 25 36 25 H60" stroke="#fff" stroke-width="2" fill="none" opacity=".9" stroke-linecap="round"/>
-<path d="M32 30 Q32 72 60 74 Q88 72 88 30 Z" fill="#c9ced3"/><path d="M34 31 Q35 69 60 71 Q85 69 86 31" fill="none" stroke="#b3b9bf" stroke-width=".6"/>
+<path d="M18 40 Q18 22 34 22 H86 Q102 22 102 40 V100 Q102 116 86 116 H34 Q18 116 18 100 Z" fill="url(#${b})" stroke="${dk ? "#15181b" : "#c4c9ce"}" stroke-width=".7"/>
+<path d="M24 34 Q26 25 36 25 H60" stroke="#fff" stroke-width="2" fill="none" opacity="${dk ? .25 : .9}" stroke-linecap="round"/>
+<path d="M32 30 Q32 72 60 74 Q88 72 88 30 Z" fill="${dk ? "#2a2f33" : "#c9ced3"}"/><path d="M34 31 Q35 69 60 71 Q85 69 86 31" fill="none" stroke="${dk ? "#41474d" : "#b3b9bf"}" stroke-width=".6"/>
 <g clip-path="url(#${cv})">${fpBowl(st, 37, 83, 26, 70, 5)}
 <path d="M55 30 Q51 49 56 70 H64 Q60 50 64 30 Z" fill="#3a4046" stroke="#22262a" stroke-width=".5"/><path d="M57 34 Q55 49 58 66" stroke="#fff" stroke-width=".7" opacity=".3" fill="none"/></g>
 <path d="M31 25.5 Q60 31.5 89 25.5 L87 22 Q60 17.5 33 22 Z" fill="url(#${lid})" stroke="#22262a" stroke-width=".6"/>
@@ -4550,19 +4720,20 @@ ${led(24, 64)}${led(91.6, 64)}
 ${ring(46.5, 10.4, big)}${ring(68.8, 5, smalls[0])}${ring(79.2, 5, smalls[1])}
 <text x="46.5" y="95.4" font-size="${val.length > 4 ? 6.6 : 7.6}" font-weight="700" text-anchor="middle" fill="#263238" ${NT_FONT}>${val.replace(/ W$/, "")}</text>${val ? `<text x="46.5" y="100.6" font-size="3.4" font-weight="700" text-anchor="middle" fill="#607d8b" ${NT_FONT}>W</text>` : ""}
 <circle cx="92.6" cy="93.8" r="6.2" fill="url(#${fr})" stroke="#8f979e" stroke-width=".6"/><circle cx="92.6" cy="93.8" r="4.3" fill="none" stroke="#fff" stroke-width=".9" opacity=".85"/>
-<text x="26.2" y="94.6" font-size="2" font-weight="700" text-anchor="middle" fill="#9aa1a8" ${NT_FONT}>VORWERK</text><text x="94.5" y="75" font-size="2.5" text-anchor="middle" fill="#7a8188" ${NT_FONT}>thermomix</text>
+<text x="26.2" y="94.6" font-size="2" font-weight="700" text-anchor="middle" fill="#9aa1a8" ${NT_FONT}>VORWERK</text><text x="94.5" y="75" font-size="2.5" text-anchor="middle" fill="${dk ? "#9aa1a8" : "#7a8188"}" ${NT_FONT}>thermomix</text>
 </g>
 ${c.heat ? fpSteam(60, 10) : ""}`;
 }
+// How wide the drawing is then, in px: as tall as the others, 240 px at most.
+const photoBoxStyle = (ph) => photoH(ph) >= 134.9 ? "" : ` style="--ph-w: ${Math.round(Math.min(240, 108 * 120 / ph.h))}px; --ph-r: ${+(120 / ph.h).toFixed(4)}"`;
+const photoBoxClass = (ph) => photoH(ph) >= 134.9 ? "" : " ph-wide";
 // The picture in the drawing's box, cut to its crop, else filling it.
 function ntPhotoImage(ph, other) {
-  const href = esc(other || ph.href);
-  if (!ph.crop) return `<image href="${href}" x="0" y="-10" width="120" height="135" preserveAspectRatio="xMidYMid slice"/>`;
+  const href = esc(other || ph.href), H = photoH(ph);
+  if (!ph.crop) return `<image href="${href}" x="0" y="-10" width="120" height="${H}" preserveAspectRatio="xMidYMid slice"/>`;
   const [cx, cy, cw, ch] = ph.crop;
-  return `<image href="${href}" x="${cvF(-cx / cw * 120)}" y="${cvF(-10 - cy / ch * 135)}" width="${cvF(12000 / cw)}" height="${cvF(13500 / ch)}" preserveAspectRatio="none"/>`;
+  return `<image href="${href}" x="${cvF(-cx / cw * 120)}" y="${cvF(-10 - cy / ch * H)}" width="${cvF(12000 / cw)}" height="${cvF(H * 100 / ch)}" preserveAspectRatio="none"/>`;
 }
-// The area in the box's own units.
-const ntPhotoArea = (a) => ({ x0: cvF(a[0] * 1.2), y0: cvF(-10 + a[1] * 1.35), x1: cvF((a[0] + a[2]) * 1.2), y1: cvF(-10 + (a[1] + a[3]) * 1.35) });
 // A cover over its photo, by its drawing.
 function ntPhotoCover(c, b) {
   const arrow = (x) => c.noArrow ? "" : cvArrow(x);
@@ -4599,6 +4770,13 @@ function ntPhotoCover(c, b) {
     return `<defs>${clip(y0, yb)}</defs>${light}<g clip-path="url(#${cl})"><g${dir ? ` class="cv-sway"` : ""}><rect x="${x0}" y="${y0}" width="${cvF(w)}" height="${cvF(h)}" fill="${color}" opacity=".93"/>${weave.join("")}</g></g>
 ${yb > y0 + 1 ? `<rect x="${cvF(x0 - .5)}" y="${cvF(yb - 2.2)}" width="${cvF(w + 1)}" height="2.6" rx="1" fill="${bar}"/>` : ""}${arrow(dir)}`;
   }
+  // Two photos (HACF #280), shut and open: over the open one, the shut
+  // shutter or blind comes down to its position, the bottom of its apron
+  // leading, as the real one unrolls from its box.
+  if (c.photo && c.photo.open && (kind === "cov_shutter" || kind === "cov_blind")) {
+    const dy = cvF(yb - y1);
+    return `<defs>${clip(y0, yb)}</defs>${shade(yb)}<g clip-path="url(#${cl})"><g transform="translate(0 ${dy})">${ntPhotoImage(c.photo)}</g></g>${arrow(dir)}`;
+  }
   // A roller shutter: its apron of slats down to the position.
   const mc = c.color || "#e4e7e9", step = cvF(Math.max(2.6, Math.min(5.5, h / 20)));
   const slats = []; for (let y = y0 - step * 2; y < y1 + step * 2; y += step) slats.push(`<path d="M${x0} ${cvF(y)} H${x1}" stroke="${cvTone(mc, .55)}" stroke-width="${cvF(step * .22)}"/><path d="M${x0} ${cvF(y + step * .76)} H${x1}" stroke="${cvTone(mc, -.38)}" stroke-width="${cvF(step * .16)}"/>`);
@@ -4622,7 +4800,12 @@ function ntPhotoDetector(c, b) {
   // What shows once the leaf has gone: the room, dark, its floor lighter
   // towards the front; for a window the view through it, brighter, as air;
   // for a gate what lies beyond it, taken from the photo just above it.
-  const behind = c.window
+  // Two photos (HACF #268), shut and open: what moves is cut from the one
+  // taken shut, a gate too, and the one taken open shows behind it.
+  const ph = c.photo, two = !!ph.open;
+  const behind = ph.open
+    ? `<g opacity="${F}">${c.trans ? `<animate attributeName="opacity" values="${1 - F};${F}" ${swing}/>` : ""}${ntPhotoImage(ph, ph.open)}</g>${F || c.trans ? `<g clip-path="url(#${cl})">${ntPhotoImage(ph, ph.open)}</g>` : ""}`
+    : c.window
     ? `<g clip-path="url(#${cl})">${img}<rect x="${x0}" y="${y0}" width="${n2(w)}" height="${n2(h)}" fill="#fff" opacity=".18"/></g>`
     : outside
       ? ""
@@ -4640,7 +4823,15 @@ function ntPhotoDetector(c, b) {
     return `<g>${o}</g>`;
   };
   let leaf;
-  if (style === "garage") {
+  // Over its open photo the leaf leaves nothing behind.
+  if (two && style === "garage") leaf = move(0, -h, leafOf(x0, x1, .1), cl);
+  else if (two && style === "sliding_gate") leaf = move((c.gateSide === "right" ? 1 : -1) * w * 1.01, 0, leafOf(x0, x1, 0), cl);
+  else if (two && (style === "double" || (style === "gate" && c.gateLeaves === 2))) {
+    const mx = x0 + w / 2;
+    leaf = squash(x0, leafOf(x0, mx), 1) + squash(x1, leafOf(mx, x1), 1);
+  } else if (two && style === "gate") leaf = squash(c.gateSide === "right" ? x1 : x0, leafOf(x0, x1), 1);
+  else if (two && !/^(pocket|sliding)/.test(style)) leaf = squash(x0, leafOf(x0, x1), 1);
+  else if (style === "garage") {
     // A sectional door drawn in the opening, its panels and their grooves,
     // a seal along the bottom; it rises into the ceiling.
     const gc = c.frame === "white" ? "#eef1f3" : "#3d444b", n = 5;
@@ -4651,7 +4842,7 @@ function ntPhotoDetector(c, b) {
     leaf = move(0, -h, `<g>${p}</g>`, cl);
   }
   else if (style === "pocket") leaf = move(-w, 0, leafOf(x0, x1, 0), cl);
-  else if (style === "sliding" || style === "sliding_glass" || style === "sliding_wood") leaf = move(-w * .92, 0, leafOf(x0, x1, .12), wide);
+  else if (style === "sliding" || style === "sliding_glass" || style === "sliding_wood") leaf = two ? move(-w * 1.01, 0, leafOf(x0, x1, .12), cl) : move(-w * .92, 0, leafOf(x0, x1, .12), wide);
   else if (style === "double") {
     const mx = x0 + w / 2;
     leaf = squash(x0, leafOf(x0, mx)) + squash(x1, leafOf(mx, x1));
@@ -4661,6 +4852,8 @@ function ntPhotoDetector(c, b) {
     leaf = squash(x0, bars(x0, mx), .88) + squash(x1, bars(mx, x1), .88);
   } else if (style === "gate") leaf = squash(c.gateSide === "right" ? x1 : x0, bars(x0, x1), .9);
   else leaf = squash(x0, leafOf(x0, x1));
+  // Shut and still, the photo is enough: no seam round the leaf.
+  if (two && !F && !c.trans && !c.vib) leaf = "";
   // Shaken: the leaf trembles. Broken: the glass cracks.
   const shake = c.vib ? `<animateTransform attributeName="transform" type="translate" values="0 0;.6 0;-.6 0;.4 0;0 0" dur=".25s" repeatCount="indefinite"/>` : "";
   const cx = x0 + w * .55, cy = y0 + h * .4;
@@ -4674,10 +4867,10 @@ const ntPhotoCoverArrow = (c) => { const dir = cvDir(c); if (c.kind === "cov_cur
 const NT_PHOTO_OVERLAYS = { cov: [ntPhotoCover, ntPhotoCoverArrow], det: [ntPhotoDetector, () => ""] };
 // The photo, its rounded corners, and the movement over it.
 function ntPhoto(d) {
-  const ph = d.photo, cp = ntId(), over = NT_PHOTO_OVERLAYS[String(d.kind || "").split("_")[0]];
-  return `<defs><clipPath id="${cp}"><rect x="0" y="-10" width="120" height="135" rx="7"/></clipPath></defs>
-<g clip-path="url(#${cp})"><rect x="0" y="-10" width="120" height="135" fill="#808080" opacity=".18"/><g class="ph-img">${ntPhotoImage(ph)}</g>${over ? ph.areas.map((a) => over[0]({ ...d, noArrow: true }, ntPhotoArea(a))).join("") + over[1](d) : ""}</g>
-<rect x=".3" y="-9.7" width="119.4" height="134.4" rx="7" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".6"/>`;
+  const ph = d.photo, H = photoH(ph), cp = ntId(), over = NT_PHOTO_OVERLAYS[String(d.kind || "").split("_")[0]];
+  return `<defs><clipPath id="${cp}"><rect x="0" y="-10" width="120" height="${H}" rx="7"/></clipPath></defs>
+<g clip-path="url(#${cp})"><rect x="0" y="-10" width="120" height="${H}" fill="#808080" opacity=".18"/><g class="ph-img">${ntPhotoImage(ph, ph.open && (d.kind === "cov_shutter" || d.kind === "cov_blind") ? ph.open : "")}</g>${over ? ph.areas.map((a) => over[0]({ ...d, noArrow: true }, ntPhotoArea(a, H))).join("") + over[1](d) : ""}</g>
+<rect x=".3" y="-9.7" width="119.4" height="${+(H - .6).toFixed(2)}" rx="7" fill="none" stroke="#000" stroke-opacity=".14" stroke-width=".6"/>`;
 }
 // A socket of the strip: its ring lit while it is on, a halo while it draws,
 // its button under it. A tap on it switches it (data-outlet).
@@ -4732,6 +4925,41 @@ function ntStripClassic(c) {
 <rect x="4.5" y="54" width="8" height="13" rx="1.6" fill="${on ? "#e53935" : "#b9c1c8"}" stroke="${on ? "#b71c1c" : "#9aa3aa"}" stroke-width=".5"/><path d="M5.6 ${on ? 56 : 62} h5.8" stroke="#fff" stroke-width="1" opacity=".7"/>
 ${ks.map((k, i) => stripSocket(k, 24 + i * gap, 60.5, 8, 45)).join("")}
 ${c.usb ? stripUsb(c.usb, w - 13, 52) : ""}</g>`;
+}
+// A smart plug on its own (HACF #263), drawn after the Shelly Plug S and
+// the Nous A1, Tapo P110 and Meross plugs: a rounded white body in a wall
+// socket, the appliance's plug in its face and its cord going down. Its ring
+// lights as the Shelly's does, green, yellow from 1000 W, red from 2000 W,
+// and glows while the plug draws something. A tap on it switches it.
+function ntStripPlug(c) {
+  const k = (c.sockets || []).find((x) => !x.empty) || {};
+  const pl = ntId(), bd = ntId(), sd = ntId(), cap = ntId();
+  const on = !!k.on && !k.dead;
+  const w = typeof k.w === "number" ? k.w : null;
+  const ring = !on ? "#d3d9de" : w !== null && w >= 2000 ? "#f44336" : w !== null && w >= 1000 ? "#ffc107" : "#43d65a";
+  const id = String(k.entity || "").replace(/[^\w.]/g, "");
+  const act = !k.dead && id;
+  const cord = "M60 66 V80 C60 96 70 100 78 106 C84 110 86 116 86 125";
+  return `<defs>${ntV(bd, "#ffffff", "#e4e7e9")}${ntV(sd, "#dde2e6", "#b9c1c8")}<radialGradient id="${cap}" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#5b636b"/><stop offset=".6" stop-color="#2f353b"/><stop offset="1" stop-color="#1b1f23"/></radialGradient></defs>
+${ntKeep(`<defs>${ntV(pl, "#ffffff", "#e3e7ea")}</defs><rect x="16" y="4" width="88" height="88" rx="9" fill="url(#${pl})" stroke="#c4cbd1" stroke-width=".7"/><rect x="21" y="9" width="78" height="78" rx="6" fill="none" stroke="#d9dee2" stroke-width=".6"/><path d="M22 7.6 H98" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".9"/>`)}
+<g${act ? ` data-outlet="${id}" style="cursor:pointer"` : ""}${k.dead ? ' opacity=".6"' : ""}>
+<rect x="34" y="23" width="56" height="56" rx="17" fill="#000" opacity=".12"/>
+<rect x="31" y="20" width="58" height="58" rx="17" fill="url(#${sd})" stroke="#aab3ba" stroke-width=".6"/>
+<rect x="31" y="16" width="58" height="58" rx="17" fill="url(#${bd})" stroke="#c4cbd1" stroke-width=".7"${k.dead ? ' stroke-dasharray="1.8 1.4"' : ""}/>
+<path d="M44 18.4 H76" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".95"/>
+<rect x="85.6" y="26" width="3" height="9" rx="1.4" fill="#d5dade" stroke="#aab3ba" stroke-width=".4"/>
+${on && k.run ? `<circle cx="60" cy="45" r="23.6" fill="none" stroke="${ring}" stroke-width="3.4" opacity=".3"><animate attributeName="opacity" values=".1;.5;.1" dur="2s" repeatCount="indefinite"/></circle>` : ""}
+<circle cx="60" cy="45" r="20.6" fill="none" stroke="${ring}" stroke-width="2"${on ? "" : ' opacity=".9"'}/>
+<circle cx="60" cy="45" r="18.4" fill="#eef1f3" stroke="#c9d0d6" stroke-width=".6"/>
+<circle cx="60" cy="45" r="15.6" fill="#e2e6e9" stroke="#c4cbd1" stroke-width=".5"/>
+<rect x="58.4" y="29.8" width="3.2" height="2.6" rx=".5" fill="#aab3ba"/><rect x="58.4" y="57.6" width="3.2" height="2.6" rx=".5" fill="#aab3ba"/>
+<path d="M60 58 V66" stroke="#2b3036" stroke-width="5.4" stroke-linecap="round"/>
+<circle cx="60" cy="45" r="12.2" fill="url(#${cap})" stroke="#15181b" stroke-width=".5"/>
+${[-6, -3, 0, 3, 6].map((d) => `<path d="M${60 + d} ${(45 - Math.sqrt(144 - d * d) * .82).toFixed(2)} V${(45 - Math.sqrt(144 - d * d) * .55).toFixed(2)}" stroke="#4a5158" stroke-width=".7" stroke-linecap="round"/>`).join("")}
+<path d="M52.6 40 A9 9 0 0 1 60 36" stroke="#fff" stroke-width="1.1" fill="none" opacity=".35" stroke-linecap="round"/>
+</g>
+<path d="${cord}" fill="none" stroke="#2b3036" stroke-width="3.6" stroke-linecap="round"/><path d="${cord}" fill="none" stroke="#5b636b" stroke-width=".8" opacity=".6"/>
+`;
 }
 // A strip standing (HACF #207): its sockets one under the other, each with
 // a tag beside it giving its name and state, lit while it is on. A tap on the
@@ -5623,13 +5851,14 @@ function toolPressureFrac(c) {
 function ntToolCompressor(c) {
   const tk = ntId(), hi = ntId(), mo = ntId(), al = ntId();
   const sweep = c.on && !c.unav && (c.pressure === null || c.pressure === undefined);
-  return `<defs><linearGradient id="${tk}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ef5350"/><stop offset=".35" stop-color="#e53935"/><stop offset=".8" stop-color="#b71c1c"/><stop offset="1" stop-color="#7f1414"/></linearGradient>${ntV(hi, "#ffffff", "#ffffff")}${ntV(mo, "#3d4349", "#1c2024")}<linearGradient id="${al}" x1="0" x2="1"><stop offset="0" stop-color="#8e979e"/><stop offset=".45" stop-color="#e7ebee"/><stop offset="1" stop-color="#7c858c"/></linearGradient></defs>
+  const T = TANK_COLORS[c.bodyColor] || TANK_COLORS.red;
+  return `<defs><linearGradient id="${tk}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T[0]}"/><stop offset=".35" stop-color="${T[1]}"/><stop offset=".8" stop-color="${T[2]}"/><stop offset="1" stop-color="${T[3]}"/></linearGradient>${ntV(hi, "#ffffff", "#ffffff")}${ntV(mo, "#3d4349", "#1c2024")}<linearGradient id="${al}" x1="0" x2="1"><stop offset="0" stop-color="#8e979e"/><stop offset=".45" stop-color="#e7ebee"/><stop offset="1" stop-color="#7c858c"/></linearGradient></defs>
 ${ntShadow(60, 117, 50)}
 <g class="nta-vib">
 <path d="M20 77 V44 Q20 38 26 38 H34" stroke="#2f353a" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M20 77 V44 Q20 38 26 38 H34" stroke="#5d656c" stroke-width="1" fill="none" stroke-linecap="round" opacity=".6"/><path d="M34 38 V48" stroke="#2f353a" stroke-width="3.4" stroke-linecap="round"/>
-<path d="M24 74 H96 Q106 74 106 90 Q106 106 96 106 H24 Q14 106 14 90 Q14 74 24 74 Z" fill="url(#${tk})" stroke="#6d1212" stroke-width=".6"/>
+<path d="M24 74 H96 Q106 74 106 90 Q106 106 96 106 H24 Q14 106 14 90 Q14 74 24 74 Z" fill="url(#${tk})" stroke="${T[4]}" stroke-width=".6"/>
 <path d="M26 78 H94" stroke="#fff" stroke-width="2.2" opacity=".35" stroke-linecap="round"/><path d="M20 90 Q20 80 24 78" stroke="#fff" stroke-width="1" opacity=".3" fill="none"/>
-<ellipse cx="24" cy="90" rx="3" ry="15" fill="none" stroke="#7f1414" stroke-width=".5" opacity=".6"/><ellipse cx="96" cy="90" rx="3" ry="15" fill="none" stroke="#7f1414" stroke-width=".5" opacity=".6"/>
+<ellipse cx="24" cy="90" rx="3" ry="15" fill="none" stroke="${T[3]}" stroke-width=".5" opacity=".6"/><ellipse cx="96" cy="90" rx="3" ry="15" fill="none" stroke="${T[3]}" stroke-width=".5" opacity=".6"/>
 <rect x="34" y="66" width="34" height="9" rx="1.5" fill="#2a2f34"/>
 <rect x="36" y="48" width="26" height="20" rx="4" fill="url(#${mo})" stroke="#111" stroke-width=".5"/>${[0, 1, 2, 3, 4].map((i) => `<path d="M${39 + i * 5} 51 V65" stroke="#4d555c" stroke-width="1.1"/>`).join("")}
 <rect x="44" y="38" width="12" height="12" rx="1" fill="url(#${al})" stroke="#5f686f" stroke-width=".4"/>${[0, 1, 2, 3].map((i) => `<path d="M43 ${40 + i * 2.6} H57" stroke="#6f787f" stroke-width=".7"/>`).join("")}
@@ -5787,6 +6016,247 @@ ${lit ? `<g class="nt-run"><path d="M44 38 L56 47" stroke="#4e342e" stroke-width
 <rect x="18" y="58" width="8" height="10" rx="1.2" fill="#222"/>${toolLed(22, 63, c)}
 <path d="M58 113 H72 L70 110 H60 Z" fill="#2a2f34"/><path d="M65 110 Q66 100 62 101" stroke="#2a2f34" stroke-width=".8" fill="none"/>`;
 }
+// The workshop of HACF #264, each tool after the ones people have: a
+// benchtop planer thicknesser (Scheppach HMS 850, Metabo HC 260), a band
+// saw (Scheppach Basa), a scroll saw (Einhell TC-SS 405, Hegner), a bench
+// grinder (Einhell TC-BG, Scheppach), a belt grinder (2x72 knife grinders),
+// an electro-hydraulic shop press (HBM, Mw-Tools), an inverter welder
+// (Telwin, GYS), a plasma cutter (Parkside PPSK 40) and a power tool's
+// battery on its charger (Makita DC18RC and BL1850).
+const toolLive = (c) => c.on && !c.unav;
+// A yellow switch box with its green and red buttons and the tool's light.
+const toolSwitchBox = (x, y, c) => `<rect x="${x}" y="${y}" width="11" height="10" rx="1.4" fill="#f9c80e" stroke="#8a6a00" stroke-width=".4"/><rect x="${x + 1.6}" y="${y + 1.6}" width="3.4" height="4" rx=".6" fill="#43a047"/><rect x="${x + 6}" y="${y + 1.6}" width="3.4" height="4" rx=".6" fill="#e53935"/>${toolLed(x + 5.5, y + 8, c)}`;
+// Sparks thrown from a point, along short streaks.
+function toolSparks(x, y, dir, n) {
+  let s = "";
+  for (let i = 0; i < n; i++) {
+    const a = (dir + (i - (n - 1) / 2) * 11) * Math.PI / 180, l = 6 + (i * 7) % 9;
+    const x2 = +(x + Math.cos(a) * l).toFixed(2), y2 = +(y + Math.sin(a) * l).toFixed(2);
+    s += `<path class="nta-blinkfast ntd${(i % 5) + 1}" style="animation-delay:${((i * .13) % .45).toFixed(2)}s" d="M${x} ${y} L${x2} ${y2}" stroke="${i % 3 ? "#ffb300" : "#fff59d"}" stroke-width="${i % 2 ? .7 : .5}" stroke-linecap="round"/>`;
+  }
+  return `<g class="nt-run">${s}</g>`;
+}
+
+function ntToolPlaner(c) {
+  const bd = ntId(), al = ntId(), fn = ntId(), ch = ntId();
+  const live = toolLive(c);
+  const knives = [0, 1, 2].map((i) => { const a = i * 2.094; return `<path d="M60 50.5 L${(60 + Math.cos(a) * 5.4).toFixed(2)} ${(50.5 + Math.sin(a) * 5.4).toFixed(2)}" stroke="#eceff1" stroke-width="1.1"/>`; }).join("");
+  return `<defs>${ntV(bd, "#3d7fd1", "#1f4f93")}<linearGradient id="${al}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset=".55" stop-color="#c9d0d6"/><stop offset="1" stop-color="#8f989f"/></linearGradient><linearGradient id="${fn}" x1="0" x2="1"><stop offset="0" stop-color="#9aa3aa"/><stop offset=".5" stop-color="#eef1f3"/><stop offset="1" stop-color="#8f989f"/></linearGradient>${ntV(ch, "#bfc6cc", "#6f777e")}</defs>
+${ntShadow(60, 117, 50)}
+<path d="M28 108 H92 L95 114 H25 Z" fill="#1f4f93" stroke="#13325e" stroke-width=".5"/><rect x="29" y="112" width="8" height="3" rx="1" fill="#222"/><rect x="83" y="112" width="8" height="3" rx="1" fill="#222"/>
+<g class="nta-vib">
+<path d="M33 54 H87 Q90 54 90 57 V106 Q90 109 87 109 H33 Q30 109 30 106 V57 Q30 54 33 54 Z" fill="url(#${bd})" stroke="#13325e" stroke-width=".5"/>
+<path d="M34 58 V104" stroke="#fff" stroke-width="1.2" opacity=".25"/><path d="M36 60 H84 V102 H36 Z" fill="none" stroke="#13325e" stroke-width=".5" opacity=".6"/>
+<rect x="52" y="64" width="16" height="7" rx="1" fill="#e3eaf2"/><path d="M55 67.5 H65" stroke="#1f4f93" stroke-width="1.4"/>
+${toolSwitchBox(64, 90, c)}
+<path d="M30 66 H22" stroke="#1e2226" stroke-width="9"/><ellipse cx="21" cy="66" rx="2.4" ry="4.8" fill="#2c3136" stroke="#111" stroke-width=".4"/><ellipse cx="21" cy="66" rx="1.4" ry="3.4" fill="#0d0f11"/>
+<rect x="52" y="44" width="16" height="12" fill="#2a2f34"/>
+<circle cx="60" cy="50.5" r="5.6" fill="url(#${ch})" stroke="#4d555c" stroke-width=".4"/><g class="nta-spin">${knives}<circle cx="60" cy="50.5" r="5.6" fill="none" stroke="none"/></g><circle cx="60" cy="50.5" r="1.2" fill="#4d555c"/>
+<rect x="48" y="28" width="58" height="14" rx="1" fill="url(#${fn})" stroke="#6f777e" stroke-width=".4"/><path d="M50 31 H104" stroke="#fff" stroke-width=".6" opacity=".7"/>
+<path d="M4 44 H56 V48 Q56 50 54 50 H6 Q4 50 4 48 Z" fill="url(#${al})" stroke="#6f777e" stroke-width=".4"/><path d="M6 45 H54" stroke="#fff" stroke-width=".6" opacity=".8"/>
+<path d="M64 44 H116 V48 Q116 50 114 50 H66 Q64 50 64 48 Z" fill="url(#${al})" stroke="#6f777e" stroke-width=".4"/><path d="M66 45 H114" stroke="#fff" stroke-width=".6" opacity=".8"/>
+<path d="M31 64 L16 50 M89 64 L104 50" stroke="#3a4148" stroke-width="2.4" stroke-linecap="round"/>
+<rect x="20" y="36" width="5" height="8" rx="1" fill="#3a4148"/><path d="M22 38 H70 Q73 38 73 41 V42 H22 Z" fill="#dfe4e8" stroke="#8f989f" stroke-width=".4"/><circle cx="22.5" cy="39.8" r="2.2" fill="#1e2226"/>
+<path d="M110 42 V34" stroke="#3a4148" stroke-width="1.6"/><path d="M110 34 H116" stroke="#3a4148" stroke-width="1.6"/><circle cx="116" cy="34" r="1.8" fill="#1e1e1e"/>
+${live ? `<g class="nt-run"><rect x="10" y="40.6" width="44" height="3.4" rx=".6" fill="#e2b878" stroke="#a8743a" stroke-width=".4"><animate attributeName="x" values="4;14" dur="2s" repeatCount="indefinite"/></rect></g>` : ""}
+</g>
+${toolChips([[18, 66, 1, "nta-spreadL ntd1"], [18, 64, .8, "nta-spreadL ntd3"], [18, 68, .9, "nta-spreadL ntd2"], [18, 66, .7, "nta-spreadL ntd5"], [18, 65, .8, "nta-spreadL ntd4"]], "#e2b878")}`;
+}
+
+function ntToolBandSaw(c) {
+  const bd = ntId(), tp = ntId(), st = ntId();
+  const live = toolLive(c);
+  const door = (y, h) => `<path d="M24 ${y + 3} Q24 ${y} 27 ${y} H${y < 40 ? 74 : 80} Q${y < 40 ? 80 : 86} ${y} ${y < 40 ? 80 : 86} ${y + 6} V${y + h - 3} Q${y < 40 ? 80 : 86} ${y + h} ${y < 40 ? 77 : 83} ${y + h} H27 Q24 ${y + h} 24 ${y + h - 3} Z" fill="url(#${bd})" stroke="#13325e" stroke-width=".5"/><path d="M28 ${y + 4} H${y < 40 ? 74 : 80}" stroke="#fff" stroke-width=".8" opacity=".3"/><rect x="26" y="${y + h / 2 - 3}" width="2.4" height="6" rx="1" fill="#1e2226"/>`;
+  return `<defs>${ntV(bd, "#3d7fd1", "#1f4f93")}<linearGradient id="${tp}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef1f3"/><stop offset="1" stop-color="#9aa3aa"/></linearGradient>${ntV(st, "#3a4148", "#1d2226")}</defs>
+${ntShadow(58, 117, 40)}
+<path d="M32 98 L26 115 M84 98 L90 115 M38 98 L42 113 M78 98 L74 113" stroke="url(#${st})" stroke-width="3" stroke-linecap="round"/><rect x="30" y="106" width="56" height="3" fill="#2a2f34"/>
+<rect x="30" y="94" width="56" height="6" rx="1" fill="url(#${st})"/>
+<g class="nta-vib">
+<rect x="24" y="36" width="14" height="30" fill="url(#${bd})" stroke="#13325e" stroke-width=".5"/>
+${door(8, 32)}${door(60, 36)}
+<rect x="40" y="13" width="18" height="6" rx="1" fill="#e3eaf2"/><path d="M44 16 H54" stroke="#1f4f93" stroke-width="1.4"/>
+<circle cx="52" cy="6" r="2.6" fill="#1e2226"/><path d="M52 8.6 V8" stroke="#1e2226" stroke-width="1.4"/>
+<rect x="66" y="40" width="9" height="12" rx="1" fill="#2f353a" stroke="#111" stroke-width=".4"/><rect x="67.6" y="52" width="5.8" height="3" fill="#8f989f"/>
+<path d="M70.5 52 V62" stroke="#c9d0d6" stroke-width="1.4"/><path class="${live ? "nta-flow-fast" : ""}" d="M70.5 46 V64" stroke="#7b848b" stroke-width="1.4" stroke-dasharray=".5 1.5" opacity=".8"/>
+<path d="M36 58 H102 L106 64 H40 Z" fill="url(#${tp})" stroke="#7b848b" stroke-width=".5"/><rect x="40" y="64" width="66" height="2.6" fill="#8f989f"/><path d="M70.5 58.4 L72.5 63.6" stroke="#5f686f" stroke-width=".6"/>
+<path d="M88 58 H92 L95.4 63 H91.4 Z" fill="#3a4148"/>
+<rect x="68" y="66" width="5" height="4" fill="#5f686f"/>
+${toolSwitchBox(68, 76, c)}
+${live ? `<g class="nt-run"><path d="M52 54 H80 L82 58 H50 Z" fill="#e2b878" stroke="#a8743a" stroke-width=".4"/><path d="M58 56 Q64 55 70.5 56" stroke="#a8743a" stroke-width=".5" fill="none"/></g>` : ""}
+</g>
+${toolChips([[71, 59, .9, "nta-spreadL ntd1"], [71, 59, .8, "nta-spreadR ntd3"], [70, 60, .7, "nta-spreadL ntd2"], [72, 60, .8, "nta-spreadR ntd4"]], "#e2b878")}`;
+}
+
+function ntToolScrollSaw(c) {
+  const bd = ntId(), tp = ntId(), dk = ntId();
+  const live = toolLive(c);
+  const blade = `<path d="M45 52 V86" stroke="#9aa3aa" stroke-width=".9"/>`;
+  return `<defs>${ntV(bd, "#e8473f", "#a81e1a")}<radialGradient id="${tp}" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#f1f3f5"/><stop offset="1" stop-color="#a3abb2"/></radialGradient>${ntV(dk, "#3a4148", "#1d2226")}</defs>
+${ntShadow(60, 116, 46)}
+<g class="nta-vib">
+<path d="M22 86 H100 L104 110 Q104 113 101 113 H21 Q18 113 18 110 Z" fill="url(#${bd})" stroke="#7a1512" stroke-width=".5"/><path d="M22 106 H100 L101 113 H21 Z" fill="url(#${dk})"/>
+<path d="M24 90 H98" stroke="#fff" stroke-width="1" opacity=".3"/>
+<rect x="26" y="94" width="18" height="8" rx="1" fill="#e3e6e8"/><path d="M30 98 H40" stroke="#a81e1a" stroke-width="1.4"/>
+<circle cx="80" cy="97" r="3.6" fill="#1e2226" stroke="#9aa3aa" stroke-width=".5"/><path d="M80 97 L82.4 94.8" stroke="#cfd8dc" stroke-width=".8"/>
+<rect x="88" y="93" width="8" height="8" rx="1" fill="#1e2226"/><rect x="89.6" y="94.6" width="4.8" height="2.6" rx=".5" fill="#43a047"/>${toolLed(92, 99.4, c)}
+<path d="M90 86 V50 Q90 44 84 44 H52" stroke="url(#${dk})" stroke-width="9" fill="none"/><path d="M93 86 V51 Q93 41 84 41 H52" stroke="#e8473f" stroke-width="2" fill="none" opacity=".9"/>
+<rect x="40" y="38" width="13" height="14" rx="2.4" fill="url(#${dk})" stroke="#111" stroke-width=".4"/><circle cx="46.5" cy="42" r="1.6" fill="#9aa3aa"/>
+<path d="M52 41 Q60 34 64 38 Q66 42 60 46 Q54 50 50 60" stroke="#1e2226" stroke-width="1.6" fill="none" stroke-dasharray="1.6 .6"/>
+<g>${live ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 3.4;0 0" dur=".14s" repeatCount="indefinite"/>` : ""}${blade}<rect x="43.6" y="50" width="2.8" height="3" fill="#5f686f"/></g>
+<path d="M41 70 H49 V74" stroke="#5f686f" stroke-width="1" fill="none"/><path d="M42 69 V66 H48" stroke="#5f686f" stroke-width="1" fill="none"/>
+<ellipse cx="60" cy="80" rx="42" ry="7.4" fill="#7b848b"/><ellipse cx="60" cy="78.4" rx="42" ry="7.4" fill="url(#${tp})" stroke="#7b848b" stroke-width=".4"/><ellipse cx="45" cy="78.6" rx="2.4" ry=".9" fill="#4d555c"/>
+${live ? `<g class="nt-run"><path d="M30 76 Q40 72 52 74 Q60 76 66 80 L56 84 Q44 82 32 82 Z" fill="#e8c088" stroke="#a8743a" stroke-width=".4"/><path d="M38 79 Q44 76 45 78.6" stroke="#8a5a26" stroke-width=".6" fill="none"/></g>` : ""}
+</g>
+${toolChips([[45, 78, .7, "nta-spreadL ntd1"], [45, 78, .6, "nta-spreadR ntd3"], [46, 79, .6, "nta-spreadR ntd2"]], "#e8c088")}`;
+}
+
+function ntToolBenchGrinder(c) {
+  const mo = ntId(), bs = ntId(), gd = ntId(), wl = ntId(), wr = ntId();
+  const live = toolLive(c);
+  const wheel = (cx, id, dots) => `<circle cx="${cx}" cy="72" r="17" fill="url(#${id})" stroke="#4d555c" stroke-width=".5"/><g class="nta-spin">${[...Array(14).keys()].map((i) => { const a = i * 2.39, r = 4 + (i * 5) % 11; return `<circle cx="${(cx + Math.cos(a) * r).toFixed(2)}" cy="${(72 + Math.sin(a) * r).toFixed(2)}" r=".6" fill="${dots}"/>`; }).join("")}<circle cx="${cx}" cy="72" r="17" fill="none" stroke="none"/></g><circle cx="${cx}" cy="72" r="4.4" fill="#9aa3aa" stroke="#5f686f" stroke-width=".4"/><circle cx="${cx}" cy="72" r="1.6" fill="#4d555c"/>`;
+  const guard = (cx) => `<path d="M${cx - 19.6} 74 A19.6 19.6 0 0 1 ${cx + 19.6} 74 L${cx + 16.5} 74 A16.5 16.5 0 0 0 ${cx - 16.5} 74 Z" fill="url(#${gd})" stroke="#5f686f" stroke-width=".4"/>`;
+  const shield = (cx) => `<path d="M${cx} 53 V47" stroke="#5f686f" stroke-width="1.4"/><path d="M${cx - 10} 49 L${cx + 10} 49 L${cx + 12} 39 L${cx - 8} 39 Z" fill="rgba(210,230,240,.45)" stroke="#90a4ae" stroke-width=".5"/><path d="M${cx - 9} 47.6 H${cx + 9.6}" stroke="#fff" stroke-width=".6" opacity=".7"/>`;
+  const rest = (cx) => `<path d="M${cx - 8} 84 H${cx + 8} L${cx + 6} 87.4 H${cx - 6} Z" fill="#b0b8bf" stroke="#5f686f" stroke-width=".4"/><path d="M${cx + (cx < 60 ? 6 : -6)} 86 L${cx < 60 ? 38 : 82} 86" stroke="#5f686f" stroke-width="1.4"/>`;
+  return `<defs>${ntV(mo, "#e8473f", "#a81e1a")}${ntV(bs, "#3a4148", "#1d2226")}<linearGradient id="${gd}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d0d6"/><stop offset="1" stop-color="#6f777e"/></linearGradient>
+<radialGradient id="${wl}" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#7d858c"/><stop offset="1" stop-color="#4b5258"/></radialGradient><radialGradient id="${wr}" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#f4f4f0"/><stop offset="1" stop-color="#c8c8c0"/></radialGradient></defs>
+${ntShadow(60, 116, 52)}
+<g class="nta-vib">
+<path d="M38 98 H82 L88 113 H32 Z" fill="url(#${bs})" stroke="#111" stroke-width=".5"/><rect x="54" y="102" width="12" height="7" rx="1.2" fill="#1e2226"/><rect x="56.4" y="103.4" width="7.2" height="4.2" rx=".8" fill="#e53935"/>${toolLed(72, 105.6, c)}
+<path d="M30 72 H90" stroke="#8f989f" stroke-width="3"/>
+${wheel(20, wl, "#2f353a")}${wheel(100, wr, "#a9a9a0")}
+${guard(20)}${guard(100)}
+<path d="M42 62 Q42 54 50 54 H70 Q78 54 78 62 V90 Q78 98 70 98 H50 Q42 98 42 90 Z" fill="url(#${mo})" stroke="#7a1512" stroke-width=".5"/>
+<path d="M42 84 H78 M42 88 H78" stroke="#7a1512" stroke-width=".5" opacity=".5"/><path d="M46 60 H74" stroke="#fff" stroke-width="1.2" opacity=".3"/><path d="M45 62 V90" stroke="#fff" stroke-width="1" opacity=".18"/>
+<rect x="49" y="68" width="22" height="8" rx="1" fill="#1e2226"/><path d="M53 72 H67" stroke="#fff" stroke-width="1.6"/>
+<rect x="36" y="64" width="6" height="16" rx="1.6" fill="#2f353a"/><rect x="78" y="64" width="6" height="16" rx="1.6" fill="#2f353a"/>
+${shield(20)}${shield(100)}${rest(20)}${rest(100)}
+${live ? `<g class="nt-run"><path d="M2 82 L15 84" stroke="#5f686f" stroke-width="2.4" stroke-linecap="round"/></g>` : ""}
+</g>
+${live ? toolSparks(16, 88, 115, 9) : ""}`;
+}
+
+function ntToolBeltGrinder(c) {
+  const mo = ntId(), fr = ntId(), wh = ntId();
+  const live = toolLive(c);
+  const belt = "M53 94 L57 18 A7 7 0 0 1 71 18 L75 94 A11 11 0 0 1 53 94 Z";
+  return `<defs>${ntV(mo, "#3d7fd1", "#1f4f93")}${ntV(fr, "#5a6168", "#2a2f34")}<radialGradient id="${wh}" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#f1f3f5"/><stop offset="1" stop-color="#8f989f"/></radialGradient></defs>
+${ntShadow(60, 116, 50)}
+<rect x="10" y="106" width="100" height="8" rx="1.6" fill="url(#${fr})" stroke="#111" stroke-width=".5"/>
+<g class="nta-vib">
+<rect x="10" y="80" width="34" height="24" rx="5" fill="url(#${mo})" stroke="#13325e" stroke-width=".5"/>${[0, 1, 2, 3, 4].map((i) => `<path d="M${15 + i * 5.6} 82 V102" stroke="#13325e" stroke-width=".7" opacity=".6"/>`).join("")}<rect x="4" y="84" width="7" height="16" rx="2" fill="#2a2f34"/><path d="M14 82 H40" stroke="#fff" stroke-width="1" opacity=".3"/>
+<rect x="16" y="100" width="24" height="7" fill="#2a2f34"/>
+<rect x="44" y="90" width="10" height="5" fill="#8f989f"/>
+<rect x="79" y="20" width="6" height="88" fill="url(#${fr})" stroke="#111" stroke-width=".4"/><path d="M71 18 H82" stroke="#3a4148" stroke-width="3"/><circle cx="86" cy="12" r="3" fill="#1e1e1e"/><path d="M82 15 L85 13" stroke="#3a4148" stroke-width="1.4"/>
+<rect x="72" y="28" width="5" height="56" fill="#9aa3aa" stroke="#5f686f" stroke-width=".4"/>
+<circle cx="64" cy="94" r="11" fill="url(#${wh})" stroke="#5f686f" stroke-width=".5"/><circle cx="64" cy="18" r="7" fill="url(#${wh})" stroke="#5f686f" stroke-width=".5"/>
+<path d="${belt}" fill="none" stroke="#6d2a1a" stroke-width="3.2" stroke-linejoin="round"/><path class="${live ? "nta-flow-fast" : ""}" d="${belt}" fill="none" stroke="#b5583a" stroke-width="2.2" stroke-dasharray="1 2" stroke-linejoin="round"/>
+<g class="${live ? "nta-spin" : ""}"><path d="M64 87 V101 M57 94 H71" stroke="#6f777e" stroke-width="1.2"/><circle cx="64" cy="94" r="11" fill="none" stroke="none"/></g><circle cx="64" cy="94" r="2" fill="#4d555c"/><circle cx="64" cy="18" r="1.4" fill="#4d555c"/>
+<path d="M80 60 H106 V64 H80 Z" fill="#c9d0d6" stroke="#5f686f" stroke-width=".4"/><path d="M98 64 V76 H86" stroke="#5f686f" stroke-width="1.6" fill="none"/>
+${toolSwitchBox(92, 94, c)}
+${live ? `<g class="nt-run"><path d="M78 57 L84 56 H108 V60 H84 Z" fill="#b0bec5" stroke="#5f686f" stroke-width=".4"/><path d="M86 57.4 H106" stroke="#fff" stroke-width=".5" opacity=".7"/></g>` : ""}
+</g>
+${live ? toolSparks(76, 59, 100, 9) : ""}`;
+}
+
+function ntToolPress(c) {
+  const fr = ntId(), cy = ntId(), pk = ntId(), mo = ntId();
+  const live = toolLive(c);
+  const holes = (x) => [...Array(9).keys()].map((i) => `<circle cx="${x}" cy="${26 + i * 8.4}" r="1.3" fill="#5a1210"/>`).join("");
+  const frac = live ? .78 : (c.ready && !c.unav) ? .1 : 0;
+  return `<defs>${ntV(fr, "#e8473f", "#a81e1a")}<linearGradient id="${cy}" x1="0" x2="1"><stop offset="0" stop-color="#8f989f"/><stop offset=".45" stop-color="#f1f3f5"/><stop offset="1" stop-color="#7d868d"/></linearGradient>${ntV(pk, "#3a4148", "#15181b")}${ntV(mo, "#dfe4e8", "#8f989f")}</defs>
+${ntShadow(62, 117, 52)}
+<path d="M12 110 H38 V114 H12 Z M64 110 H90 V114 H64 Z" fill="url(#${fr})" stroke="#7a1512" stroke-width=".4"/>
+<rect x="20" y="14" width="10" height="97" fill="url(#${fr})" stroke="#7a1512" stroke-width=".5"/><rect x="72" y="14" width="10" height="97" fill="url(#${fr})" stroke="#7a1512" stroke-width=".5"/>${holes(25)}${holes(77)}
+<rect x="16" y="8" width="70" height="12" rx="1" fill="url(#${fr})" stroke="#7a1512" stroke-width=".5"/><path d="M18 10 H84" stroke="#fff" stroke-width=".8" opacity=".35"/>
+<rect x="44" y="20" width="14" height="18" rx="1.4" fill="url(#${cy})" stroke="#5f686f" stroke-width=".4"/>
+<g>${live ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 4.4;0 4.4;0 0" keyTimes="0;.55;.85;1" dur="5s" repeatCount="indefinite"/>` : ""}<rect x="48" y="36" width="6" height="16" fill="url(#${cy})" stroke="#5f686f" stroke-width=".3"/><rect x="45" y="51" width="12" height="3" rx=".6" fill="#5f686f"/></g>
+${toolGauge(51, 2, 5, frac, false)}
+<rect x="18" y="68" width="66" height="10" fill="url(#${pk})" stroke="#111" stroke-width=".4"/>${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => `<path d="M${22 + i * 7} 69 l4 8" stroke="#f9c80e" stroke-width="2.4"/>`).join("")}<rect x="18" y="68" width="66" height="10" fill="none" stroke="#111" stroke-width=".4"/>
+<circle cx="25" cy="73" r="2" fill="#cfd8dc"/><circle cx="77" cy="73" r="2" fill="#cfd8dc"/>
+<path d="M40 68 L44 60 H58 L62 68 Z" fill="#5f686f" stroke="#2a2f34" stroke-width=".4"/><circle cx="51" cy="62" r="4.6" fill="#2a2f34" stroke="#111" stroke-width=".4"/><circle cx="51" cy="62" r="2.2" fill="#8f989f"/>
+<path d="M58 26 Q92 22 98 40 Q102 54 100 78" stroke="#1e2226" stroke-width="1.8" fill="none"/>${live ? `<path class="nta-flow" d="M100 78 Q102 54 98 40 Q92 22 58 26" stroke="#ffcf6b" stroke-width=".7" fill="none" stroke-dasharray="2 4"/>` : ""}
+<g class="nta-vib">
+<rect x="90" y="88" width="26" height="24" rx="1.6" fill="url(#${pk})" stroke="#111" stroke-width=".5"/><path d="M92 92 H114" stroke="#fff" stroke-width=".6" opacity=".2"/>
+<rect x="94" y="96" width="12" height="7" rx="1" fill="#f9c80e"/><path d="M95 102 l3 -5 l3 5 Z" fill="#1e1e1e"/>${toolLed(111, 99.5, c)}
+<rect x="94" y="74" width="18" height="14" rx="3" fill="url(#${mo})" stroke="#5f686f" stroke-width=".4"/>${[0, 1, 2, 3].map((i) => `<path d="M${97 + i * 4} 76 V86" stroke="#8f989f" stroke-width=".7"/>`).join("")}<rect x="99" y="70" width="8" height="5" rx="1" fill="#2a2f34"/>
+</g>`;
+}
+
+// An inverter welder or a plasma cutter in its colours: [light, body, dark].
+const toolBox = (x, y, w, h, col, id) => `<path d="M${x} ${y} L${x + 6} ${y - 5} H${x + w + 6} L${x + w} ${y} Z" fill="${col[0]}" stroke="${col[2]}" stroke-width=".4"/><path d="M${x + w} ${y} L${x + w + 6} ${y - 5} V${y + h - 5} L${x + w} ${y + h} Z" fill="${col[2]}"/>
+<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.4" fill="url(#${id})" stroke="${col[2]}" stroke-width=".5"/>${[0, 1, 2, 3, 4].map((i) => `<path d="M${x + w + 1.6} ${y + 6 + i * (h - 14) / 4} l3 -2.4" stroke="#111" stroke-width=".8" opacity=".5"/>`).join("")}`;
+const toolClamp = (x, y) => `<path d="M${x} ${y} l-9 -3 l1.4 -2.4 l9 2.6 Z M${x} ${y} l-9 3 l1.4 2.4 l9 -2.6 Z" fill="#c62828" stroke="#7f1414" stroke-width=".4"/><circle cx="${x - 1}" cy="${y}" r="1.4" fill="#b87333"/>`;
+
+function ntToolWelder(c) {
+  const bx = ntId(), pl = ntId(), arc = ntId();
+  const live = toolLive(c), lit = (c.on || c.ready) && !c.unav;
+  return `<defs><linearGradient id="${bx}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ef5350"/><stop offset="1" stop-color="#b71c1c"/></linearGradient>${ntV(pl, "#b0b8bf", "#6f777e")}<radialGradient id="${arc}"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#bbdefb"/><stop offset="1" stop-color="#64b5f6" stop-opacity="0"/></radialGradient></defs>
+${ntShadow(58, 117, 54)}
+<path d="M18 56 Q30 38 52 56" stroke="#1e2226" stroke-width="3" fill="none" stroke-linecap="round"/>
+${toolBox(10, 58, 46, 42, ["#ef5350", "#d32f2f", "#7f1414"], bx)}
+<rect x="14" y="62" width="38" height="24" rx="1.4" fill="#1e2226"/>
+<rect x="18" y="65" width="16" height="8" rx="1" fill="#0f1a14"/><text x="26" y="71.2" font-size="5" font-weight="700" text-anchor="middle" fill="${lit ? "#69f0ae" : "#24302a"}" ${NT_FONT}>${lit ? (live ? "118" : "120") : ""}</text>
+<circle cx="43" cy="72" r="6" fill="#2f353a" stroke="#9aa3aa" stroke-width=".6"/><path d="M43 72 L46.6 68.4" stroke="#e53935" stroke-width="1.1"/>${toolLed(26, 80, c)}<text x="38" y="82" font-size="3.2" text-anchor="middle" fill="#cfd8dc" ${NT_FONT}>MMA</text>
+<circle cx="20" cy="93" r="3.6" fill="#1e2226" stroke="#e53935" stroke-width=".9"/><circle cx="44" cy="93" r="3.6" fill="#1e2226" stroke="#9aa3aa" stroke-width=".9"/>
+<path d="M44 96 Q48 112 66 108 Q80 104 84 74" stroke="#1e2226" stroke-width="2" fill="none"/><path d="M20 96 Q24 114 60 114 Q98 114 106 104" stroke="#1e2226" stroke-width="2" fill="none"/>
+<path d="M62 104 H114 L112 108 H60 Z" fill="url(#${pl})" stroke="#5f686f" stroke-width=".4"/><rect x="60" y="108" width="52" height="2" fill="#5f686f"/>
+${toolClamp(110, 104)}
+<path d="M66 104.6 H${live ? 88 : 76}" stroke="${live ? "#ff9800" : "#8f989f"}" stroke-width="1.6" stroke-linecap="round"/>${live ? `<path d="M66 104.6 H86" stroke="#ffe0b2" stroke-width=".5" class="nta-glow"/>` : ""}
+<path d="M84 74 L94 64" stroke="#1e2226" stroke-width="5" stroke-linecap="round"/><path d="M83 75 L80 78" stroke="#ffca28" stroke-width="3"/><path d="M79 79 L${live ? 88.4 : 86} ${live ? 101.6 : 96}" stroke="#8d6e63" stroke-width="1.2"/>
+${live ? `<g class="nt-run"><circle class="nta-blinkfast" cx="89" cy="103" r="9" fill="url(#${arc})"/><circle cx="89" cy="103" r="2.4" fill="#fff"/><g class="nta-smoke ntd2"><circle cx="89" cy="96" r="3" fill="#cfd8dc" opacity=".5"/></g><g class="nta-smoke ntd4"><circle cx="88" cy="96" r="2.4" fill="#cfd8dc" opacity=".5"/></g></g>${toolSparks(89, 103, -90, 11)}` : ""}`;
+}
+
+function ntToolPlasma(c) {
+  const bx = ntId(), pl = ntId(), jet = ntId();
+  const live = toolLive(c), lit = (c.on || c.ready) && !c.unav;
+  return `<defs><linearGradient id="${bx}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a6168"/><stop offset="1" stop-color="#25292d"/></linearGradient>${ntV(pl, "#b0b8bf", "#6f777e")}<linearGradient id="${jet}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#b39ddb"/><stop offset="1" stop-color="#7e57c2" stop-opacity=".2"/></linearGradient></defs>
+${ntShadow(58, 117, 54)}
+<path d="M16 38 Q30 26 46 38" stroke="#1e2226" stroke-width="3" fill="none" stroke-linecap="round"/>
+${toolBox(8, 40, 42, 62, ["#6b737a", "#3a4046", "#16191c"], bx)}
+<rect x="12" y="44" width="34" height="34" rx="1.4" fill="#1b1e21" stroke="#9aa3aa" stroke-width=".3"/>
+<rect x="15" y="47" width="14" height="8" rx="1" fill="#0f1a14"/><text x="22" y="53.2" font-size="5" font-weight="700" text-anchor="middle" fill="${lit ? "#69f0ae" : "#24302a"}" ${NT_FONT}>${lit ? "40" : ""}</text>
+${toolGauge(38, 51, 4.2, lit ? .55 : 0, false)}<circle cx="22" cy="66" r="5" fill="#2f353a" stroke="#9aa3aa" stroke-width=".6"/><path d="M22 66 L25 62.6" stroke="#ffb300" stroke-width="1.1"/>
+<rect x="33" y="62" width="9" height="5" rx="1" fill="#1e88e5"/>${toolLed(37.5, 72, c)}<text x="29" y="76.6" font-size="3.2" text-anchor="middle" fill="#cfd8dc" ${NT_FONT}>CUT</text>
+<circle cx="18" cy="92" r="3.6" fill="#1e2226" stroke="#e53935" stroke-width=".9"/><rect x="31" y="88" width="10" height="8" rx="1.6" fill="#9aa3aa" stroke="#5f686f" stroke-width=".4"/><circle cx="36" cy="92" r="2" fill="#1e2226"/>
+<path d="M36 96 Q40 112 62 108 Q104 100 96 58" stroke="#1e2226" stroke-width="3" fill="none"/>
+<path d="M18 96 Q22 114 58 114 Q98 114 108 98" stroke="#1e2226" stroke-width="2" fill="none"/>
+<path d="M64 90 H114 L112 94 H62 Z" fill="url(#${pl})" stroke="#5f686f" stroke-width=".4"/><rect x="62" y="94" width="50" height="2" fill="#5f686f"/><path d="M68 96 V112 M106 96 V112" stroke="#3a4148" stroke-width="2"/>
+${toolClamp(112, 90)}
+${live ? `<path d="M68 90.8 H84" stroke="#ff9800" stroke-width="1.2"/><path d="M68 90.8 H84" stroke="#ffe0b2" stroke-width=".4" class="nta-glow"/>` : `<path d="M68 90.8 H76" stroke="#5f686f" stroke-width=".8"/>`}
+<path d="M83 70 L95 58" stroke="#1e2226" stroke-width="5.6" stroke-linecap="round"/><path d="M84 69 L94 59" stroke="#454c53" stroke-width="1" stroke-linecap="round"/><path d="M87.6 66.6 Q91 70 89 72.4" stroke="#e53935" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M83 70 L85 82" stroke="#1e2226" stroke-width="4.4" stroke-linecap="round"/><path d="M84 81 L87.4 81 L86.8 88 L85.2 88 Z" fill="#b87333" stroke="#7a4a1e" stroke-width=".3"/>
+${live ? `<g class="nt-run"><path class="nta-blinkfast" d="M86 88 L86.2 104" stroke="url(#${jet})" stroke-width="2.4" stroke-linecap="round"/><circle cx="86.6" cy="90.6" r="3.4" fill="#ede7f6" opacity=".8"/></g>${toolSparks(86.8, 97, 90, 11)}` : ""}`;
+}
+
+// A power tool's battery on its charger (HACF #264; Makita DC18RC and
+// BL1850B, Bosch AL 1880 CV, DeWalt DCB115): the pack slid on upside down,
+// in its maker's colour, its own four-light gauge on its front, the
+// charger's light red and blinking while it charges, green once charged,
+// dark when the plug is off. No clamps, no leads: it sits on its rails.
+function mobToolCharger(c) {
+  const ch = ntId(), bt = ntId(), cl = ntId();
+  const K = TOOL_PACK_COLORS[c.pack] || TOOL_PACK_COLORS.teal;
+  const charging = c.st === "charging", lit = c.st === "full" || c.st === "plugged", off = c.st === "off";
+  const led = charging ? "#ff5252" : lit ? "#69f0ae" : "#4a5157";
+  const bars = [0, 1, 2, 3].map((i) => `<rect x="${(63.4 + i * 3.7).toFixed(1)}" y="59.3" width="3" height="2.4" rx=".5" ${off ? 'fill="#3a4148"' : mobBar(c, i, "#69f0ae", "#3a4148")}/>`).join("");
+  return `<defs>${ntV(ch, "#3a4046", "#16191c")}${ntV(bt, "#3a4046", "#121416")}<linearGradient id="${cl}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${K[0]}"/><stop offset="1" stop-color="${K[2]}"/></linearGradient></defs>
+<g transform="translate(60 112) scale(1.18) translate(-64 -112)">${ntShadow(60, 112, 50)}
+<path d="M104 100 Q114 104 112 114" stroke="#1e2226" stroke-width="2" fill="none"/>
+<path d="M14 86 L26 76 H108 L98 86 Z" fill="#4a5157" stroke="#16191c" stroke-width=".4"/><path d="M98 86 L108 76 V98 L98 108 Z" fill="#1d2125"/>
+<rect x="14" y="86" width="84" height="22" rx="2" fill="url(#${ch})" stroke="#0d0f11" stroke-width=".5"/>${[0, 1, 2, 3, 4].map((i) => `<path d="M${101 + i * 1.4} ${84 + i * 3} l2.4 -2.4" stroke="#0d0f11" stroke-width=".7"/>`).join("")}
+${ntKeep(`<path d="M18 90 H60 V104 H18 Z" fill="url(#${cl})" opacity=".95"/>`)}<text x="39" y="98.6" font-size="4" font-weight="700" text-anchor="middle" fill="#fff" ${NT_FONT}>18V Li-ion</text>
+<rect x="68" y="91" width="24" height="12" rx="1.4" fill="#1e2226"/>
+<circle cx="74" cy="97" r="2.2" fill="${led}"${charging ? ' class="nta-blink"' : ""}/>${charging || lit ? `<circle cx="74" cy="97" r="4.4" fill="${led}" opacity=".25"${charging ? ' class="nta-blink"' : ""}/>` : ""}
+<circle cx="84" cy="97" r="2.2" fill="#4a5157"/><path d="M82.6 97 h2.8 M84 95.6 v2.8" stroke="#1e2226" stroke-width=".5"/>
+<g transform="translate(0 5)"><path d="M28 74 L34 69 H80 L74 74 Z" fill="#2a2f34"/>
+${ntKeep(`<path d="M26 54 L32 48 H86 L80 54 Z" fill="${K[1]}" stroke="${K[2]}" stroke-width=".4"/><path d="M30 52.6 L34.4 49.2 H82" stroke="#fff" stroke-width=".6" opacity=".35" fill="none"/><path d="M80 54 L86 48 V68 L80 74 Z" fill="${K[2]}"/>`)}
+<rect class="mob-pack" x="26" y="54" width="54" height="20" rx="1.6" fill="url(#${bt})" stroke="#0d0f11" stroke-width=".5"/>
+${ntKeep(`<rect x="26" y="54" width="10" height="20" rx="1.6" fill="url(#${cl})"/><rect x="38" y="57" width="21" height="6" rx="1" fill="url(#${cl})"/>`)}<text x="48.5" y="61.6" font-size="3.6" font-weight="700" text-anchor="middle" fill="#fff" ${NT_FONT}>5.0Ah</text>
+<rect class="mob-pack-gauge" x="62" y="57.6" width="16" height="5.2" rx="1" fill="#111"/>${bars}
+<rect x="66.6" y="65.4" width="6.8" height="3" rx="1.2" fill="#2a2f34" stroke="#5f686f" stroke-width=".3"/>
+<rect x="40" y="66" width="10" height="4" rx="1.4" fill="#2a2f34" stroke="#5f686f" stroke-width=".3"/></g>
+${charging ? `<g class="nt-run">${[0, 1, 2].map((i) => `<path class="nta-flow ntd${i + 1}" d="M${100 + i * 3} 86 q-2 -4 0 -8" fill="none" stroke="#b0bec5" stroke-width=".7" stroke-dasharray="2 8" opacity=".7"/>`).join("")}</g>` : ""}</g>`;
+}
+
 function ntSteamer(c) {
   const bs = ntId(), bk = ntId(), wt = ntId();
   const on = c.on && !c.unav;
@@ -5810,11 +6280,12 @@ ${on ? fpSteam(60, 24) : ""}`;
 function ntCanister(c) {
   const bd = ntId(), cp = ntId();
   const on = c.on && !c.unav;
-  return `<defs>${ntV(bd, "#d84343", "#8e1f1f")}<linearGradient id="${cp}" x1="0" x2="1"><stop offset="0" stop-color="#8f989f"/><stop offset=".5" stop-color="#e9edf0"/><stop offset="1" stop-color="#7d868d"/></linearGradient></defs>
+  const V = VACUUM_COLORS[c.bodyColor] || VACUUM_COLORS.red;
+  return `<defs>${ntV(bd, V[0], V[1])}<linearGradient id="${cp}" x1="0" x2="1"><stop offset="0" stop-color="#8f989f"/><stop offset=".5" stop-color="#e9edf0"/><stop offset="1" stop-color="#7d868d"/></linearGradient></defs>
 ${ntShadow(46, 117, 30)}${ntShadow(98, 117, 12)}
 <path d="M2 104 Q8 108 16 104" stroke="#1d2125" stroke-width="1.2" fill="none"/>
 <g class="nta-vib">
-<path d="M18 104 Q16 82 40 80 Q64 80 68 98 Q70 110 58 112 H26 Q18 112 18 104 Z" fill="url(#${bd})" stroke="#5c1414" stroke-width=".6"/>
+<path d="M18 104 Q16 82 40 80 Q64 80 68 98 Q70 110 58 112 H26 Q18 112 18 104 Z" fill="url(#${bd})" stroke="${V[2]}" stroke-width=".6"/>
 <path d="M24 92 Q30 84 44 84" stroke="#fff" stroke-width="1.6" opacity=".35" fill="none" stroke-linecap="round"/>
 <path d="M32 82 Q40 72 50 82" stroke="#3a3f44" stroke-width="3" fill="none" stroke-linecap="round"/>
 <rect x="34" y="92" width="18" height="6" rx="3" fill="#2a2f34"/>${toolLed(38, 95, c)}<circle cx="46" cy="95" r="1.6" fill="#8f979e"/>
@@ -5826,13 +6297,989 @@ ${ntShadow(46, 117, 30)}${ntShadow(98, 117, 12)}
 <path d="M88 104 H112 Q114 104 114 107 V110 Q114 112 112 112 H88 Q85 112 85 109 V107 Q85 104 88 104 Z" fill="#2a2f34"/><path d="M87 112 H113" stroke="#555d63" stroke-width="1"/>
 ${on ? `<g class="nt-run">${[0, 1, 2].map((i) => `<path class="nta-flow ntd${i + 1}" d="M${80 - i * 8} 114 H${88}" stroke="#a1887f" stroke-width="1" stroke-dasharray="1 5" stroke-linecap="round"/>`).join("")}</g>` : ""}`;
 }
-const NT_DRAW = { tool_compressor: ntToolCompressor, tool_drill_press: ntToolDrillPress, tool_table_saw: ntToolTableSaw, tool_miter_saw: ntToolMiterSaw, tool_cnc: ntToolCnc, tool_lathe: ntToolLathe, tool_router_table: ntToolRouterTable, tool_dust_extractor: ntToolDustExtractor, tool_sandblaster: ntToolSandblaster, steamer: ntSteamer, canister: ntCanister, spk_jukebox: (c) => ntJukebox({ on: c.st !== "off" && c.st !== undefined, playing: c.st === "playing" }), wd_under_sink: ntWdUnderSink, wd_column: ntWdColumn, con_pincab: (c) => arcPincab({ ...c, playing: c.st === "playing" }), con_arcade_bartop: (c) => arcBartop({ ...c, playing: c.st === "playing" }), con_arcade_upright: (c) => arcUpright({ ...c, playing: c.st === "playing" }), strip_shelly: ntStripShelly, strip_classic: ntStripClassic, gas_fireplace: ntGasFireplace, fp_tm31: ntFoodTm31, fp_tm6: ntFoodTm6, ft_creami: (c) => ftDraw(c, () => ftCreamiClassic(false)), ft_creami_bar: (c) => ftDraw(c, () => ftCreamiClassic(true)), ft_creami_deluxe: (c) => ftDraw(c, ftCreamiDeluxe), ft_creami_xl: (c) => ftDraw(c, ftCreamiXL), ft_creami_swirl: (c) => ftDraw(c, () => ftCreamiSwirl(false)), ft_creami_scoop_swirl: (c) => ftDraw(c, () => ftCreamiSwirl(true)), ft_slushi: (c) => ftDraw(c, ftSlushi), ft_slushi_duo: (c) => ftDraw(c, ftSlushiDuo), rack_box: ntRackBox, rack_accordion: ntRackAccordion, rack_frame: ntRackFrame, vlv_aqara: ntValveAqara, vlv_tuya: ntValveTuya,  fb_plus: ntFingerbot, fb_switchbot: ntFingerbot, fb_classic: ntFingerbot, ths_co2_eink: ntCo2Eink, ths_switchbot_co2: (c) => ntSbPro(c, true), ths_switchbot_pro: (c) => ntSbPro(c, false), ths_switchbot_meter: (c) => ntSbMeter(c, false), ths_switchbot_plus: (c) => ntSbMeter(c, true), ths_switchbot_outdoor: ntSbOutdoor, ths_co2_box: ntCo2Box, ths_co2_netatmo: (c) => ntCo2Netatmo(c, false), ths_co2_netatmo_module: (c) => ntCo2Netatmo(c, true), cov_shutter: ntCovShutter, cov_blind: ntCovBlind, cov_venetian: (c) => ntCovVenetian(c, false), cov_raffstore: (c) => ntCovVenetian(c, true), cov_pergola: ntCovPergola, cov_awning: ntCovAwning, cov_curtain: ntCovCurtain, pellet_grill: ntPelletGrill, ths_disc: ntThsDisc, ths_square: ntThsSquare, ths_cushion: ntThsCushion, ths_stick: ntThsStick, ths_lcd_stand: ntThsLcdStand, ths_lcd_probe: ntThsLcdProbe, ths_lcd_round: ntThsLcdRound, dryer: ntFilamentDryer, humidifier: ntHumidifier, circulator: ntCirculator, irr_sprinkler: ntIrrSprinkler, irr_tap: ntIrrTap, irr_drip: ntIrrDrip, irr_flowers: ntIrrFlowers, lit_globe: ntLitterGlobe, lit_box: ntLitterBox, det_smoke: ntDetSmoke, det_co: ntDetCo, det_leak: ntDetLeak, det_door: ntDetDoor, det_vibration: ntDetVibration, det_glass: ntDetGlass, spk_smart: ntSpkSmart, spk_homepod_mini: ntSpkMini, spk_sonos_one: ntSpkOne, spk_bookshelf: ntSpkShelf, spk_sonos_move: ntSpkMove, spk_soundbar: ntSpkBar, spk_echo_dot: ntSpkDot, spk_echo_dot_max: ntSpkDotMax, spk_nest_mini: ntSpkNest, spk_sonos_era100: ntSpkEra100, spk_sonos_era300: ntSpkEra300, spk_bose_wave: ntSpkWave, spk_bose_500: ntSpkBose500, spk_bose_soundlink: ntSpkFlex, spk_bose_soundbar: ntSpkBoseBar, spk_sonos_five: ntSpkFive, spk_sonos_play: ntSpkPlay, spk_sonos_roam: ntSpkRoam, spk_sonos_ray: ntSpkRay, spk_sonos_amp: ntSpkAmp, spk_sonos_port: ntSpkPort, spk_bose_ultra: ntSpkBoseUltra, spk_bose_portable: ntSpkBosePortable, spk_bose_amp: ntSpkBoseAmp, spk_focal_bird: ntSpkFocalBird, spk_focal_od6: ntSpkFocalOd6, spk_denon_avr: ntSpkDenon, spk_avr: ntSpkAvr, spk_wiim_amp: ntSpkWiim, spk_smart_clock: ntSpkClock, str_apple_tv: (c) => strZoom(strAppleTv(c), 54, 1.45), str_fire_tv_cube: strFireCube, str_fire_tv_stick: (c) => strStick(c, true), str_google_tv_streamer: strGoogleStreamer, str_chromecast: strChromecast, str_shield: strShield, str_shield_pro: strShieldPro, str_roku: strRoku, str_mi_box: strMiBox, str_freebox: strFreebox, str_decoder: strDecoder, str_box: strBox, str_stick: (c) => strStick(c, false), con_ps1: conPs1, con_ps2: conPs2, con_ps3: conPs3, con_ps4: (c) => conPs4(c, false), con_ps4_pro: (c) => conPs4(c, true), con_ps5: conPs5, con_xbox: conXbox, con_xbox_360: conX360, con_xbox_one: conXone, con_xbox_series_x: conXsx, con_xbox_series_s: conXss, con_switch: (c) => conSwitch(c, false), con_switch_2: (c) => conSwitch(c, true), con_switch_lite: conSwitchLite, con_ps_vita: conVita, con_nes: conNes, con_snes: conSnes, con_n64: conN64, con_gamecube: conGamecube, con_wii: conWii, con_megadrive: conMegadrive, tank: ntTank, fws: ntFresh, solth: ntSolarThermal, wood: ntWoodStove, mob_scooter: mobScooter, mob_offroad: mobOffroad, mob_ebike: mobEbike, mob_gyropode: mobGyropode, mob_motorcycle: mobMotorcycle, mob_charger: mobBatCharger, meter_clamp: ntMeterClamp, meter_box: ntMeterBox, meter_dome: ntMeterDome, meter_gas: ntGas, meter_water: ntWater, booster: ntBooster, sump: ntSump, pool: ntPoolRobot, floor: ntFloor, spa: ntSpa, sauna: ntSauna, aquarium: ntAquarium, linky: ntLinky, tree: ntTree };
+// A European propane cylinder (#154), drawn after the real ones: the 5 and
+// 11 kg steel bottles (229 x 505 mm, 300 x 610 mm) with the two guards that
+// rise from the shoulder around the red cap, the hazard label and the foot
+// ring with its cut-outs; the tall 33 kg one (318 x 1300 mm) with its round
+// collar around the valve. A cut in the steel shows the liquid left, its
+// surface rocking; under it the level sensor, its light blinking.
+function ntGasCylinder(c) {
+  const g = GAS_SIZES[c.layout] || GAS_SIZES["11kg"], tall = c.layout === "33kg";
+  const w = g[0], H = g[1], cx = 60, foot = 112, fh = tall ? 5 : 7, r = w / 2, x0 = cx - r, x1 = cx + r;
+  const capH = tall ? 9 : H * .11, bodyTop = foot - H + capH * (tall ? .7 : .62), bot = foot - fh + 1.5;
+  const dt = tall ? r * .85 : r * .62, db = r * .24, col = c.color || GAS_COLORS[tall ? "red" : "grey"];
+  const bd = ntId(), cl = ntId(), lq = ntId(), wc = ntId(), cp = ntId(), sh = ntId();
+  // A rounded head on top and a shallower one at the bottom, as pressed.
+  const body = `M${x0} ${cvF(bodyTop + dt)} A${cvF(r)} ${cvF(dt)} 0 0 1 ${x1} ${cvF(bodyTop + dt)} V${cvF(bot - db)} A${cvF(r)} ${cvF(db)} 0 0 1 ${x0} ${cvF(bot - db)} Z`;
+  const capTop = foot - H;
+  let top = "";
+  if (tall) {
+    // A round collar on the dome, the valve's handwheel inside it.
+    const cw = w * .56, cy0 = capTop + 2, cy1 = bodyTop + dt * .35;
+    top = `<ellipse cx="${cx}" cy="${cvF(cy0 + 1)}" rx="5" ry="1.6" fill="#9aa1a7"/><rect x="${cx - 1.3}" y="${cvF(cy0 + 1)}" width="2.6" height="4" fill="#8a6a2a"/>
+<path d="M${cvF(cx - cw / 2)} ${cvF(cy0 + 2)} V${cvF(cy1)} Q${cx} ${cvF(cy1 + 2.4)} ${cvF(cx + cw / 2)} ${cvF(cy1)} V${cvF(cy0 + 2)} Z" fill="url(#${bd})" stroke="${cvTone(col, -.45)}" stroke-width=".5"/>
+<ellipse cx="${cx}" cy="${cvF(cy0 + 2)}" rx="${cvF(cw / 2)}" ry="1.7" fill="${cvTone(col, -.5)}"/><ellipse cx="${cx}" cy="${cvF(cy0 + 2)}" rx="${cvF(cw / 2 - 1)}" ry="1.1" fill="#2a2d30"/>
+<rect x="${cvF(cx - 2)}" y="${cvF(cy0 + 5)}" width="4" height="2.6" rx=".8" fill="#1c1f22" opacity=".7"/>`;
+  } else {
+    // Two guards rising from the shoulder, splayed, and the red cap between.
+    const cw = w * .36, gy = bodyTop + dt * .32;
+    const guard = (k) => { const bx = cx + k * w * .19, tx = cx + k * w * .33; return `<path d="M${cvF(bx - 2.8)} ${cvF(gy + 2)} L${cvF(tx - 3.4)} ${cvF(capTop + capH * .25)} L${cvF(tx + 3.4)} ${cvF(capTop + capH * .05)} L${cvF(bx + 3.4)} ${cvF(gy)} Z" fill="url(#${bd})" stroke="${cvTone(col, -.5)}" stroke-width=".5" stroke-linejoin="round"/><rect x="${cvF(tx - 1.6)}" y="${cvF(capTop + capH * .45)}" width="3.2" height="3.4" rx=".8" fill="#1c1f22" opacity=".55" transform="rotate(${k * 24} ${cvF(tx)} ${cvF(capTop + capH * .6)})"/>`; };
+    top = `${guard(-1)}${guard(1)}
+<path d="M${cvF(cx - cw / 2)} ${cvF(capTop + cw * .32)} Q${cvF(cx - cw / 2)} ${cvF(capTop)} ${cx} ${cvF(capTop)} Q${cvF(cx + cw / 2)} ${cvF(capTop)} ${cvF(cx + cw / 2)} ${cvF(capTop + cw * .32)} V${cvF(capTop + capH)} H${cvF(cx - cw / 2)} Z" fill="url(#${cp})"/>
+<path d="M${cvF(cx - cw / 2)} ${cvF(capTop + capH)} H${cvF(cx + cw / 2)}" stroke="#7f1414" stroke-width="1"/><path d="M${cvF(cx - cw * .28)} ${cvF(capTop + cw * .3)} V${cvF(capTop + capH - 1.5)}" stroke="#fff" stroke-opacity=".35" stroke-width="1.4" stroke-linecap="round"/>`;
+  }
+  // The hazard label on the shoulder: white, its red diamond, two lines of text.
+  const ly0 = bodyTop + dt * (tall ? .5 : .62), lw = w * (tall ? .74 : .58), lx = cx - lw / 2;
+  const label = `<rect x="${cvF(lx)}" y="${cvF(ly0)}" width="${cvF(lw)}" height="${cvF(tall ? 5.4 : 6.2)}" rx="1.2" fill="#f6f6f4"/><path d="M${cvF(lx + 3.2)} ${cvF(ly0 + .8)} l2.2 2.3 l-2.2 2.3 l-2.2 -2.3 Z" fill="#d32f2f"/><path d="M${cvF(lx + 7)} ${cvF(ly0 + 2.2)} h${cvF(lw * .58)} M${cvF(lx + 7)} ${cvF(ly0 + 4)} h${cvF(lw * .4)}" stroke="#333" stroke-width=".9"/>`;
+  // The cut in the steel: the gas above, the liquid below, its surface rocking.
+  const wx0 = cvF(cx - w * (tall ? .2 : .13)), wx1 = cvF(cx + w * (tall ? .2 : .13)), wy0 = cvF(ly0 + 10), wy1 = cvF(bot - db - 2.5);
+  const p = c.pct === null || c.pct === undefined ? null : Math.max(0, Math.min(100, c.pct));
+  const lyq = p === null ? wy1 : cvF(wy1 - (wy1 - wy0) * p / 100);
+  const liquid = c.mode === "critical" ? ["#ff8a80", "#e53935"] : c.mode === "low" ? ["#ffcc80", "#fb8c00"] : ["#b3e5fc", "#4fa8dc"];
+  const ticks = [25, 50, 75].map((k) => { const y = cvF(wy1 - (wy1 - wy0) * k / 100); return `<path d="M${wx0} ${y} h2.4 M${wx1} ${y} h-2.4" stroke="#fff" stroke-opacity=".55" stroke-width=".6"/>`; }).join("");
+  const wave = p === null || p <= 0 ? "" : `<g clip-path="url(#${wc})"><rect x="${wx0}" y="${lyq}" width="${cvF(wx1 - wx0)}" height="${cvF(wy1 - lyq + 1)}" fill="url(#${lq})"/>
+<g><path d="M${cvF(wx0 - 12)} ${lyq} q3 -1.6 6 0 t6 0 t6 0 t6 0 t6 0 t6 0 t6 0 t6 0 V${cvF(lyq + 3)} H${cvF(wx0 - 12)} Z" fill="${liquid[0]}" opacity=".9"/><animateTransform attributeName="transform" type="translate" values="0 0;-12 0" dur="2.6s" repeatCount="indefinite"/></g>
+${p > 6 ? [.3, .62, .45].map((k, i) => `<circle cx="${cvF(wx0 + (wx1 - wx0) * k)}" r=".7" fill="#fff" opacity=".7"><animate attributeName="cy" values="${cvF(wy1 - 1)};${cvF(lyq + 1)}" dur="${2.4 + i * .7}s" begin="${i * .9}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".7;.7;0" dur="${2.4 + i * .7}s" begin="${i * .9}s" repeatCount="indefinite"/></circle>`).join("") : ""}</g>`;
+  const win = `<rect x="${cvF(wx0 - 1.2)}" y="${cvF(wy0 - 1.2)}" width="${cvF(wx1 - wx0 + 2.4)}" height="${cvF(wy1 - wy0 + 2.4)}" rx="3.4" fill="${cvTone(col, -.5)}"/>
+<rect x="${wx0}" y="${wy0}" width="${cvF(wx1 - wx0)}" height="${cvF(wy1 - wy0)}" rx="2.6" fill="#28313a"/>${wave}${ticks}
+<path d="M${cvF(wx0 + 1.6)} ${cvF(wy0 + 3)} V${cvF(wy1 - 3)}" stroke="#fff" stroke-opacity=".22" stroke-width="1.4" stroke-linecap="round"/>`;
+  // The foot ring and its cut-outs; the sensor under the bottom shows in one.
+  const fw = w * .9, fx0 = cx - fw / 2;
+  const holes = tall ? "" : [-1, 1].map((k) => `<rect x="${cvF(cx + k * fw * .3 - 3)}" y="${cvF(foot - fh + 2.2)}" width="6" height="${cvF(fh - 3.6)}" rx="1" fill="#1c1f22" opacity=".75"/>`).join("");
+  const ring = `<path d="M${cvF(fx0)} ${cvF(foot - fh)} H${cvF(fx0 + fw)} V${foot} H${cx + 6} V${cvF(foot - 2.2)} Q${cx} ${cvF(foot - 4.6)} ${cx - 6} ${cvF(foot - 2.2)} V${foot} H${cvF(fx0)} Z" fill="${cvTone(col, -.3)}" stroke="${cvTone(col, -.55)}" stroke-width=".4"/>${holes}`;
+  const sensor = c.sensor ? `<rect x="${cx - 5}" y="${foot - 3.6}" width="10" height="3.2" rx="1.4" fill="#2b2f33"/><circle cx="${cx + 3}" cy="${foot - 2}" r=".75" fill="#42a5f5">${c.mode === "unav" ? "" : `<animate attributeName="opacity" values="1;.15;1" dur="2s" repeatCount="indefinite"/>`}</circle>
+${c.mode === "unav" ? "" : [0, 1].map((i) => `<path d="M${cx - 3} ${foot - 5} q3 -1.6 6 0" fill="none" stroke="#90caf9" stroke-width=".6"><animate attributeName="opacity" values=".8;0" dur="1.6s" begin="${i * .8}s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 0;0 -4" dur="1.6s" begin="${i * .8}s" repeatCount="indefinite"/></path>`).join("")}` : "";
+  // A low or almost empty cylinder says so beside its shoulder.
+  const warn = c.mode === "low" || c.mode === "critical" ? `<g transform="translate(${cvF(x1 + 5.5)} ${cvF(bodyTop + dt)})"><path d="M0 -6.4 L6 4.2 H-6 Z" fill="${c.mode === "critical" ? "#e53935" : "#fb8c00"}" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/><path d="M0 -2.6 V1" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/><circle cy="2.8" r=".7" fill="#fff"/>${c.mode === "critical" ? `<animate attributeName="opacity" values="1;.35;1" dur="1.1s" repeatCount="indefinite"/>` : ""}</g>` : "";
+  return `<defs>${cvH(bd, [[0, cvTone(col, -.4)], [.28, cvTone(col, .28)], [.5, col], [1, cvTone(col, -.5)]])}${cvH(cp, [[0, "#9e1b1b"], [.35, "#ef3b36"], [1, "#8a1414"]])}${ntV(lq, liquid[0], liquid[1])}<clipPath id="${wc}"><rect x="${wx0}" y="${wy0}" width="${cvF(wx1 - wx0)}" height="${cvF(wy1 - wy0)}" rx="2.6"/></clipPath><clipPath id="${cl}"><path d="${body}"/></clipPath><filter id="${sh}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.4"/></filter></defs>
+${ntShadow(cx, foot + 1, w * .62)}
+${sensor}${ring}
+<path d="${body}" fill="url(#${bd})" stroke="${cvTone(col, -.5)}" stroke-width=".6"/>
+<g clip-path="url(#${cl})"><path d="M${x0} ${cvF((bodyTop + bot) / 2 + 4)} H${x1}" stroke="${cvTone(col, -.4)}" stroke-width=".9" opacity=".7"/><path d="M${x0} ${cvF((bodyTop + bot) / 2 + 5)} H${x1}" stroke="${cvTone(col, .4)}" stroke-width=".5" opacity=".5"/></g>
+${top}${label}${win}${warn}`;
+}
+
+// The meat on a kettle grill, a probe in it for each probe read, smoke
+// rising and the embers glowing while it cooks.
+function bbqMeat(c, n, wireless) {
+  const kt = ntId(), gc = ntId(), mt = ntId(), ms = ntId(), em = ntId(), cooking = c.mode === "cooking" || c.mode === "done";
+  const bars = []; for (let x = 32; x <= 114; x += 6) bars.push(`<path d="M${x} 76 V110" stroke="#9aa4ab" stroke-width="1.1"/>`);
+  const sear = [0, 1, 2, 3, 4].map((i) => `<path d="M${58 + i * 7} 77 l-4 8" stroke="#3e1a08" stroke-width="1.4" opacity=".6" stroke-linecap="round"/>`).join("");
+  const smoke = cooking ? [0, 1, 2].map((i) => `<path d="M${64 + i * 11} 68 q-4 -7 0 -14 t0 -14" fill="none" stroke="#b0bec5" stroke-width="1.8" stroke-linecap="round" opacity="0"><animate attributeName="opacity" values="0;.6;0" dur="3.2s" begin="${i * 1.05}s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 6;0 -8" dur="3.2s" begin="${i * 1.05}s" repeatCount="indefinite"/></path>`).join("") : "";
+  // Up to four probes along the roast, each with its colour.
+  const at = (i) => [62 + i * 9 - (n - 1) * 2, 79 + (i % 2) * 2.4];
+  const probes = (c.probes || []).slice(0, n).map((p, i) => {
+    const [x, base] = at(i);
+    return wireless
+      ? `<path d="M${x} ${base} l2.6 -13" stroke="#d7dde1" stroke-width="2.6" stroke-linecap="round"/><path d="M${x + 1.8} ${base - 9} l1.6 -7" stroke="#3e2723" stroke-width="2.8" stroke-linecap="round"/><circle cx="${x + 3.5}" cy="${base - 16.4}" r="1.2" fill="${p.color}"/>`
+      : `<path d="M${x} ${base} l2 -11" stroke="#d7dde1" stroke-width="1.3" stroke-linecap="round"/><path d="M${x + 2} ${base - 11} l.9 -4.6" stroke="#263238" stroke-width="2.4" stroke-linecap="round"/><circle cx="${x + 2.5}" cy="${base - 13}" r="1.3" fill="${p.color}"/>`;
+  }).join("");
+  return { probes, ends: (c.probes || []).slice(0, n).map((p, i) => { const [x, base] = at(i); return [x + 2.9, base - 15.6]; }),
+    scene: `<defs><linearGradient id="${kt}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0f1113"/><stop offset=".3" stop-color="#3a4046"/><stop offset=".55" stop-color="#1c2024"/><stop offset="1" stop-color="#08090a"/></linearGradient>
+<clipPath id="${gc}"><ellipse cx="73" cy="93" rx="44" ry="14"/></clipPath>${ntV(mt, "#a0532a", "#6a3015")}${ntV(ms, "#7a3a18", "#4a2009")}
+<radialGradient id="${em}"><stop offset="0" stop-color="#ff9800" stop-opacity=".85"/><stop offset=".6" stop-color="#e65100" stop-opacity=".45"/><stop offset="1" stop-color="#e65100" stop-opacity="0"/></radialGradient></defs>
+${ntShadow(73, 120, 40)}
+<path d="M26 93 A47 16 0 0 0 120 93 L115 104 Q73 128 31 104 Z" fill="url(#${kt})"/>
+<ellipse cx="73" cy="93" rx="47" ry="16" fill="#141618"/>
+${cooking ? `<ellipse cx="73" cy="96" rx="38" ry="11" fill="url(#${em})"><animate attributeName="opacity" values=".7;1;.7" dur="2.2s" repeatCount="indefinite"/></ellipse>` : ""}
+<g clip-path="url(#${gc})">${bars.join("")}</g>
+<ellipse cx="73" cy="93" rx="44" ry="14" fill="none" stroke="#b0bec5" stroke-width="1.3"/>
+<ellipse cx="73" cy="93" rx="47" ry="16" fill="none" stroke="#2a2f34" stroke-width="2"/>
+<ellipse cx="75" cy="91" rx="27" ry="7" fill="#000" opacity=".35"/>
+<path d="M48 80 V88 C48 93 100 93 100 88 V80 Z" fill="url(#${ms})"/>
+<ellipse cx="74" cy="80" rx="26" ry="8.6" fill="url(#${mt})"/>
+<path d="M53 78 C57 73 68 71.6 80 72" fill="none" stroke="#f3dcc0" stroke-width="1.5" opacity=".5" stroke-linecap="round"/>${sear}${smoke}` };
+}
+function ntBbq(c) {
+  const layout = BBQ_LAYOUTS.includes(c.layout) ? c.layout : "igrill_mini";
+  const n = Math.max(1, Math.min(layout === "igrill_mini" ? 1 : 4, (c.probes || []).length || 1));
+  const wireless = layout === "meater";
+  const m = bbqMeat(c, n, wireless), led = c.led || "#78909c", glow = ntId(), bd = ntId();
+  const live = c.mode !== "unav" && c.mode !== "idle";
+  const blink = c.mode === "done" ? `<animate attributeName="opacity" values="1;.25;1" dur="1s" repeatCount="indefinite"/>` : "";
+  let device = "", jacks = [];
+  if (layout === "igrill_mini") {
+    // A white puck, its light around its top and one jack on its side.
+    device = `<defs>${ntV(bd, "#f7f9fa", "#cfd6db")}<radialGradient id="${glow}"><stop offset="0" stop-color="${led}" stop-opacity=".8"/><stop offset="1" stop-color="${led}" stop-opacity="0"/></radialGradient></defs>
+${ntShadow(21, 114, 17)}
+${live ? `<ellipse cx="21" cy="101" rx="24" ry="12" fill="url(#${glow})">${blink}</ellipse>` : ""}
+<path d="M4 101 V109 C4 115.6 38 115.6 38 109 V101 Z" fill="#37474f"/>
+<ellipse cx="21" cy="101" rx="17" ry="6.8" fill="url(#${bd})"/>
+<ellipse cx="21" cy="101" rx="15.4" ry="6" fill="none" stroke="${live ? led : "#90a4ae"}" stroke-width="2">${blink}</ellipse>
+<ellipse cx="21" cy="100.6" rx="6.6" ry="2.5" fill="#e6eaed" stroke="#b0bac1" stroke-width=".5"/>
+<rect x="34" y="104.6" width="5" height="3.2" rx="1" fill="#263238"/>`;
+    jacks = [[38, 106]];
+  } else if (layout === "igrill") {
+    // iGrill 2 and 3: a dark puck, a ring of light, four jacks in front, each
+    // with its own little light.
+    device = `<defs>${ntV(bd, "#454c53", "#1e2226")}<radialGradient id="${glow}"><stop offset="0" stop-color="${led}" stop-opacity=".75"/><stop offset="1" stop-color="${led}" stop-opacity="0"/></radialGradient></defs>
+${ntShadow(23, 116, 22)}
+${live ? `<ellipse cx="23" cy="96" rx="28" ry="13" fill="url(#${glow})">${blink}</ellipse>` : ""}
+<path d="M2 96 V109 C2 117 44 117 44 109 V96 Z" fill="#20252a"/>
+<ellipse cx="23" cy="96" rx="21" ry="8.2" fill="url(#${bd})"/>
+<ellipse cx="23" cy="96" rx="19" ry="7.2" fill="none" stroke="${live ? led : "#607d8b"}" stroke-width="1.8">${blink}</ellipse>
+<ellipse cx="23" cy="95.6" rx="7.6" ry="2.9" fill="#2c3237" stroke="#556068" stroke-width=".5"/>
+${[0, 1, 2, 3].map((i) => `<rect x="${7 + i * 9}" y="106" width="5" height="4" rx="1.2" fill="#0e1012"/><circle cx="${9.5 + i * 9}" cy="103.4" r="1.1" fill="${(c.probes || [])[i] ? c.probes[i].color : "#455a64"}"/>`).join("")}`;
+    jacks = [0, 1, 2, 3].slice(0, n).map((i) => [9.5 + i * 9, 109]);
+  } else if (layout === "meater") {
+    // A MEATER block: wood, its screen and its light; the probes are in the
+    // meat, with no cable.
+    device = `<defs>${ntV(bd, "#c89663", "#8d6239")}</defs>
+${ntShadow(22, 118, 22)}
+<path d="M2 98 L40 98 L40 115 L2 115 Z" fill="url(#${bd})"/><path d="M2 98 L9 91 L47 91 L40 98 Z" fill="#dbb07e"/><path d="M40 98 L47 91 V108 L40 115 Z" fill="#7a5230"/>
+${[0, 1, 2, 3].map((i) => `<rect x="${9 + i * 8.4}" y="92.4" width="6" height="2.6" rx="1.2" fill="#5a3b20" opacity=".75"/>`).join("")}
+<rect x="6" y="102" width="24" height="9" rx="1.6" fill="#16191c"/><text x="18" y="108.8" font-size="6" font-weight="bold" text-anchor="middle" fill="${live ? "#e0f2f1" : "#455a64"}" font-family="sans-serif">${live ? c.screen || "--" : "--"}</text>
+<circle cx="35" cy="106.4" r="1.5" fill="${live ? led : "#607d8b"}">${blink}</circle>`;
+  } else {
+    // A box with a screen (Inkbird, ThermoPro): the hottest probe and its target.
+    device = `<defs>${ntV(bd, "#383e44", "#16191c")}</defs>
+${ntShadow(21, 118, 20)}
+<rect x="3" y="64" width="38" height="52" rx="6" fill="url(#${bd})"/><rect x="6.5" y="69" width="31" height="25" rx="2.4" fill="${live ? "#a7dcc8" : "#33413d"}"/>
+<text x="22" y="84" font-size="10" font-weight="bold" text-anchor="middle" fill="#0f2a22" font-family="sans-serif">${live ? c.screen || "--" : ""}</text>
+<text x="22" y="91" font-size="4.4" text-anchor="middle" fill="#1c3d33" font-family="sans-serif">${live && c.screenAim ? c.screenAim : ""}</text>
+${[0, 1, 2, 3].map((i) => `<circle cx="${10 + i * 8}" cy="104" r="2.6" fill="#0b0d0f" stroke="${(c.probes || [])[i] ? c.probes[i].color : "#455a64"}" stroke-width="1.2"/>`).join("")}`;
+    jacks = [0, 1, 2, 3].slice(0, n).map((i) => [10 + i * 8, 106]);
+  }
+  // A cable from each jack to its probe, over the rim of the grill.
+  const cables = wireless ? "" : jacks.map(([x, y], i) => {
+    const [ex, ey] = m.ends[i] || m.ends[0];
+    return `<path d="M${x} ${y} C${x + 10} ${y + 6} ${ex - 26} ${ey - 30} ${ex} ${ey}" fill="none" stroke="#1f2427" stroke-width="1.1" stroke-linecap="round"/>`;
+  }).join("");
+  return `<g transform="translate(0 -14)">${m.scene}${m.probes}${device}${cables}</g>`;
+}
+// A heated blanket (#157) over a bed seen from its foot, the two sides apart
+// on a double one, or a folded throw. Quilted in channels; the wire in each
+// one glows from dull to bright with the level, and pulses while it draws
+// power; warm air rises from it while it heats. Its hand controller hangs
+// from it, its screen showing the level, one for each side.
+// A record player (HACF #263): a plinth, its platter and record, the tone
+// arm on its rest or on the record while it plays, the dust cover raised.
+// With a light (c.cabinet), it sits on a pulled-out tray in a TV unit's
+// cupboard, under a LED strip shining in the light's own colour.
+// How long ago an entity changed state, in seconds: the tone arm swings and
+// the strip fades in or out for a moment after a change, and a redraw in
+// between picks the movement up where it was.
+const TT_MOVE = 1.6;
+// Within it: the lid takes 0.7 s, the arm 1 s. Starting, the lid opens and
+// then the arm swings over; stopping, the arm goes back and the lid closes.
+const TT_LID = .7;
+const TT_ARM = 1;
+const TT_ARM_AT = .6;
+const TT_LID_AT = .9;
+function ntSpkTurntable(c) {
+  const pl = ntId(), fr = ntId(), rim = ntId(), wd = ntId(), ni = ntId(), cone = ntId(), back = ntId(), lidG = ntId();
+  const on = !!c.on, live = !c.st || c.st !== "off" || on;
+  const lc = c.lightColor || "#ffd59a", lit = !!c.light;
+  const F = (v) => cvF(v);
+  // The tone arm, from its pivot to its head, on its rest or on the record.
+  // For a moment after the player starts or stops it swings across: lifted
+  // off its rest, carried over and lowered onto the record, or back.
+  const px = 88, py = 75.5, rest = [91.4, 89.2], play = [69.5, 84.5];
+  const polar = (p) => [Math.atan2(p[1] - py, p[0] - px), Math.hypot(p[0] - px, p[1] - py)];
+  const [a0, r0] = polar(rest), [a1, r1] = polar(play);
+  const armAt = (f) => {
+    const e = f * f * (3 - 2 * f), a = a0 + (a1 - a0) * e, r = r0 + (r1 - r0) * e;
+    const lift = 3.2 * Math.min(1, f * 5, (1 - f) * 5);
+    const tip = [px + Math.cos(a) * r, py + Math.sin(a) * r - lift];
+    return { tip, back: [px - Math.cos(a) * 5.5, py - Math.sin(a) * 5.5 - lift * .3], deg: Math.atan2(tip[1] - py, tip[0] - px) * 180 / Math.PI };
+  };
+  const armMoving = c.armAgo < TT_MOVE;
+  const steps = armMoving ? Array.from({ length: 11 }, (_, k) => armAt(on ? k / 10 : 1 - k / 10)) : [armAt(on ? 1 : 0)];
+  // Drawn where it starts, so that it waits there for the lid.
+  const fin = steps[0];
+  const mover = (dur, at) => (attr, vals, type) => armMoving
+    ? `<animate${type ? "Transform" : ""} attributeName="${attr}"${type ? ` type="${type}"` : ""} values="${vals.join(";")}" dur="${dur}s" begin="${F(at - c.armAgo)}s" fill="freeze"/>` : "";
+  const anim = mover(TT_ARM, on ? TT_ARM_AT : 0);
+  // The dust cover, hinged at the back of the plinth: a smoked lid on its
+  // skirt, closed over the record while it is off, raised while it plays.
+  // f runs from 0 (closed) to 1 (open); it is worked out in depth and
+  // height over the plinth's top, then drawn in the plinth's slant.
+  const pt = (d, h, side) => [60 + side * (33 + 9 * d), 70 + 22 * d - 35 * h];
+  const lidAt = (f) => {
+    const e = f * f * (3 - 2 * f), th = e * 105 * Math.PI / 180, sk = .17, n = [Math.sin(th) * sk, -Math.cos(th) * sk];
+    const far = [Math.cos(th), sk + Math.sin(th)], hin = [0, sk];
+    const q = (a, side) => pt(a[0], a[1], side), lo = (a) => [a[0] + n[0], a[1] + n[1]];
+    return { HL: q(hin, -1), HR: q(hin, 1), FL: q(far, -1), FR: q(far, 1), LL: q(lo(far), -1), LR: q(lo(far), 1), BL: q(lo(hin), -1), BR: q(lo(hin), 1) };
+  };
+  const lidSteps = armMoving ? Array.from({ length: 9 }, (_, k) => lidAt(on ? k / 8 : 1 - k / 8)) : [lidAt(on ? 1 : 0)];
+  const lidAnim = mover(TT_LID, on ? 0 : TT_LID_AT);
+  const quad = (L) => (a, b, cc, d) => `M${F(L[a][0])} ${F(L[a][1])} L${F(L[b][0])} ${F(L[b][1])} L${F(L[cc][0])} ${F(L[cc][1])} L${F(L[d][0])} ${F(L[d][1])} Z`;
+  const mix = (P, Q, u) => [P[0] + (Q[0] - P[0]) * u, P[1] + (Q[1] - P[1]) * u];
+  const streak = (L, s0, s1, s2, s3) => { const at = (sv, r) => mix(mix(L.HL, L.HR, sv), mix(L.FL, L.FR, sv), r);
+    return [at(s0, .06), at(s1, .06), at(s3, .94), at(s2, .94)].map((p) => `${F(p[0])} ${F(p[1])}`).join(" L").replace(/^/, "M") + " Z"; };
+  const lidPath = (shape, attrs, fn) => `<path d="${fn(lidSteps[0])}" ${attrs}>${lidAnim("d", lidSteps.map(fn))}</path>`;
+  const lid = `${lidPath("side", 'fill="#cfdce4" opacity=".16"', (L) => quad(L)("HL", "FL", "LL", "BL"))}${lidPath("side", 'fill="#0c1116" opacity=".26"', (L) => quad(L)("HR", "FR", "LR", "BR"))}
+${lidPath("panel", `fill="url(#${lidG})" stroke="#aebdc7" stroke-width=".5" stroke-opacity=".55"`, (L) => quad(L)("HL", "HR", "FR", "FL"))}
+${lidPath("glare", 'fill="#fff" opacity=".08"', (L) => streak(L, .18, .27, .3, .39))}${lidPath("glare", 'fill="#fff" opacity=".05"', (L) => streak(L, .34, .37, .46, .49))}
+${lidPath("skirt", 'fill="#3c4750" opacity=".5" stroke="#aebdc7" stroke-width=".35" stroke-opacity=".5"', (L) => quad(L)("FL", "FR", "LR", "LL"))}
+<rect x="${F(pt(0, 0, -1)[0] + 5)}" y="67.4" width="7" height="3.2" rx=".7" fill="#1f2328"/><rect x="${F(pt(0, 0, -1)[0] + 5.6)}" y="67.7" width="5.8" height="1" rx=".4" fill="#8a949c"/><rect x="${F(pt(0, 0, 1)[0] - 12)}" y="67.4" width="7" height="3.2" rx=".7" fill="#1f2328"/><rect x="${F(pt(0, 0, 1)[0] - 11.4)}" y="67.7" width="5.8" height="1" rx=".4" fill="#8a949c"/>`;
+  const line = (w, col, op) => `<path d="M${F(fin.back[0])} ${F(fin.back[1])} L${F(fin.tip[0])} ${F(fin.tip[1])}" stroke="${col}" stroke-width="${w}"${op ? ` opacity="${op}"` : ' stroke-linecap="round"'}>${anim("d", steps.map((p) => `M${F(p.back[0])} ${F(p.back[1])} L${F(p.tip[0])} ${F(p.tip[1])}`))}</path>`;
+  const head = `<g transform="translate(${F(fin.tip[0])} ${F(fin.tip[1])})">${anim("transform", steps.map((p) => `${F(p.tip[0])} ${F(p.tip[1])}`), "translate")}<g transform="rotate(${F(fin.deg)})">${anim("transform", steps.map((p) => F(p.deg)), "rotate")}<rect x="-1" y="-1.6" width="4.4" height="3.2" rx=".5" fill="#2b3035"/><rect x="2.6" y="-.6" width="1.6" height="1.2" fill="#c9cfd4"/></g></g>`;
+  const arm = `<ellipse cx="${px}" cy="${py + 1.4}" rx="4.4" ry="2.1" fill="#2a2f34"/><ellipse cx="${px}" cy="${py}" rx="3.2" ry="1.6" fill="#9aa3aa"/>
+<rect x="90.6" y="87.6" width="1.6" height="2.4" rx=".4" fill="#6b737a"/>${line(1.3, "#c9cfd4")}${line(.4, "#fff", ".6")}
+<ellipse cx="${F(fin.back[0])}" cy="${F(fin.back[1])}" rx="2.1" ry="1.5" fill="#3a4046">${anim("cx", steps.map((p) => F(p.back[0])))}${anim("cy", steps.map((p) => F(p.back[1])))}</ellipse>${head}`;
+  // The record, seen from above and squashed to the plinth's slant; it
+  // turns at 33 rpm while it plays.
+  const spin = on ? `<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="1.8s" repeatCount="indefinite"/>`
+    : armMoving ? `<animateTransform attributeName="transform" type="rotate" values="0;200" keyTimes="0;1" calcMode="spline" keySplines="0 0 .4 1" dur="${TT_MOVE}s" begin="${F(-c.armAgo)}s" fill="freeze"/>` : "";
+  const record = `<g transform="translate(54 81) scale(1 .38)"><g>${spin}
+<circle r="23" fill="#121314"/>${[20.5, 17.8, 15.2, 12.4].map((r) => `<circle r="${r}" fill="none" stroke="#2c2e30" stroke-width=".55"/>`).join("")}
+<path d="M0 0 L23 -4 A23 23 0 0 1 23 4 Z" fill="#fff" opacity=".07"/><path d="M0 0 L-23 4 A23 23 0 0 1 -23 -4 Z" fill="#fff" opacity=".05"/>
+${ntKeep(`<circle r="7" fill="#c62828"/><circle r="5.2" fill="none" stroke="#ef9a9a" stroke-width=".5"/><rect x="-3.4" y="-1.6" width="6.8" height="1.1" rx=".5" fill="#ffcdd2"/><rect x="-2.4" y="1" width="4.8" height=".8" rx=".4" fill="#ffcdd2"/>`)}
+<circle r=".9" fill="#d6dbdf"/></g></g>`;
+  const body = `<defs>${ntV(pl, "#5a4433", "#3b2c21")}${ntV(fr, "#33281f", "#1e1712")}<linearGradient id="${rim}" x1="0" x2="1"><stop offset="0" stop-color="#7d868d"/><stop offset=".5" stop-color="#e9edf0"/><stop offset="1" stop-color="#737c83"/></linearGradient>
+<linearGradient id="${lidG}" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#5d6b76" stop-opacity=".5"/><stop offset=".55" stop-color="#36414a" stop-opacity=".36"/><stop offset="1" stop-color="#232a31" stop-opacity=".5"/></linearGradient></defs>
+<rect x="21" y="97.4" width="7" height="2.4" rx=".6" fill="#15181b"/><rect x="92" y="97.4" width="7" height="2.4" rx=".6" fill="#15181b"/>
+<path d="M27 70 H93 L102 92 H18 Z" fill="url(#${pl})"/><path d="M18 92 H102 V98 H18 Z" fill="url(#${fr})"/>
+<path d="M27 70 H93" stroke="#7a5f49" stroke-width=".6"/>
+<ellipse cx="54" cy="82" rx="25.4" ry="10" fill="#1c1f22"/><ellipse cx="54" cy="81.2" rx="25.2" ry="9.7" fill="url(#${rim})"/>
+${record}${arm}${lid}
+<rect x="23" y="94" width="6" height="2" rx=".6" fill="#c9cfd4"/>
+<text x="34" y="96" font-size="2.2" fill="${on ? "#4fc3f7" : "#8a949c"}" ${NT_FONT}>33</text><text x="38.6" y="96" font-size="2.2" fill="#8a949c" ${NT_FONT}>45</text>
+${ntKeep(`<circle cx="97" cy="95" r=".9" fill="${on ? "#ef5350" : live ? "#5d1f1f" : "#3a3f44"}"/>`)}`;
+  if (!c.cabinet) return `${ntShadow(60, 101, 50)}${on ? spkNotes(60, 18) : ""}<g transform="translate(60 99) scale(1.22) translate(-60 -99)">${body}</g>`;
+  // The cupboard: its frame, the niche, the tray pulled out on its runners,
+  // the LED strip under the top and the light it pours down the niche.
+  // The strip fades in when it is switched on, and out in its last colour.
+  const fading = c.lightAgo < TT_MOVE * .7;
+  const glow = (inner) => lit || fading ? `<g opacity="${lit ? 1 : 0}">${fading ? `<animate attributeName="opacity" values="${lit ? "0;1" : "1;0"}" dur="${F(TT_MOVE * .7)}s" begin="${F(-c.lightAgo)}s" fill="freeze"/>` : ""}${inner}</g>` : "";
+  return `<defs>${ntV(wd, "#c9a67c", "#9b7752")}${ntV(ni, "#2e2a26", "#1b1916")}${ntV(back, "#3a352f", "#242019")}
+<linearGradient id="${cone}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lc}" stop-opacity=".55"/><stop offset=".55" stop-color="${lc}" stop-opacity=".16"/><stop offset="1" stop-color="${lc}" stop-opacity="0"/></linearGradient></defs>
+${ntShadow(60, 117, 58)}
+<rect x="3" y="12" width="114" height="104" rx="2" fill="url(#${wd})"/><rect x="3" y="12" width="114" height="3" rx="1.4" fill="#e0c39c"/>
+<rect x="10" y="20" width="100" height="88" fill="url(#${ni})"/><path d="M10 20 H110 L104 26 H16 Z" fill="url(#${back})" opacity=".7"/>
+${ntKeep(`<rect x="12" y="20.4" width="96" height="2.2" rx="1" fill="#6b6f73"/>${glow(`<rect x="12" y="20.4" width="96" height="2.2" rx="1" fill="${lc}"/><rect x="12" y="22" width="96" height="1.6" fill="${lc}" opacity=".55"/><path d="M12 22 H108 V108 H12 Z" fill="url(#${cone})"/><ellipse cx="60" cy="30" rx="44" ry="7" fill="${lc}" opacity=".16"/>`)}`)}
+<path d="M12 92 L6 103 M108 92 L114 103" stroke="#8d969d" stroke-width="1.2"/>
+<path d="M14 90 H106 L114 102 H6 Z" fill="#b28a62"/><rect x="6" y="102" width="108" height="4" fill="#94704c"/><path d="M6 102 H114" stroke="#d8b98f" stroke-width=".5"/>
+<g transform="translate(0 2.6) scale(1 1)">${body}</g>
+${on ? spkNotes(60, 38) : ""}${glow(`<path d="M12 22 H108 V108 H12 Z" fill="${lc}" opacity=".06"/>`)}`;
+}
+// The multimedia of HACF #264: a hi-fi system, a DAB+ radio, a clock radio,
+// a CD player and a cassette deck as speakers.
+// Seven-segment digits, as on a clock radio or a video recorder: the lit
+// segments in their colour, the others faintly, the whole slanted a little.
+const SEG7 = { 0: "abcdef", 1: "bc", 2: "abdeg", 3: "abcdg", 4: "bcfg", 5: "acdfg", 6: "acdefg", 7: "abc", 8: "abcdefg", 9: "abcdfg", "-": "g" };
+function seg7(text, x, y, h, on, off, cls = "") {
+  const w = h * .52, t = h * .13, F = (v) => cvF(v);
+  let out = "", cx = x;
+  for (const ch of String(text)) {
+    if (ch === ":") { out += `<circle cx="${F(cx + t)}" cy="${F(y + h * .32)}" r="${F(t * .6)}" fill="${on}"/><circle cx="${F(cx + t)}" cy="${F(y + h * .7)}" r="${F(t * .6)}" fill="${on}"/>`; cx += t * 3; continue; }
+    if (ch === ".") { out += `<circle cx="${F(cx)}" cy="${F(y + h - t / 2)}" r="${F(t * .6)}" fill="${on}"/>`; cx += t * 1.6; continue; }
+    if (ch === " ") { cx += w + t * 1.6; continue; }
+    const lit = SEG7[ch] || "";
+    const S = { a: [cx + t * .7, y, w - t * 1.4, t], g: [cx + t * .7, y + h / 2 - t / 2, w - t * 1.4, t], d: [cx + t * .7, y + h - t, w - t * 1.4, t],
+      f: [cx, y + t * .7, t, h / 2 - t * 1.2], b: [cx + w - t, y + t * .7, t, h / 2 - t * 1.2], e: [cx, y + h / 2 + t * .5, t, h / 2 - t * 1.2], c: [cx + w - t, y + h / 2 + t * .5, t, h / 2 - t * 1.2] };
+    out += Object.entries(S).map(([k, r]) => `<rect x="${F(r[0])}" y="${F(r[1])}" width="${F(r[2])}" height="${F(r[3])}" rx="${F(t / 2)}" fill="${lit.includes(k) ? on : off}"/>`).join("");
+    cx += w + t * 1.6;
+  }
+  return `<g transform="translate(${F(x)} ${F(y + h)}) skewX(-6) translate(${F(-x)} ${F(-y - h)})"${cls ? ` class="${cls}"` : ""}>${out}</g>`;
+}
+// The time of a clock's display, its hours and minutes, and AM or PM when
+// the clock says them.
+function clockParts(s) {
+  const m = /(\d{1,2})[:.h](\d{2})/.exec(String(s || ""));
+  return m ? { hm: `${m[1].padStart(2, " ")}:${m[2]}`, ap: /pm|p\.?\s?m/i.test(s) ? "PM" : /am|a\.?\s?m/i.test(s) ? "AM" : "" } : { hm: "--:--", ap: "" };
+}
+// A front panel's fluorescent display: dark, its text glowing while lit.
+const hfDisp = (x, y, w, h, txt, col, lit, fs = 4.2, cls = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="#05080a" stroke="#2a2f35" stroke-width=".5"/>${lit && txt ? `<text x="${cvF(x + w / 2)}" y="${cvF(y + h / 2 + fs * .36)}" text-anchor="middle" font-size="${cvF(ntFit(txt, w, fs))}" fill="${col}"${cls ? ` class="${cls}"` : ""} ${NT_FONT}>${esc(txt)}</text>` : ""}`;
+// A speaker's cone: a surround, the cone and its dust cap, which pumps while
+// it plays.
+function hfCone(cx, cy, r, on, gid) {
+  const pump = (a, b) => on ? `<animate attributeName="r" values="${a};${b};${a}" dur=".46s" repeatCount="indefinite"/>` : "";
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#0b0c0e"/><circle cx="${cx}" cy="${cy}" r="${cvF(r * .86)}" fill="url(#${gid})">${pump(cvF(r * .86), cvF(r * .9))}</circle>
+<circle cx="${cx}" cy="${cy}" r="${cvF(r * .62)}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".5"/><circle cx="${cx}" cy="${cy}" r="${cvF(r * .3)}" fill="#2a2e33">${pump(cvF(r * .3), cvF(r * .36))}</circle>
+<path d="M${cvF(cx - r * .5)} ${cvF(cy - r * .5)} A${cvF(r * .7)} ${cvF(r * .7)} 0 0 1 ${cvF(cx + r * .3)} ${cvF(cy - r * .66)}" stroke="#fff" stroke-opacity=".18" stroke-width="1" fill="none"/>`;
+}
+// A micro hi-fi system (Denon D-M41, Yamaha MCR, JVC UX): the CD receiver
+// between its two bookshelf speakers, its display naming what plays, the
+// cones pumping while it plays.
+function ntSpkHifi(c) {
+  const sf = ntId(), ss = ntId(), st = ntId(), uf = ntId(), us = ntId(), ut = ntId(), cone = ntId(), k = ntId();
+  const silver = c.color === "silver" || c.color === "white";
+  const lit = c.st !== "off", on = !!c.on;
+  const txt = c.st === "off" ? "" : c.st === "paused" ? "II  PAUSE" : on ? String(c.title || c.src || "\u25b6 PLAY").slice(0, 16) : String(c.src || "STANDBY").slice(0, 12).toUpperCase();
+  const spk = (x0) => `${spkBoxShadow(x0, 100, 24, 6)}${ntRoundBox(x0, 50, 24, 50, 6, 1.4, `url(#${sf})`, `url(#${ss})`, `url(#${st})`)}
+<rect x="${x0 + 1.6}" y="51.6" width="20.8" height="46.8" rx="1" fill="#17191c"/>
+<circle cx="${x0 + 12}" cy="61" r="4" fill="#0b0c0e"/><circle cx="${x0 + 12}" cy="61" r="2.6" fill="#3b4046"/><circle cx="${x0 + 12}" cy="60.4" r="1" fill="#cfd4d8" opacity=".6"/>
+${hfCone(x0 + 12, 80, 9, on, cone)}<rect x="${x0 + 7}" y="93.4" width="10" height="2" rx="1" fill="#050607"/>`;
+  return `<defs>${ntV(sf, "#8a5b37", "#5d3a22")}${ntV(ss, "#5a3a23", "#3e2817")}${ntV(st, "#a06d45", "#7c5133")}
+${ntV(uf, silver ? "#e8ebee" : "#3a3f45", silver ? "#b9bfc5" : "#17191c")}${ntV(us, silver ? "#a7aeb5" : "#202327", silver ? "#7d858c" : "#0d0e10")}${ntV(ut, silver ? "#f4f6f7" : "#4a5057", silver ? "#cdd2d6" : "#24272b")}
+<radialGradient id="${cone}" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="#4a4f55"/><stop offset="1" stop-color="#16181b"/></radialGradient>
+<radialGradient id="${k}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#eef0f2"/><stop offset=".55" stop-color="#8b9299"/><stop offset="1" stop-color="#3a3f44"/></radialGradient></defs>
+${spkNotes(60, 30)}
+${spk(8)}${spk(86)}
+${spkBoxShadow(38, 100, 40, 6)}${ntRoundBox(38, 62, 40, 38, 6, 1.6, `url(#${uf})`, `url(#${us})`, `url(#${ut})`)}
+${hfDisp(41, 65.4, 34, 9, txt, "#8fe6ff", lit, 4.4, on ? "nta-glow" : "")}
+<rect x="44" y="78" width="28" height="1.6" rx=".8" fill="#050607"/>
+${[0, 1, 2, 3].map((i) => `<rect x="${42 + i * 5}" y="83" width="3.6" height="1.6" rx=".8" fill="${silver ? "#8d949b" : "#5b6168"}"/>`).join("")}
+<circle cx="67" cy="89" r="6.6" fill="#0b0c0e"/><circle cx="67" cy="89" r="5.6" fill="url(#${k})"/><path d="M67 89 L67 84.4" stroke="#fff" stroke-width=".8" stroke-linecap="round" opacity=".7" transform="rotate(${cvF(((c.vol === null || c.vol === undefined ? .35 : c.vol) * 270) - 135)} 67 89)"/>
+<circle cx="44" cy="95" r="1.4" fill="#1a1d20" stroke="${silver ? "#8d949b" : "#4a5056"}" stroke-width=".4"/>${ntKeep(`<circle cx="44" cy="95" r=".7" fill="${lit ? "#4fc3f7" : "#e53935"}"/>`)}
+<rect x="50" y="94" width="8" height="2" rx=".6" fill="#050607"/>
+${c.muted ? spkMute(96, 30) : ""}`;
+}
+// A DAB+ table radio (Pure Evoke, Roberts, Bush, Sangean): a wooden case,
+// its silver front with the speaker's grille, the backlit screen naming the
+// station while it plays and the clock otherwise, the buttons and the knob,
+// the aerial pulled out behind it.
+function ntSpkDab(c) {
+  const wd = ntId(), ws = ntId(), wt = ntId(), fp = ntId(), h = ntId(), lcd = ntId(), k = ntId(), cl = ntId();
+  const on = !!c.on, lit = c.st !== "off";
+  const name = esc(String(c.station || c.title || c.src || "DAB+").slice(0, 28));
+  const time = clockParts(c.clock);
+  const scroll = on && name.length > 11;
+  return `<defs>${ntV(wd, "#b98552", "#8a5a31")}${ntV(ws, "#7d5130", "#5b3a20")}${ntV(wt, "#c8955f", "#9b6a3d")}${ntV(fp, "#eef0f2", "#c4c9ce")}
+<pattern id="${h}" width="2.2" height="2.2" patternUnits="userSpaceOnUse"><circle cx="1.1" cy="1.1" r=".62" fill="#6e757c"/></pattern>
+${ntV(lcd, lit ? "#ffd27a" : "#9aa28f", lit ? "#f0a53a" : "#7d8573")}<radialGradient id="${k}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f6f7f8"/><stop offset=".6" stop-color="#a5acb2"/><stop offset="1" stop-color="#5d646b"/></radialGradient>
+<clipPath id="${cl}"><rect x="62" y="59" width="31" height="11"/></clipPath></defs>
+${spkNotes(34, 24)}
+<path d="M98 52 L112 8" stroke="#aeb5bb" stroke-width="1.4" stroke-linecap="round"/><path d="M98 52 L104 34" stroke="#d9dee2" stroke-width="1.9" stroke-linecap="round"/><circle cx="112" cy="8" r="1.2" fill="#8a9198"/>
+${spkBoxShadow(12, 100, 88, 10)}${ntRoundBox(12, 50, 88, 50, 10, 3, `url(#${wd})`, `url(#${ws})`, `url(#${wt})`)}
+<rect x="16" y="54" width="80" height="42" rx="1.6" fill="url(#${fp})" stroke="#9aa1a8" stroke-width=".4"/>
+<rect x="20" y="57" width="34" height="36" rx="5" fill="#d3d7db"/><rect x="21.4" y="58.4" width="31.2" height="33.2" rx="4.4" fill="url(#${h})"/>
+<rect x="60" y="57.4" width="35" height="14.2" rx="1" fill="#2e3338"/><rect x="61.4" y="58.6" width="32.2" height="11.8" rx=".6" fill="url(#${lcd})"/>
+${lit ? ntKeep(`<g clip-path="url(#${cl})" ${NT_FONT} fill="#3a2a10">${on ? `<g>${scroll ? `<animateTransform attributeName="transform" type="translate" values="0 0;${cvF(-(name.length * 2.7 - 26))} 0;0 0" dur="${cvF(Math.max(4, name.length * .45))}s" repeatCount="indefinite"/>` : ""}<text x="${scroll ? 63 : 77.5}" y="64.4" font-size="4.6" font-weight="700"${scroll ? "" : ` text-anchor="middle"`}>${name}</text></g>
+<text x="77.5" y="69.2" text-anchor="middle" font-size="2.8" letter-spacing=".3">DAB+  \u25b6</text>` : `<text x="77.5" y="66.6" text-anchor="middle" font-size="7.2" font-weight="700">${esc(time.hm.trim())}</text>`}</g>`)
+    : `<text x="77.5" y="66.6" text-anchor="middle" font-size="7.2" font-weight="700" fill="#5d6455" opacity=".6" ${NT_FONT}>${esc(time.hm.trim())}</text>`}
+${[0, 1, 2, 3].map((i) => `<rect x="${61 + i * 5.6}" y="75" width="4" height="2.4" rx="1.2" fill="#9aa1a8"/><rect x="${61 + i * 5.6}" y="80.4" width="4" height="2.4" rx="1.2" fill="#9aa1a8"/>`).join("")}
+${ntKeep(`<rect x="61" y="86" width="4" height="2.4" rx="1.2" fill="${lit ? "#e53935" : "#7b2b2b"}"/>`)}<rect x="66.6" y="86" width="9.6" height="2.4" rx="1.2" fill="#9aa1a8"/>
+<circle cx="88" cy="83" r="6" fill="#6b7279"/><circle cx="88" cy="83" r="5.2" fill="url(#${k})"/><path d="M88 83 L88 78.8" stroke="#3a3f44" stroke-width=".8" stroke-linecap="round" transform="rotate(${cvF(((c.vol === null || c.vol === undefined ? .35 : c.vol) * 270) - 135)} 88 83)"/>
+<text x="91" y="94" text-anchor="end" font-size="2.4" font-weight="700" fill="#6b7279" ${NT_FONT}>DAB+</text>
+${c.muted ? spkMute(96, 34) : ""}`;
+}
+// A clock radio (Philips, Sony, Morphy Richards): a low dark box, its grille
+// on top, the time big in red segments, the alarms and the radio's lights by
+// it. It keeps the time off; playing, the radio light is lit and the station
+// shows under it.
+function ntSpkClockRadio(c) {
+  const f = ntId(), s = ntId(), tp = ntId(), gl = ntId();
+  const on = !!c.on, time = clockParts(c.clock);
+  const red = "#ff3b30", dim = "#3a1512";
+  const name = esc(String(c.station || c.title || "").slice(0, 18));
+  return `<defs>${ntV(f, "#3b4046", "#1c1f23")}${ntV(s, "#25282c", "#121416")}${ntV(tp, "#4a5056", "#2b2f34")}${ntV(gl, "#160807", "#050202")}</defs>
+${spkNotes(96, 30)}${ntWaves(16, 70, "var(--primary-color, #03a9f4)", 2)}
+${spkBoxShadow(10, 98, 92, 16)}${ntRoundBox(10, 62, 92, 36, 16, 6, `url(#${f})`, `url(#${s})`, `url(#${tp})`)}
+${Array.from({ length: 9 }, (_, i) => `<path d="M${30 + i * 4.6} 59 L${38 + i * 4.6} 51" stroke="#15171a" stroke-width="1.6" stroke-linecap="round"/>`).join("")}
+<path d="M76 58 H85 L88 55 H79 Z" fill="#5d646b"/><path d="M89 58 H95 L98 55 H92 Z" fill="#5d646b"/>
+<rect x="18" y="68" width="76" height="24" rx="3" fill="url(#${gl})" stroke="#0b0c0e" stroke-width=".6"/>
+${ntKeep(`${seg7(time.hm, 24, 71.4, 15, red, dim)}
+${time.ap ? `<text x="85" y="75" font-size="3" fill="${red}" ${NT_FONT}>${time.ap}</text>` : ""}
+<circle cx="88" cy="80.6" r=".9" fill="${c.alarm ? red : dim}"/><text x="85.6" y="81.6" text-anchor="end" font-size="2.2" fill="${c.alarm ? red : "#5a2622"}" ${NT_FONT}>AL</text>
+<circle cx="88" cy="86.6" r=".9" fill="${on ? "#4caf50" : "#1d3320"}"${on ? ` class="nta-glow"` : ""}/><text x="85.6" y="87.6" text-anchor="end" font-size="2.2" fill="${on ? "#81c784" : "#2c4a30"}" ${NT_FONT}>FM</text>
+${on && name ? `<text x="52" y="90.6" text-anchor="middle" font-size="2.6" fill="${red}" opacity=".85" ${NT_FONT}>${name}</text>` : ""}`)}
+<path d="M20 69 L44 69 L34 91 L20 91 Z" fill="#fff" opacity=".05"/>
+${c.muted ? spkMute(96, 40) : ""}`;
+}
+// A hi-fi component's box: wide and low, black or silver, in three-quarter
+// view like the receivers.
+function hfBox(x0, y0, w, h, d, silver) {
+  const f = ntId(), s = ntId(), t = ntId();
+  return { defs: `${ntV(f, silver ? "#eceff1" : "#3a3f45", silver ? "#bcc2c7" : "#16181b")}${ntV(s, silver ? "#a9b0b6" : "#1d2024", silver ? "#7f878e" : "#0b0c0e")}${ntV(t, silver ? "#f6f7f8" : "#4a5057", silver ? "#d2d6da" : "#24272b")}`,
+    body: `${spkBoxShadow(x0, y0 + h, w, d)}${ntRoundBox(x0, y0, w, h, d, 1.6, `url(#${f})`, `url(#${s})`, `url(#${t})`)}<path d="M${x0 + 1.5} ${y0 + h - .6} H${x0 + w - 1.5}" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>
+<rect x="${x0 + 6}" y="${y0 + h}" width="7" height="2.2" rx=".6" fill="#0b0c0e"/><rect x="${x0 + w - 13}" y="${y0 + h}" width="7" height="2.2" rx=".6" fill="#0b0c0e"/>` };
+}
+// A CD player (Denon DCD, Marantz CD, Yamaha CD-S): its tray, its display
+// with the track and a turning disc while it plays, its buttons. Stopped,
+// the tray is out with a disc on it.
+function ntSpkCd(c) {
+  const silver = c.color === "silver" || c.color === "white";
+  const b = hfBox(6, 62, 100, 30, 12, silver), cd = ntId(), tr = ntId();
+  const on = !!c.on, lit = c.st !== "off", open = c.st === "idle";
+  const disc = (cx, cy, rx, ry) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${cd})"/><ellipse cx="${cx}" cy="${cy}" rx="${cvF(rx * .28)}" ry="${cvF(ry * .28)}" fill="#d6dade"/><ellipse cx="${cx}" cy="${cy}" rx="${cvF(rx * .12)}" ry="${cvF(ry * .12)}" fill="#3a3f44"/>
+<path d="M${cvF(cx - rx * .8)} ${cvF(cy - ry * .2)} Q${cx} ${cvF(cy - ry * 1.1)} ${cvF(cx + rx * .7)} ${cvF(cy - ry * .5)}" stroke="#ff80ab" stroke-opacity=".5" stroke-width="1.2" fill="none"/><path d="M${cvF(cx - rx * .6)} ${cvF(cy + ry * .5)} Q${cx} ${cvF(cy + ry * 1.05)} ${cvF(cx + rx * .8)} ${cvF(cy + ry * .1)}" stroke="#80d8ff" stroke-opacity=".5" stroke-width="1.2" fill="none"/>`;
+  const track = on || c.st === "paused" ? `${c.st === "paused" ? "II" : "\u25b6"}  01` : open ? "OPEN" : lit ? "-- --" : "";
+  return `<defs>${b.defs}<radialGradient id="${cd}" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c9d1d8"/><stop offset="1" stop-color="#8d969e"/></radialGradient>${ntV(tr, "#2a2e33", "#0b0c0e")}</defs>
+${spkNotes(60, 34)}
+${b.body}
+<rect x="12" y="68" width="44" height="4.4" rx=".8" fill="#050607" stroke="${silver ? "#8d949b" : "#2c3035"}" stroke-width=".4"/>
+${open ? `<path d="M12 71 H56 L50 86 H6 Z" fill="url(#${tr})" stroke="#3a3f45" stroke-width=".5"/>${disc(31, 78.6, 15, 5.2)}` : ""}
+${hfDisp(62, 67, 36, 10, track, "#7fe3ff", lit, 5, on ? "nta-glow" : "")}
+${on ? ntKeep(`<g transform="translate(93.4 72)"><circle r="2.6" fill="none" stroke="#7fe3ff" stroke-width=".7" stroke-dasharray="4 2.2"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="1.2s" repeatCount="indefinite"/></circle></g>`) : ""}
+${[0, 1, 2, 3, 4].map((i) => `<circle cx="${66 + i * 6}" cy="83.6" r="1.6" fill="${silver ? "#c6ccd1" : "#2a2e33"}" stroke="${silver ? "#7f878e" : "#4a5056"}" stroke-width=".4"/>`).join("")}
+<rect x="12" y="80" width="6" height="3" rx="1" fill="${silver ? "#c6ccd1" : "#2a2e33"}" stroke="${silver ? "#7f878e" : "#4a5056"}" stroke-width=".4"/>${ntKeep(`<circle cx="15" cy="87" r=".8" fill="${lit ? "#4fc3f7" : "#e53935"}"/>`)}
+${c.muted ? spkMute(96, 40) : ""}`;
+}
+// A cassette deck (Yamaha K, Teac W, Sony TC): the window of its door on
+// the cassette and its two reels, turning while it plays, the level meters
+// dancing to the music, the counter and the keys, Play lit.
+function ntSpkCassette(c) {
+  const silver = c.color === "silver" || c.color === "white";
+  const b = hfBox(6, 58, 100, 36, 12, silver), sh = ntId(), win = ntId(), lab = ntId();
+  const on = !!c.on, lit = c.st !== "off";
+  const reel = (cx, pack) => `<circle cx="${cx}" cy="76" r="${pack}" fill="#4b3a2c"/><g><circle cx="${cx}" cy="76" r="2.6" fill="#f2f2f2"/>${[0, 60, 120, 180, 240, 300].map((a) => `<rect x="${cvF(cx - .35)}" y="73.6" width=".7" height="1.2" fill="#555" transform="rotate(${a} ${cx} 76)"/>`).join("")}<circle cx="${cx}" cy="76" r="1" fill="#9aa1a8"/>${on ? `<animateTransform attributeName="transform" type="rotate" from="0 ${cx} 76" to="-360 ${cx} 76" dur="1.6s" repeatCount="indefinite"/>` : ""}</g>`;
+  const bars = (y, seed) => Array.from({ length: 12 }, (_, i) => {
+    const col = i < 8 ? "#4caf50" : i < 10 ? "#ffc107" : "#f44336";
+    const anim = on ? `<animate attributeName="opacity" values="${[0, 1, 2, 3].map((j) => ((i * 7 + j * 5 + seed) % 12) > i - 2 ? 1 : .12).join(";")}" dur="${cvF(.9 + seed * .07)}s" repeatCount="indefinite" calcMode="discrete"/>` : "";
+    return `<rect x="${cvF(63 + i * 2.8)}" y="${y}" width="2.1" height="2.2" rx=".3" fill="${col}" opacity="${on ? 1 : .12}">${anim}</rect>`;
+  }).join("");
+  const key = (i, x) => `<rect x="${x}" y="84" width="5.4" height="3.6" rx=".6" fill="${silver ? "#d5dade" : "#2a2e33"}" stroke="${silver ? "#7f878e" : "#4a5056"}" stroke-width=".4"/>`;
+  return `<defs>${b.defs}${ntV(sh, "#e9e2cf", "#cfc6ad")}${ntV(win, "#1a1d20", "#050607")}${ntV(lab, "#ffffff", "#e8e8e8")}</defs>
+${spkNotes(34, 36)}
+${b.body}
+<rect x="11" y="62" width="46" height="27" rx="1.6" fill="url(#${win})" stroke="${silver ? "#8d949b" : "#2c3035"}" stroke-width=".5"/>
+<rect x="14" y="65" width="40" height="21" rx="1.2" fill="url(#${sh})" opacity="${lit ? 1 : .7}"/><rect x="16" y="66.4" width="36" height="4" rx=".4" fill="url(#${lab})"/><rect x="17.4" y="67.4" width="18" height="1" fill="#e53935" opacity=".7"/><rect x="17.4" y="68.8" width="12" height=".6" fill="#7b8288"/>
+<rect x="22" y="72" width="24" height="8" rx="3.6" fill="#1b1d20"/>${reel(27.4, 3.6)}${reel(40.6, 2.8)}
+<path d="M12 63 L30 63 L22 88 L12 88 Z" fill="#fff" opacity=".07"/>
+<text x="63" y="63.6" font-size="2.2" fill="${silver ? "#5d646b" : "#8d949b"}" ${NT_FONT}>L</text><text x="63" y="67.8" font-size="2.2" fill="${silver ? "#5d646b" : "#8d949b"}" ${NT_FONT}>R</text>
+${ntKeep(`<g transform="translate(2.4 0)">${bars(61.6, 1)}${bars(65.8, 4)}</g>`)}
+${ntKeep(`${hfDisp(63, 71, 16, 7, lit ? (on ? "0 1 2 4" : "0 0 0 0") : "", "#ffb74d", lit, 3.6)}`)}
+${[0, 1, 2, 3, 4, 5].map((i) => key(i, 63 + i * 6.4)).join("")}
+${ntKeep(`<rect x="76.2" y="84.6" width="5.4" height="1" rx=".4" fill="${on ? "#4caf50" : c.st === "paused" ? "#ffb300" : "#3b4248"}"/>`)}
+<circle cx="93" cy="74.6" r="4" fill="#0b0c0e"/><circle cx="93" cy="74.6" r="3.2" fill="${silver ? "#c6ccd1" : "#3a3f45"}"/>
+<rect x="12" y="91" width="6" height="1.6" rx=".6" fill="${silver ? "#c6ccd1" : "#2a2e33"}"/>${ntKeep(`<circle cx="22" cy="91.8" r=".7" fill="${lit ? "#4fc3f7" : "#e53935"}"/>`)}
+${c.muted ? spkMute(96, 40) : ""}`;
+}
+// Disc and tape players (HACF #264), under their TV: the front of the box
+// in three-quarter view, the app's tile above it while it plays.
+// A Blu-ray player (Sony UBP, Panasonic DP-UB): glossy black, the tray on
+// the left, the logo in blue, a small display and its light.
+function strBluray(c) {
+  const f = ntId(), s = ntId(), t = ntId();
+  const lit = ["playing", "paused", "home"].includes(c.st);
+  const disp = c.st === "playing" ? "PLAY" : c.st === "paused" ? "PAUSE" : c.st === "home" ? "HOME" : "";
+  return `<defs>${ntV(f, "#2e3237", "#0c0d0f")}${ntV(s, "#16181b", "#060708")}<linearGradient id="${t}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a5057"/><stop offset=".45" stop-color="#1b1d21"/><stop offset="1" stop-color="#2e3237"/></linearGradient></defs>
+${strTile(c, 60, 40)}
+${spkBoxShadow(8, 94, 96, 14)}${ntRoundBox(8, 76, 96, 18, 14, 2, `url(#${f})`, `url(#${s})`, `url(#${t})`)}
+<path d="M24 74 L40 64" stroke="#fff" stroke-opacity=".12" stroke-width="3"/>
+<rect x="13" y="80" width="42" height="2.6" rx=".6" fill="#050607" stroke="#3a3f45" stroke-width=".3"/>
+${ntKeep(`<text x="14" y="90" font-size="3.2" font-weight="700" font-style="italic" fill="#2f7fd8" ${NT_FONT}>Blu-ray</text>`)}
+${ntKeep(hfDisp(62, 79, 18, 5.6, disp, "#9fd8ff", lit, 3.4))}
+<circle cx="88" cy="85.4" r="1.6" fill="#1b1d21" stroke="#4a5057" stroke-width=".4"/><circle cx="94" cy="85.4" r="1.6" fill="#1b1d21" stroke="#4a5057" stroke-width=".4"/>
+${strLed(c, 99.4, 85.4, "#42a5f5", .8)}${strMute(c, 96, 50)}`;
+}
+// A DVD player (Philips DVP, Sony DVP-SR): slim and silver, its tray in the
+// middle, the disc logo and the red display.
+function strDvd(c) {
+  const f = ntId(), s = ntId(), t = ntId();
+  const lit = ["playing", "paused", "home"].includes(c.st);
+  const disp = c.st === "playing" ? "PLAY" : c.st === "paused" ? "PAUS" : c.st === "home" ? "dVd" : "";
+  return `<defs>${ntV(f, "#f1f3f5", "#b4bac0")}${ntV(s, "#a3aab1", "#7b838a")}${ntV(t, "#f8f9fa", "#d6dade")}</defs>
+${strTile(c, 60, 42)}
+${spkBoxShadow(8, 94, 96, 12)}${ntRoundBox(8, 78, 96, 16, 12, 2, `url(#${f})`, `url(#${s})`, `url(#${t})`)}
+<text x="12" y="84" font-size="2.6" font-weight="700" fill="#5d646b" ${NT_FONT}>DVD</text><rect x="12" y="85.4" width="7" height=".5" fill="#5d646b"/>
+<rect x="30" y="81" width="40" height="3" rx=".6" fill="#33383d"/>
+<rect x="74" y="80.6" width="20" height="7" rx="1" fill="#1a0606"/>${lit ? ntKeep(`<text x="84" y="86" text-anchor="middle" font-size="4.6" font-weight="700" fill="#ff3b30" ${NT_FONT}>${disp}</text>`) : ""}
+<circle cx="97.4" cy="84" r="1.4" fill="#e0e3e6" stroke="#8d949b" stroke-width=".4"/>
+${strLed(c, 36, 89.4, "#ff3b30", .7)}<rect x="40" y="88.8" width="22" height="1.2" rx=".6" fill="#9aa1a8"/>
+${strMute(c, 96, 52)}`;
+}
+// A VHS video recorder (Panasonic NV, JVC HR, Funai): the cassette's flap,
+// the display blinking 12:00 on standby, the tape counter running and the
+// reels turning in the display while it plays.
+function strVhs(c) {
+  const silver = true;
+  const f = ntId(), s = ntId(), t = ntId();
+  const lit = ["playing", "paused", "home"].includes(c.st), on = c.st === "playing";
+  const green = "#7dffb0", dim = "#0f2a1a";
+  const ink = silver ? "#5d646b" : "#9aa1a8";
+  const reel = (cx) => `<g><circle cx="${cx}" cy="73.4" r="1.6" fill="none" stroke="${green}" stroke-width=".5"/><path d="M${cx} 71.8 V75 M${cvF(cx - 1.6)} 73.4 H${cvF(cx + 1.6)}" stroke="${green}" stroke-width=".4"/>${on ? `<animateTransform attributeName="transform" type="rotate" from="0 ${cx} 73.4" to="360 ${cx} 73.4" dur="1s" repeatCount="indefinite"/>` : ""}</g>`;
+  const disp = c.st === "standby" ? seg7("12:00", 79, 69.6, 6.4, "#ffb300", "#2a1d05", "nta-blinkfast")
+    : on ? `${reel(77)}${reel(83)}<text x="96" y="75.2" text-anchor="end" font-size="3.8" font-weight="700" fill="${green}" ${NT_FONT}>PLAY</text>`
+    : c.st === "paused" ? `<text x="88" y="75.4" text-anchor="middle" font-size="4.2" font-weight="700" fill="${green}" ${NT_FONT}>PAUSE</text>`
+    : lit ? `<text x="88" y="75.4" text-anchor="middle" font-size="4.2" font-weight="700" fill="${green}" ${NT_FONT}>STOP</text>` : "";
+  return `<defs>${ntV(f, silver ? "#eef0f2" : "#3a3f45", silver ? "#b9bfc5" : "#16181b")}${ntV(s, silver ? "#a3aab1" : "#1d2024", silver ? "#7b838a" : "#0b0c0e")}${ntV(t, silver ? "#f6f7f8" : "#4a5057", silver ? "#d2d6da" : "#24272b")}</defs>
+${strTile(c, 60, 32)}
+${spkBoxShadow(8, 94, 96, 12)}${ntRoundBox(8, 64, 96, 30, 12, 2.4, `url(#${f})`, `url(#${s})`, `url(#${t})`)}
+<rect x="16" y="68" width="50" height="11" rx="1" fill="${silver ? "#2b2f34" : "#0b0c0e"}"/><rect x="17" y="69" width="48" height="5" rx=".6" fill="${silver ? "#d8dce0" : "#2a2e33"}"/><path d="M17 74 H65" stroke="#000" stroke-opacity=".35" stroke-width=".6"/>
+<text x="41" y="72.6" text-anchor="middle" font-size="2.4" letter-spacing=".4" fill="${ink}" ${NT_FONT}>VIDEO CASSETTE RECORDER</text>
+<rect x="72" y="68" width="27" height="10" rx="1" fill="#05080a" stroke="#2a2f35" stroke-width=".5"/>${ntKeep(disp)}
+${[0, 1, 2, 3, 4, 5].map((i) => `<rect x="${16 + i * 7}" y="83" width="5.6" height="3" rx=".6" fill="${silver ? "#d5dade" : "#2a2e33"}" stroke="${silver ? "#7f878e" : "#4a5056"}" stroke-width=".4"/>`).join("")}
+${ntKeep(`<rect x="23.6" y="83.6" width="2" height="1.6" fill="${on ? "#4caf50" : "#3b4248"}"/>`)}
+<text x="72" y="88" font-size="4" font-weight="800" font-style="italic" fill="${ink}" ${NT_FONT}>VHS</text><text x="82.6" y="88" font-size="2.6" font-weight="700" fill="${ink}" ${NT_FONT}>HQ  HI-FI STEREO</text>
+${strLed(c, 98, 91, "#4caf50", .7)}
+${strMute(c, 96, 44)}`;
+}
+// A racing simulator (HACF #264; Playseat, Next Level Racing, Trak Racer):
+// seen from behind its bucket seat, the wheel on its base, three screens
+// round it. In a race the road runs on the screens, the wheel turns and its
+// shift lights climb; in the menus the screens are lit, off they are black.
+function conRacingSim(c) {
+  const sky = ntId(), gr = ntId(), seat = ntId(), seatS = ntId(), alu = ntId(), menu = ntId(), cl = ntId(), F = (v) => cvF(v);
+  const playing = c.st === "playing", on = c.st === "playing" || c.st === "on";
+  // The three screens, the side ones angled towards the driver.
+  const scr = [[[4, 22], [34, 16], [34, 50], [4, 46]], [[34, 16], [86, 16], [86, 50], [34, 50]], [[86, 16], [116, 22], [116, 46], [86, 50]]];
+  const poly = (p) => p.map((q) => q.join(" ")).join(" ");
+  const inner = (p, k) => { const cx = p.reduce((s, q) => s + q[0], 0) / 4, cy = p.reduce((s, q) => s + q[1], 0) / 4; return p.map(([x, y]) => [F(cx + (x - cx) * k), F(cy + (y - cy) * k)]); };
+  // The road, one scene across the three: its horizon at 31, its vanishing
+  // point in the middle; the centre line runs towards the driver.
+  const road = `<rect x="0" y="10" width="120" height="22" fill="url(#${sky})"/><rect x="0" y="31" width="120" height="22" fill="url(#${gr})"/>
+<path d="M60 31 L104 53 H16 Z" fill="#5b6066"/><path d="M60 31 L16 53 H22 Z M60 31 L104 53 H98 Z" fill="#e53935"/><path d="M60 31 L19 53 M60 31 L101 53" stroke="#fff" stroke-width=".9" stroke-dasharray="2 2"/>
+<path d="M60 31 L60 53" stroke="#fff" stroke-width="1" stroke-dasharray="2.4 3.2">${playing ? `<animate attributeName="stroke-dashoffset" from="0" to="-5.6" dur=".35s" repeatCount="indefinite"/>` : ""}</path>
+<g transform="translate(60 44)"><path d="M-6 3 L-5 -1 L-2 -2.6 H2 L5 -1 L6 3 Z" fill="#d32f2f"/><rect x="-5.6" y="2.6" width="2.4" height="1.4" fill="#111"/><rect x="3.2" y="2.6" width="2.4" height="1.4" fill="#111"/><rect x="-2" y="-2.2" width="4" height="1.2" fill="#90caf9"/>${playing ? `<animateTransform attributeName="transform" type="translate" values="58 44;62 44;58 44" dur="2.4s" repeatCount="indefinite"/>` : ""}</g>
+<circle cx="96" cy="22" r="3.4" fill="#fff59d" opacity=".9"/>`;
+  const menuArt = `<rect x="0" y="10" width="120" height="44" fill="url(#${menu})"/>${[0, 1, 2].map((i) => `<rect x="${44 + i * 11}" y="28" width="9" height="12" rx="1" fill="#fff" opacity="${i === 1 ? .7 : .3}"/>`).join("")}<rect x="44" y="21" width="20" height="2.2" rx="1" fill="#fff" opacity=".6"/>`;
+  const screens = scr.map((p) => `<polygon points="${poly(p)}" fill="#0b0c0e" stroke="#2a2e33" stroke-width=".6"/>`).join("");
+  const glass = scr.map((p) => `<polygon points="${poly(inner(p, .93))}"/>`).join("");
+  const leds = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => {
+    const col = i < 3 ? "#4caf50" : i < 6 ? "#ff3d00" : "#2979ff";
+    return `<circle cx="${F(52 + i * 2)}" cy="61.6" r=".75" fill="${playing ? col : "#2a2e33"}">${playing ? `<animate attributeName="opacity" values=".15;.15;1;.15" keyTimes="0;${F(.1 + i * .08)};${F(.12 + i * .08)};1" dur="1.4s" repeatCount="indefinite"/>` : ""}</circle>`;
+  }).join("");
+  return `<defs>${ntV(sky, "#64b5f6", "#d6ecfa")}${ntV(gr, "#7cb342", "#558b2f")}${ntV(menu, "#1a237e", "#0d47a1")}
+${ntV(seat, "#3d4248", "#1c1f23")}${ntV(seatS, "#2b2f34", "#0b0c0e")}${cvH(alu, [[0, "#6b737a"], [.5, "#c9cfd4"], [1, "#5d646b"]])}
+<clipPath id="${cl}">${glass}</clipPath></defs>
+${ntShadow(60, 120, 56)}
+<rect x="56" y="50" width="8" height="21" fill="url(#${alu})"/><rect x="40" y="52" width="40" height="2.4" fill="url(#${alu})"/>
+${screens}
+${ntKeep(`<g clip-path="url(#${cl})">${playing ? road : on ? menuArt : `<rect x="0" y="10" width="120" height="44" fill="#121417"/><path d="M8 18 L40 14 L30 50 L8 46 Z" fill="#fff" opacity=".04"/>`}</g>`)}
+<path d="M22 121 L40 97 M98 121 L80 97" stroke="url(#${alu})" stroke-width="2.6" stroke-linecap="round"/><path d="M40 97 H80" stroke="#7b838a" stroke-width="2.2"/>
+<path d="M44 97 V72 M76 97 V72" stroke="url(#${alu})" stroke-width="2.4"/><rect x="42" y="70.6" width="36" height="2.4" rx=".6" fill="url(#${alu})"/>
+<path d="M48 96 L50 88 H56 L55 96 Z M65 96 L64 88 H70 L72 96 Z" fill="#2a2e33"/><rect x="46" y="95.4" width="28" height="2" rx=".5" fill="#4a5057"/>
+<rect x="50" y="62" width="20" height="10" rx="1.6" fill="#1b1d21"/><rect x="52" y="64" width="16" height="6" rx="1" fill="#2a2e33"/>
+<g>${playing ? `<animateTransform attributeName="transform" type="rotate" values="0 60 62;-14 60 62;6 60 62;0 60 62" dur="3.2s" repeatCount="indefinite"/>` : ""}
+<path d="M44 58 Q44 54 48 54 H72 Q76 54 76 58 V66 Q76 70 72 70 H67 L64 66 H56 L53 70 H48 Q44 70 44 66 Z" fill="#16181b" stroke="#3a3f45" stroke-width=".6"/>
+<rect x="49" y="59.8" width="22" height="3.6" rx="1.2" fill="#0b0c0e"/>${ntKeep(leds)}
+<circle cx="48.4" cy="65" r="1.2" fill="#e53935"/><circle cx="71.6" cy="65" r="1.2" fill="#ffc107"/><rect x="56" y="64.4" width="8" height="3.6" rx=".8" fill="#050607"/>
+${ntKeep(`<text x="60" y="67.2" text-anchor="middle" font-size="2.8" font-weight="700" fill="${playing ? "#7fe3ff" : "#2a2e33"}" ${NT_FONT}>${playing ? "4" : "N"}</text>`)}</g>
+<rect x="17" y="120.2" width="86" height="2.8" rx="1.4" fill="url(#${alu})"/>
+<path d="M34 120 L35 110 H85 L86 120 Z" fill="#16181b"/><path d="M36 111.4 H84" stroke="#3a3f45" stroke-width=".8"/>
+<path d="M40 86.6 Q40 84 42.6 84 H77.4 Q80 84 80 86.6 L78.4 112 H41.6 Z" fill="url(#${seatS})"/>
+<path d="M40.4 87 L34.6 93 L36.4 112 H41.6 Z M79.6 87 L85.4 93 L83.6 112 H78.4 Z" fill="url(#${seat})"/>
+<path d="M40.4 87 L34.6 93 L36.4 112 M79.6 87 L85.4 93 L83.6 112" stroke="#c62828" stroke-width=".7" fill="none" stroke-linejoin="round"/>
+<path d="M42.6 84.6 H77.4" stroke="#c62828" stroke-width=".8" stroke-linecap="round"/>
+<path d="M44 94 Q60 92 76 94" stroke="#000" stroke-opacity=".35" stroke-width=".6" fill="none"/>
+<path d="M50.6 88.6 L49.6 97 M69.4 88.6 L70.4 97" stroke="#b71c1c" stroke-width="2.6"/>
+<rect x="48.6" y="87.6" width="4" height="1.6" rx=".5" fill="#050607"/><rect x="67.4" y="87.6" width="4" height="1.6" rx=".5" fill="#050607"/>
+<path d="M31 96.8 V121 M89 96.8 V121" stroke="#6b737a" stroke-width="1.6"/><rect x="29.6" y="95.6" width="60.8" height="2.4" rx="1.2" fill="url(#${alu})"/>
+<rect x="31.6" y="111" width="4" height="9.6" rx=".6" fill="url(#${alu})"/><rect x="84.4" y="111" width="4" height="9.6" rx=".6" fill="url(#${alu})"/>
+<circle cx="33.6" cy="113.4" r=".6" fill="#2a2e33"/><circle cx="33.6" cy="118" r=".6" fill="#2a2e33"/><circle cx="86.4" cy="113.4" r=".6" fill="#2a2e33"/><circle cx="86.4" cy="118" r=".6" fill="#2a2e33"/>
+${conSparks(c, 104, 64)}`;
+}
+function ntBlanket(c) {
+  const col = c.color || BLANKET_COLORS.cream, live = !c.unav;
+  const zones = (c.zones && c.zones.length ? c.zones : [{}]).slice(0, c.dual ? 2 : 1);
+  const top = ntId(), front = ntId(), wood = ntId();
+  const F = (v) => cvF(v);
+  const glowOf = (i) => ntId();
+  let defs = `${ntV(top, cvTone(col, .2), cvTone(col, -.06))}${ntV(front, cvTone(col, -.1), cvTone(col, -.32))}${ntV(wood, "#9a7458", "#6b4a36")}`;
+  // A wire across a band, zigzagging between its two edges.
+  const zig = (y0, y1, xl0, xr0, xl1, xr1, n) => {
+    let d = "";
+    for (let k = 0; k <= n; k++) {
+      const f = k / n, y = k % 2 ? y1 - 1.1 : y0 + 1.1, g = (y - y0) / (y1 - y0 || 1);
+      const xl = xl0 + (xl1 - xl0) * g, xr = xr0 + (xr1 - xr0) * g;
+      d += `${k ? "L" : "M"}${F(xl + 1.5 + (xr - xl - 3) * f)} ${F(y)}`;
+    }
+    return d;
+  };
+  let shape, cuff = "", channels = "", wires = [], seamX = 60, ctrl = [], rise, below = "";
+  if (c.layout === "throw") {
+    // A throw folded in three, its top face quilted.
+    shape = `M24 60 H96 L105 74 Q108 88 105 102 H15 Q12 88 15 74 Z`;
+    const topFace = `M24 60 H96 L105 74 H15 Z`;
+    const xl = (y) => 24 + (15 - 24) * (y - 60) / 14, xr = (y) => 96 + (105 - 96) * (y - 60) / 14;
+    below = `${ntShadow(60, 106, 50)}<path d="${shape}" fill="url(#${front})"/><path d="${topFace}" fill="url(#${top})"/>`;
+    channels = [64.5, 69].map((y) => `<path d="M${F(xl(y))} ${y} H${F(xr(y))}" stroke="${cvTone(col, -.32)}" stroke-width=".7" opacity=".7"/>`).join("")
+      + [83.5, 93].map((y) => `<path d="M14 ${y} Q60 ${y + 3} 106 ${y}" fill="none" stroke="${cvTone(col, -.45)}" stroke-width="1.1"/><path d="M14 ${y + 1} Q60 ${y + 4} 106 ${y + 1}" fill="none" stroke="${cvTone(col, .3)}" stroke-width=".6" opacity=".6"/>`).join("")
+      + `<path d="${topFace}" fill="none" stroke="${cvTone(col, -.35)}" stroke-width=".8"/>`;
+    wires = [[60, 64.5, xl(60), xr(60), xl(64.5), xr(64.5), 12], [64.5, 69, xl(64.5), xr(64.5), xl(69), xr(69), 14], [69, 74, xl(69), xr(69), xl(74), xr(74), 16], [74, 83.5, 15, 105, 14.5, 105.5, 16], [83.5, 93, 14, 106, 13.5, 106.5, 16], [93, 102, 13.5, 106.5, 15, 105, 16]];
+    ctrl = [[103, 94, [107.5, 86], 1]];
+    rise = [[40, 56], [60, 56], [80, 56]];
+  } else {
+    // The bed: its headboard, pillows, the sheet turned over the blanket.
+    below = `${ntShadow(60, 113, 54)}
+<path d="M24 50 V20 Q24 14 30 14 H90 Q96 14 96 20 V50 Z" fill="url(#${wood})"/><path d="M29 46 V22 Q29 19 32 19 H88 Q91 19 91 22 V46 Z" fill="#7d5a42" opacity=".55"/>
+<path d="M8 96 H112 V103 H8 Z" fill="#5d4030"/><rect x="11" y="103" width="4" height="9" fill="#4a3226"/><rect x="105" y="103" width="4" height="9" fill="#4a3226"/>
+<path d="M27 44 H93 L110 84 V96 H10 V84 Z" fill="#ece7de"/><path d="M27 44 H93 L110 84 H10 Z" fill="#f6f3ee"/>
+<path d="M31 50 Q30 43 37 42 H55 Q61 43 59 50 Q58 54 52 54 H36 Q31 54 31 50 Z" fill="#fbfbfa" stroke="#d9d5cd" stroke-width=".6"/>
+<path d="M61 50 Q59 43 65 42 H83 Q90 43 89 50 Q89 54 84 54 H68 Q62 54 61 50 Z" fill="#fbfbfa" stroke="#d9d5cd" stroke-width=".6"/>`;
+    shape = `M21.9 56 H98.1 L111.5 85 L112.5 104 Q60 107.5 7.5 104 L8.5 85 Z`;
+    const xl = (y) => 21.9 + (8.5 - 21.9) * (y - 56) / 29, xr = (y) => 98.1 + (111.5 - 98.1) * (y - 56) / 29;
+    below += `<path d="${shape}" fill="url(#${front})"/><path d="M21.9 56 H98.1 L111.5 85 H8.5 Z" fill="url(#${top})"/>`;
+    cuff = `<path d="M21.9 56 H98.1 L100.6 61.5 H19.4 Z" fill="${cvTone(col, .38)}"/><path d="M19.4 61.5 H100.6" stroke="${cvTone(col, -.3)}" stroke-width=".9"/>`;
+    channels = [68, 76.5].map((y) => `<path d="M${F(xl(y))} ${y} H${F(xr(y))}" stroke="${cvTone(col, -.3)}" stroke-width=".7" opacity=".75"/>`).join("")
+      + `<path d="M8.5 85 H111.5" stroke="${cvTone(col, .36)}" stroke-width="1"/><path d="M8.5 85.8 H111.5" stroke="${cvTone(col, -.4)}" stroke-width=".6"/>`
+      + [94, 100].map((y) => `<path d="M8 ${y} Q60 ${y + 1.6} 112 ${y}" fill="none" stroke="${cvTone(col, -.42)}" stroke-width=".7" opacity=".75"/>`).join("");
+    wires = [[61.5, 68, xl(61.5), xr(61.5), xl(68), xr(68), 14], [68, 76.5, xl(68), xr(68), xl(76.5), xr(76.5), 16], [76.5, 85, xl(76.5), xr(76.5), xl(85), xr(85), 18], [86, 94, 8.5, 111.5, 8, 112, 18], [94, 100, 8, 112, 8, 112, 18]];
+    ctrl = c.dual ? [[1, 99, [8.3, 89], -1], [105, 99, [111.7, 89], 1]] : [[105, 99, [111.7, 89], 1]];
+    rise = c.dual ? [[30, 60], [44, 60], [76, 60], [90, 60]] : [[38, 60], [60, 60], [82, 60]];
+  }
+  // Each side's glow and wires, clipped to its half on a double bed.
+  const cl = ntId();
+  defs += `<clipPath id="${cl}"><path d="${shape}"/></clipPath>`;
+  const halves = zones.length > 1 ? [[0, 0, seamX, 130], [seamX, 0, 120 - seamX, 130]] : [[0, 0, 120, 130]];
+  let heat = "";
+  zones.forEach((z, i) => {
+    const hc = ntId(), gl = glowOf(i), [hx, hy, hw, hh] = halves[i];
+    defs += `<clipPath id="${hc}"><rect x="${hx}" y="${hy}" width="${hw}" height="${hh}"/></clipPath>`;
+    if (!live || !z.on) return;
+    const f = Math.max(.15, Math.min(1, z.frac || .6));
+    const pulse = z.heat ? `<animate attributeName="opacity" values="${F(.55 * f + .2)};${F(.9 * f + .1)};${F(.55 * f + .2)}" dur="2.4s" repeatCount="indefinite"/>` : "";
+    defs += `<radialGradient id="${gl}" cx=".5" cy=".55" r=".65"><stop offset="0" stop-color="#ff7043" stop-opacity="${F(.55 * f)}"/><stop offset="1" stop-color="#ff7043" stop-opacity="0"/></radialGradient>`;
+    heat += `<g clip-path="url(#${hc})"><path d="${shape}" fill="url(#${gl})" opacity="${z.heat ? 1 : .6}"/>`
+      + `<g fill="none" stroke="${z.heat ? "#ff6d3a" : "#e8875a"}" stroke-width=".65" stroke-linejoin="round" opacity="${F(z.heat ? .55 * f + .2 : .35 * f + .15)}">${pulse}${wires.map((w) => `<path d="${zig(...w)}"/>`).join("")}</g></g>`;
+  });
+  const seam = zones.length > 1 ? `<path d="M60 56 V85 L60 106" stroke="${cvTone(col, -.45)}" stroke-width="1" stroke-dasharray="2 1.4"/>` : "";
+  // Warm air going up while it heats.
+  const hot = live && zones.some((z) => z.on && z.heat);
+  const air = hot ? rise.filter((p, i) => {
+    if (zones.length < 2) return true;
+    return zones[p[0] < seamX ? 0 : 1].heat;
+  }).map(([x, y], i) => `<path d="M${x} ${y} q-3 -5 0 -10 t0 -10" fill="none" stroke="#ff8a65" stroke-width="1.5" stroke-linecap="round" opacity="0"><animate attributeName="opacity" values="0;.75;0" dur="2.8s" begin="${F(i * .7)}s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 4;0 -6" dur="2.8s" begin="${F(i * .7)}s" repeatCount="indefinite"/></path>`).join("") : "";
+  // The hand controller: white, its screen lit with the level while on.
+  const remote = ctrl.map(([x, y, [cx, cy], s], i) => {
+    const z = zones[Math.min(i, zones.length - 1)] || {};
+    const lit = live && z.on;
+    // The cord leaves a plug on the blanket's side edge and hangs outside it.
+    const cord = `M${cx} ${cy} C${F(cx + 6.5 * s)} ${cy} ${F(x + 7 + 6.5 * s)} ${F(y - 5)} ${x + 7} ${y}`;
+    return `<path d="${cord}" fill="none" stroke="#90a4ae" stroke-width="1.9" stroke-linecap="round"/><path d="${cord}" fill="none" stroke="#eceff1" stroke-width="1.1" stroke-linecap="round"/>
+<rect x="${F(cx - 1.6)}" y="${F(cy - 2.2)}" width="3.2" height="4.4" rx=".8" fill="#546e7a"/>
+<rect x="${x}" y="${y}" width="14" height="23" rx="3.4" fill="#f5f6f7" stroke="#b0bec5" stroke-width=".6"/>
+<rect x="${x + 2}" y="${y + 3}" width="10" height="7.6" rx="1.2" fill="${lit ? "#ffb74d" : "#37474f"}"/>
+${lit && z.text ? `<text x="${x + 7}" y="${y + 9.1}" font-size="5.8" font-weight="bold" text-anchor="middle" fill="#3e2723" font-family="sans-serif">${esc(z.text)}</text>` : ""}
+<circle cx="${x + 4.2}" cy="${y + 15.2}" r="2.1" fill="#dfe4e7"/><path d="M${x + 3.1} ${y + 15.2} H${x + 5.3}" stroke="#607d8b" stroke-width=".7"/>
+<circle cx="${x + 9.8}" cy="${y + 15.2}" r="2.1" fill="#dfe4e7"/><path d="M${x + 8.7} ${y + 15.2} H${x + 10.9} M${x + 9.8} ${y + 14.1} V${y + 16.3}" stroke="#607d8b" stroke-width=".7"/>
+<circle cx="${x + 7}" cy="${y + 20}" r=".9" fill="${lit ? (z.heat ? "#ff5722" : "#ffa726") : "#90a4ae"}"/>`;
+  }).join("");
+  return `<defs>${defs}</defs>${below}<g clip-path="url(#${cl})">${channels}${heat}</g>${cuff}${seam}${air}${remote}`;
+}
+// Furniture on a motor, read as a cover (HACF #264): an adjustable bed, a
+// power recliner and a sit-stand desk. The position is how far the bed's
+// head is raised, how far the chair reclines, how high the desk stands.
+const furnP = (v) => Math.max(0, Math.min(100, Number(v) || 0)) / 100;
+// The room behind it: a wall, its skirting and the floor.
+const furnRoom = (wl, fl, y) => `<rect x="-6" y="-10" width="132" height="${y + 10}" fill="url(#${wl})"/><rect x="-6" y="${y}" width="132" height="${125 - y}" fill="url(#${fl})"/>
+<rect x="-6" y="${y - 3}" width="132" height="3" fill="#f7f5f1"/><path d="M-6 ${y} H126" stroke="#000" stroke-opacity=".12" stroke-width=".5"/>`;
+// An adjustable bed base (Tempur Ergo, Ergomotion, Emma Motion), from the
+// side: its upholstered base on short legs, the mattress folding where the
+// deck does. The head section rises with the position, the knee with a
+// second cover or number when there is one; a massage motor hums through
+// the mattress and the light under it glows on the floor.
+function ntCovBed(c) {
+  const wl = ntId(), fl = ntId(), fr = ntId(), mt = ntId(), hb = ntId(), gl = ntId(), sh = ntId(), F = cvF, dir = cvDir(c);
+  const frame = c.color || "#4b5057", sheet = c.fabric || "#eef0f2", top = 80, T = 11;
+  const a = 60 * furnP(c.p), b = 22 * furnP(c.foot), rad = Math.PI / 180;
+  const kx = 72 + 19 * Math.cos(b * rad), ky = top - 19 * Math.sin(b * rad);
+  // One mattress section on its deck plate, x0 to x1 along the deck.
+  const sec = (x0, x1, extra = "") => `<rect x="${x0}" y="${top - T}" width="${x1 - x0}" height="${T}" rx="4" fill="url(#${mt})" stroke="${cvTone(sheet, -.22)}" stroke-width=".4"/>
+<path d="M${x0 + 3} ${top - T + 3.2} H${x1 - 3}" stroke="#fff" stroke-opacity=".7" stroke-width=".8"/>
+<rect x="${x0 + 1}" y="${top}" width="${x1 - x0 - 2}" height="2.4" fill="#2a2e33"/>${extra}`;
+  const head = sec(12, 53, `<rect x="15" y="${top - T - 7}" width="21" height="9" rx="4.5" fill="#fbfbfa" stroke="#cfd3d7" stroke-width=".4"/><path d="M18 ${top - T - 3.4} q7 -2 15 0" stroke="#d7dbdf" stroke-width=".6" fill="none"/>`);
+  const throw_ = `<path d="M3 ${top - T - .6} H21 V${top - 2} q-9 2 -18 0 Z" fill="#5f7d95"/><path d="M3 ${top - T + 3} H21" stroke="#fff" stroke-opacity=".35" stroke-width=".7"/>`;
+  const buzz = c.massage ? `<animateTransform attributeName="transform" type="translate" values="0 0;.25 -.35;-.2 .2;0 0" dur=".18s" repeatCount="indefinite"/>` : "";
+  const waves = c.massage ? [30, 62, 84].map((x, i) => `<g opacity="0"><path d="M${x - 5} ${top - T - 4} q2.5 -2.5 5 0 t5 0 M${x - 4} ${top - T - 8} q2 -2 4 0 t4 0" stroke="#7e57c2" stroke-width=".9" fill="none" stroke-linecap="round"/><animate attributeName="opacity" values="0;.9;0" dur="1.4s" begin="${i * .45}s" repeatCount="indefinite"/></g>`).join("") : "";
+  return `<defs>${ntV(wl, "#efe9e1", "#e1d9cd")}${ntV(fl, "#b99a78", "#9c7d5d")}${ntV(fr, cvTone(frame, .18), cvTone(frame, -.2))}${ntV(mt, cvTone(sheet, .08), cvTone(sheet, -.08))}${ntV(hb, cvTone(frame, .28), cvTone(frame, -.05))}
+<radialGradient id="${gl}"><stop offset="0" stop-color="${c.lightColor || "#ffd59a"}" stop-opacity=".85"/><stop offset="1" stop-color="${c.lightColor || "#ffd59a"}" stop-opacity="0"/></radialGradient>${cvBlur(sh, 1.6)}</defs>
+${c.wall === false ? "" : furnRoom(wl, fl, 104)}
+<ellipse cx="60" cy="105" rx="52" ry="3.4" fill="#000" opacity=".22" filter="url(#${sh})"/>
+${c.light ? `<ellipse cx="60" cy="104" rx="58" ry="9" fill="url(#${gl})"/>` : ""}
+<rect x="2" y="38" width="9" height="66" rx="3.5" fill="url(#${hb})" stroke="${cvTone(frame, -.35)}" stroke-width=".4"/>
+${[48, 60, 72, 84].map((y) => `<circle cx="6.5" cy="${y}" r=".9" fill="${cvTone(frame, -.35)}"/>`).join("")}
+<rect x="20" y="${top + 14}" width="4" height="10" rx="1" fill="#2a2e33"/><rect x="98" y="${top + 14}" width="4" height="10" rx="1" fill="#2a2e33"/>
+${c.light ? `<rect x="18" y="${top + 14.6}" width="86" height="1.4" rx=".7" fill="${c.lightColor || "#ffd59a"}"/>` : ""}
+<rect x="14" y="${top + 2}" width="94" height="13" rx="3" fill="url(#${fr})" stroke="${cvTone(frame, -.4)}" stroke-width=".4"/>
+<path d="M17 ${top + 5} H105" stroke="#fff" stroke-opacity=".18" stroke-width=".8"/>
+<g>${buzz}
+<g transform="rotate(${F(a)} 53 ${top})">${head}</g>
+${sec(51, 73)}
+<g transform="rotate(${F(-b)} 72 ${top})">${sec(72, 92)}</g>
+<g transform="translate(${F(kx)} ${F(ky)}) rotate(${F(b * .55)}) translate(-1 ${-top})">${sec(0, 19 + 1, throw_.replace(/M3 /g, "M2 ").replace(/H21/g, "H18"))}</g>
+</g>
+${waves}
+${cvArrow(dir === "up" ? "up" : dir === "down" ? "down" : "", 110, 6)}`;
+}
+// A power recliner (La-Z-Boy, Ekornes, a chair on its motor), from the side:
+// its back leans further and its footrest swings out on its scissors as it
+// reclines; the buttons on its arm.
+function ntCovRecliner(c) {
+  const wl = ntId(), fl = ntId(), up = ntId(), ar = ntId(), bk = ntId(), sh = ntId(), F = cvF, dir = cvDir(c);
+  const r = furnP(c.p), fab = c.fabric || "#7c6250", lean = 12 + 44 * r, foot = 86 * r;
+  const fx = 89, fy = 75;
+  const fr = foot * Math.PI / 180, ex = fx + 13 * Math.sin(fr), ey = fy + 13 * Math.cos(fr);
+  return `<defs>${ntV(wl, "#eef0f1", "#dfe3e6")}${ntV(fl, "#c4a988", "#a88b6a")}${ntV(up, cvTone(fab, .2), cvTone(fab, -.18))}${ntV(ar, cvTone(fab, .12), cvTone(fab, -.26))}${cvH(bk, [[0, cvTone(fab, -.25)], [.5, cvTone(fab, .1)], [1, cvTone(fab, -.15)]])}${cvBlur(sh, 1.6)}</defs>
+${c.wall === false ? "" : furnRoom(wl, fl, 104)}
+<ellipse cx="${F(60 + 8 * r)}" cy="105" rx="${F(38 + 10 * r)}" ry="3.2" fill="#000" opacity=".22" filter="url(#${sh})"/>
+<g transform="rotate(${F(-lean)} 42 76)">
+<rect x="26" y="20" width="18" height="58" rx="8" fill="url(#${bk})" stroke="${cvTone(fab, -.4)}" stroke-width=".4"/>
+<rect x="25" y="19" width="20" height="15" rx="7.5" fill="url(#${up})" stroke="${cvTone(fab, -.4)}" stroke-width=".4"/>
+<path d="M27 46 H43 M27 60 H43" stroke="${cvTone(fab, -.35)}" stroke-width=".6"/></g>
+<rect x="38" y="60" width="56" height="13" rx="6" fill="url(#${up})" stroke="${cvTone(fab, -.4)}" stroke-width=".4"/>
+${r > .08 ? `<path d="M64 96 L${F(fx + 2 + 10 * r)} ${F(fy + 6 - 2 * r)} M70 96 L${F(fx - 4 + 6 * r)} ${F(fy + 2)} M66 ${F(96 - 10 * r)} L${F(fx + 4 + 9 * r)} ${F(fy + 10 * (1 - r))}" stroke="#6b7077" stroke-width="1.2" stroke-linecap="round"/>` : ""}
+<g transform="rotate(${F(-foot)} ${fx} ${fy})"><rect x="${fx - 4}" y="${fy - 1}" width="9" height="27" rx="4" fill="url(#${up})" stroke="${cvTone(fab, -.4)}" stroke-width=".4"/><path d="M${fx - 2} ${fy + 12} H${fx + 3}" stroke="${cvTone(fab, -.35)}" stroke-width=".5"/></g>
+<rect x="36" y="97" width="46" height="5" rx="1.4" fill="#2c2f33"/>
+<rect x="32" y="52" width="56" height="47" rx="9" fill="url(#${ar})" stroke="${cvTone(fab, -.42)}" stroke-width=".5"/>
+<rect x="30" y="49" width="60" height="12" rx="6" fill="url(#${up})" stroke="${cvTone(fab, -.42)}" stroke-width=".5"/>
+<path d="M34 52 H86" stroke="#fff" stroke-opacity=".22" stroke-width="1"/>
+<path d="M38 66 Q60 63 84 66" stroke="${cvTone(fab, -.3)}" stroke-width=".6" fill="none"/>
+<rect x="78" y="68" width="6.5" height="13" rx="3" fill="#2b2e32"/><path d="M79.6 72.8 L81.25 70.8 L82.9 72.8 M79.6 76.6 L81.25 78.6 L82.9 76.6" stroke="${c.moving ? "#4fc3f7" : "#9aa0a6"}" stroke-width=".7" fill="none" stroke-linecap="round"/>
+${c.moving ? `<g><path d="M24 40 q-4 6 0 12 M20 42 q-3 4 0 8" stroke="#1e88e5" stroke-width=".9" fill="none" stroke-linecap="round"/><animate attributeName="opacity" values=".2;1;.2" dur="1s" repeatCount="indefinite"/></g>` : ""}
+${cvArrow(dir, 110, 6)}`;
+}
+// A sit-stand desk (IKEA Idasen, Flexispot, Linak): its top on two columns
+// that telescope out of their feet, the monitor riding with it, the handset
+// under the front edge reading the height.
+function ntCovDesk(c) {
+  const wl = ntId(), fl = ntId(), tp = ntId(), tf = ntId(), lg = ntId(), sc = ntId(), sh = ntId(), F = cvF, dir = cvDir(c);
+  const r = furnP(c.p), top = c.color || "#e8e2d6", yT = 68 - 40 * r, floor = 106, legTop = yT + 9, H = floor - 4 - legTop;
+  const col = (cx) => {
+    const outer = 26, mid = outer + (H - outer) / 2;
+    return `<rect x="${cx - 3}" y="${F(legTop)}" width="6" height="${F(H)}" fill="url(#${lg})"/>
+<rect x="${cx - 3.8}" y="${F(floor - 4 - mid)}" width="7.6" height="${F(mid)}" fill="url(#${lg})" stroke="#5d636a" stroke-width=".3"/>
+<rect x="${cx - 4.6}" y="${floor - 4 - outer}" width="9.2" height="${outer}" rx=".8" fill="url(#${lg})" stroke="#5d636a" stroke-width=".3"/>
+<rect x="${cx - 9}" y="${floor - 4.6}" width="18" height="4.6" rx="1.6" fill="#3d4247"/><rect x="${cx - 8}" y="${floor - 1}" width="3" height="1.4" rx=".5" fill="#1d2023"/><rect x="${cx + 5}" y="${floor - 1}" width="3" height="1.4" rx=".5" fill="#1d2023"/>`;
+  };
+  const txt = c.heightText || "";
+  return `<defs>${ntV(wl, "#eef0f2", "#dde1e5")}${ntV(fl, "#bfa587", "#a08667")}${ntV(tp, cvTone(top, .12), cvTone(top, -.04))}${ntV(tf, cvTone(top, -.1), cvTone(top, -.3))}${cvH(lg, [[0, "#6f757c"], [.45, "#c7ccd1"], [1, "#5f656c"]])}
+<linearGradient id="${sc}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f6aa8"/><stop offset="1" stop-color="#173a63"/></linearGradient>${cvBlur(sh, 1.4)}</defs>
+${c.wall === false ? "" : furnRoom(wl, fl, floor)}
+<ellipse cx="60" cy="${floor + .6}" rx="50" ry="2.6" fill="#000" opacity=".2" filter="url(#${sh})"/>
+${col(24)}${col(96)}
+<rect x="18" y="${F(yT + 5)}" width="84" height="4" fill="#3d4247"/>
+<polygon points="8 ${F(yT)} 112 ${F(yT)} 116 ${F(yT - 6)} 12 ${F(yT - 6)}" fill="url(#${tp})" stroke="${cvTone(top, -.25)}" stroke-width=".4"/>
+<rect x="8" y="${F(yT)}" width="104" height="5" rx=".8" fill="url(#${tf})"/>
+<g transform="translate(0 ${F(yT - 68)})">
+<path d="M54 63 h12 l1.4 2.4 h-14.8 Z" fill="#30353a"/><rect x="58.6" y="54" width="2.8" height="10" fill="#3a3f45"/>
+<rect x="38" y="30" width="44" height="26" rx="1.2" fill="#15181b"/><rect x="39.4" y="31.4" width="41.2" height="22.4" rx=".5" fill="url(#${sc})"/>
+<path d="M41 33 H56 L48 52 H41 Z" fill="#fff" opacity=".07"/>
+<rect x="44" y="60.6" width="22" height="2.4" rx=".6" fill="#d9dde1" stroke="#9aa0a6" stroke-width=".3"/>
+<path d="M16 63 h7 l-1 3.4 h-5 Z" fill="#b5653f"/><path d="M19.5 63 q-4 -8 -6 -9 M19.5 63 q1 -9 5 -11 M19.5 63 q-1 -7 1 -12" stroke="#4f8a3a" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+<rect x="95" y="60" width="5" height="6" rx="1" fill="#e9eef2" stroke="#9aa0a6" stroke-width=".3"/><path d="M100 61.4 q2.4 0 2.4 1.6 q0 1.6 -2.4 1.6" stroke="#9aa0a6" stroke-width=".6" fill="none"/></g>
+<rect x="88" y="${F(yT + 4.4)}" width="20" height="6.4" rx="1.4" fill="#25292d"/>
+<rect x="89.4" y="${F(yT + 5.6)}" width="11" height="4" rx=".6" fill="#0d1013"/>
+${txt ? `<text x="94.9" y="${F(yT + 8.75)}" font-size="${F(Math.min(3.4, 9.6 / Math.max(1, txt.length * .62)))}" font-weight="700" text-anchor="middle" fill="${c.moving ? "#4fc3f7" : "#e8f5e9"}" ${NT_FONT}>${esc(txt)}</text>` : ""}
+<path d="M102.4 ${F(yT + 7.2)} l1.3 -1.4 l1.3 1.4 M102.4 ${F(yT + 8.4)} l1.3 1.4 l1.3 -1.4" stroke="#9aa0a6" stroke-width=".6" fill="none" stroke-linecap="round"/>
+${cvArrow(dir, 110, 6)}`;
+}
+// A pond pump (Oase Aquarius, Heissner, Pontec), the pond in section: the
+// pump on its stone at the bottom, its riser up to the fountain head. While
+// it runs the jet climbs and falls back in rings, a cascade of drops and
+// ripples; stopped, the water lies still.
+function ntPond(c) {
+  const sk = ntId(), wa = ntId(), so = ntId(), cl = ntId(), pb = ntId(), F = cvF, on = !!c.on;
+  const basin = "M9 47 C12 84 26 110 60 111 C94 110 108 84 111 47 Z";
+  const reeds = [[6, 36], [10, 30], [14, 34], [17, 40]].map(([x, y]) => `<path d="M${x} 47 Q${x + 1} ${(y + 47) / 2} ${x + 2} ${y}" stroke="#6b8e3a" stroke-width="1" fill="none"/><rect x="${x + 1.2}" y="${y - 1}" width="1.8" height="6" rx=".9" fill="#7a4e2b"/>`).join("");
+  const jet = on ? `<g stroke="#5aa9d6" stroke-width="3.6" fill="none" opacity=".35"><path d="M60 41 V6"/></g><g stroke="#f2faff" fill="none" stroke-linecap="round">
+<path d="M60 41 V6" stroke-width="2.6" stroke-dasharray="3 2.4"><animate attributeName="stroke-dashoffset" from="0" to="10.8" dur=".45s" repeatCount="indefinite"/></path>
+${[[-22, 1.4], [-13, 1.1], [13, 1.1], [22, 1.4]].map(([dx, w]) => `<path d="M60 7 Q${60 + dx * .55} ${2 - Math.abs(dx) * .1} ${60 + dx} 47" stroke="#8ccbec" stroke-width="${w + 1.2}" opacity=".45"/><path d="M60 7 Q${60 + dx * .55} ${2 - Math.abs(dx) * .1} ${60 + dx} 47" stroke-width="${w}" stroke-dasharray="2.4 2"><animate attributeName="stroke-dashoffset" from="0" to="-8.8" dur=".6s" repeatCount="indefinite"/></path>`).join("")}</g>
+<ellipse cx="60" cy="6" rx="4" ry="2.4" fill="#e3f4fd"/>
+${[[38, 47], [82, 47], [47, 47], [73, 47]].map(([x], i) => `<ellipse cx="${x}" cy="48" rx="1" ry=".4" fill="none" stroke="#e3f4fd" stroke-width=".6"><animate attributeName="rx" values="1;6" dur="1.2s" begin="${i * .3}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0" dur="1.2s" begin="${i * .3}s" repeatCount="indefinite"/></ellipse>`).join("")}
+${[[50, 18], [70, 22], [44, 30], [77, 32]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r=".9" fill="#d6f0fd"><animate attributeName="cy" values="${y};47" dur="1s" begin="${i * .25}s" repeatCount="indefinite"/></circle>`).join("")}` : "";
+  const bubbles = !on ? "" : `${[54, 63, 58].map((x, i) => `<circle cx="${x}" cy="90" r=".9" fill="#d6f0fd" opacity=".7"><animate attributeName="cy" values="88;50" dur="2.4s" begin="${i * .8}s" repeatCount="indefinite"/></circle>`).join("")}`;
+  return `<defs>${ntV(sk, "#a9d4f2", "#e4f2fb")}${ntV(wa, "#4f9a8f", "#1f4f55")}${ntV(so, "#8a6a4f", "#5e4532")}${ntV(pb, "#3c4045", "#15171a")}<clipPath id="${cl}"><path d="${basin}"/></clipPath></defs>
+<rect x="-6" y="-10" width="132" height="58" fill="url(#${sk})"/>
+<path d="M-6 44 q12 -14 26 -6 q10 -12 24 -4 M74 40 q14 -14 30 -4 q12 -6 28 2 V48 H-6 Z" fill="#5f8f45" opacity=".85"/>
+<rect x="-6" y="44" width="132" height="81" fill="url(#${so})"/>
+<rect x="-6" y="43" width="132" height="4" fill="#6ea04a"/>
+<path d="${basin}" fill="#2a2d30"/>
+<g clip-path="url(#${cl})"><rect x="0" y="48" width="120" height="70" fill="url(#${wa})"/>
+<path d="M0 48.4 H120" stroke="#cdeaf2" stroke-width=".8" opacity=".8"/>
+<path d="M16 52 Q40 49 58 53 M68 55 Q88 51 104 53" stroke="#cdeaf2" stroke-width=".5" opacity=".35" fill="none"/>
+<path d="M18 106 q4 -12 1 -22 M23 108 q2 -10 6 -18 M98 106 q-3 -10 1 -20" stroke="#3d6b3a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+<g transform="translate(32 74)"><path d="M0 0 q6 -4 12 0 q-6 4 -12 0 Z" fill="#ff8a3d"/><path d="M12 0 l4 -3 v6 Z" fill="#ff7a2a"/><circle cx="2.4" cy="-.6" r=".6" fill="#1b1b1b"/><path d="M5 -1.6 q2 1.6 0 3.2" stroke="#fff" stroke-width=".6" fill="none" opacity=".7"/></g>
+<g transform="translate(96 78) scale(-.8 .8)"><path d="M0 0 q6 -4 12 0 q-6 4 -12 0 Z" fill="#f5f2ec"/><path d="M4 -1.6 q2 1.4 2 3" stroke="#e85d2a" stroke-width="1.4" fill="none"/><path d="M12 0 l4 -3 v6 Z" fill="#efe8dd"/><circle cx="2.4" cy="-.6" r=".6" fill="#1b1b1b"/></g>
+<ellipse cx="60" cy="107" rx="16" ry="3.6" fill="#6d7378"/>
+<rect x="47" y="89" width="26" height="15" rx="3.4" fill="url(#${pb})"/>
+${[51, 54, 57, 63, 66, 69].map((x) => `<path d="M${x} 91 V102" stroke="#000" stroke-opacity=".55" stroke-width=".9"/>`).join("")}
+<rect x="47.6" y="89.6" width="24.8" height="2.4" rx="1.2" fill="#fff" opacity=".1"/>
+<path d="M70.4 93 h4.4 q1.8 0 1.8 1.8 v2.4 q0 1.8 -1.8 1.8 h-4.4 Z" fill="#d3302a"/>
+<path d="M47 98 Q36 102 30 92 Q24 80 16 50" stroke="#151719" stroke-width="1" fill="none"/>
+${bubbles}</g>
+<rect x="58.4" y="41" width="3.2" height="48" fill="#4e555c"/><rect x="58.9" y="41" width=".9" height="48" fill="#fff" opacity=".25"/>
+<path d="M56.4 41.8 h7.2 l-1.2 -3 h-4.8 Z" fill="#7b838b"/>
+${jet}
+<g transform="translate(88 47)"><path d="M-8 0 a8 2.6 0 1 0 16 0 a8 2.6 0 1 0 -16 0 Z M0 0 L7 -1.6 L4 1.6 Z" fill="#4f8b3a"/><path d="M-3 -.6 l3 -3.4 l3 3.4 Z M-4.6 .2 l2 -3 l2.6 2.8 M4.6 .2 l-2 -3 l-2.6 2.8" fill="#f8bbd0" stroke="#ec7aa6" stroke-width=".3"/></g>
+${[[6, 46, 6], [15, 44.6, 4], [104, 45.4, 5.4], [114, 46.6, 4.4], [24, 46.4, 3.2]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${F(r * .55)}" fill="#9a9a94" stroke="#6d6d67" stroke-width=".4"/>`).join("")}
+${reeds}
+<rect x="2" y="2" width="22" height="9" rx="2" fill="#eceff2" stroke="#aab2bc" stroke-width=".4"/><circle cx="7" cy="6.5" r="1.6" fill="${on ? "#43a047" : "#9aa0a6"}"/><path d="M11 5 h10 M11 8 h7" stroke="#9aa0a6" stroke-width=".8"/>`;
+}
+// A shower toilet (TOTO Neorest, Geberit AquaClean, a Washlet seat), in
+// three-quarter view: its lid opens when someone comes, the seat glows when
+// it warms, the wand comes out to wash and warm air dries; a night light
+// glows under it. The remote on the wall beside it.
+function ntToilet(c) {
+  const wl = ntId(), fl = ntId(), bd = ntId(), bw = ntId(), ld = ntId(), wa = ntId(), nl = ntId(), sh = ntId(), F = cvF;
+  const open = !!c.open || c.washing || c.drying, warm = !!c.seatHeat;
+  const seat = (fill, extra = "") => `<ellipse cx="60" cy="66" rx="30" ry="12.4" fill="${fill}" stroke="#c9ced3" stroke-width=".5" ${extra}/>`;
+  const tiles = [];
+  for (let y = 4; y < 100; y += 16) for (let x = -6; x < 126; x += 16) tiles.push(`<rect x="${x + .3}" y="${y + .3}" width="15.4" height="15.4" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width=".6"/>`);
+  return `<defs>${ntV(wl, "#e8edf1", "#d8dfe5")}${ntV(fl, "#c9ced3", "#aab1b8")}${cvH(bd, [[0, "#d9dee3"], [.35, "#ffffff"], [.8, "#f1f3f5"], [1, "#c7cdd3"]])}${ntV(bw, "#e9edf0", "#cdd3d8")}${ntV(ld, "#ffffff", "#e3e7ea")}${ntV(wa, "#d6ecf7", "#9fc9e2")}
+<radialGradient id="${nl}"><stop offset="0" stop-color="#4fc3f7" stop-opacity=".8"/><stop offset="1" stop-color="#4fc3f7" stop-opacity="0"/></radialGradient>${cvBlur(sh, 1.6)}</defs>
+${c.wall === false ? "" : `<rect x="-6" y="-10" width="132" height="110" fill="url(#${wl})"/>${tiles.join("")}<rect x="-6" y="100" width="132" height="25" fill="url(#${fl})"/><path d="M-6 100 H126" stroke="#000" stroke-opacity=".15" stroke-width=".5"/>`}
+<rect x="6" y="38" width="13" height="24" rx="2.4" fill="#f7f8f9" stroke="#b9c0c6" stroke-width=".5"/><circle cx="12.5" cy="44" r="2.4" fill="#e3e7ea" stroke="#9aa3ab" stroke-width=".4"/>${[50, 54, 58].map((y) => `<rect x="9" y="${y}" width="7" height="2" rx="1" fill="${c.washing && y === 50 ? "#4fc3f7" : "#dfe3e7"}"/>`).join("")}
+${c.light ? `<ellipse cx="60" cy="102" rx="40" ry="8" fill="url(#${nl})"/>` : ""}
+<ellipse cx="60" cy="101" rx="26" ry="5" fill="#000" opacity=".2" filter="url(#${sh})"/>
+<path d="M36 70 Q36 88 44 98 Q60 104 76 98 Q84 88 84 70 Z" fill="url(#${bd})" stroke="#c4cad0" stroke-width=".5"/>
+<path d="M30 66 Q30 76 36 80 L84 80 Q90 76 90 66 Z" fill="url(#${bd})"/>
+<rect x="34" y="46" width="52" height="20" rx="8" fill="url(#${bd})" stroke="#c4cad0" stroke-width=".5"/>
+<rect x="56" y="49" width="8" height="1.4" rx=".7" fill="${c.on ? "#4fc3f7" : "#c1c7cd"}"/>
+${open ? `<path d="M34 54 Q32 22 46 10 Q60 4 74 10 Q88 22 86 54 Q84 60 60 60 Q36 60 34 54 Z" fill="url(#${ld})" stroke="#c4cad0" stroke-width=".5"/>
+<path d="M40 50 Q38 26 49 15" stroke="#fff" stroke-width="1.6" fill="none" opacity=".9" stroke-linecap="round"/>
+<path d="M44 56 Q60 58.4 76 56" stroke="#c9ced3" stroke-width=".6" fill="none"/>
+${seat("url(#" + bw + ")")}<ellipse cx="60" cy="67" rx="21" ry="8.2" fill="#b8c2ca"/><ellipse cx="60" cy="68.4" rx="16" ry="5.8" fill="url(#${wa})"/>
+${c.light ? `<ellipse cx="60" cy="68" rx="16" ry="5.6" fill="#4fc3f7" opacity=".25"/>` : ""}
+${warm ? `<ellipse cx="60" cy="66" rx="25.6" ry="10.4" fill="none" stroke="#ff8a3d" stroke-width="3.2" opacity=".55"><animate attributeName="opacity" values=".35;.7;.35" dur="2.4s" repeatCount="indefinite"/></ellipse>` : ""}
+${c.washing ? `<path d="M60 59 L60 66.4" stroke="#8d969e" stroke-width="2.2" stroke-linecap="round"/><circle cx="60" cy="66.4" r="1.3" fill="#b9c1c8"/><g stroke="#29b6f6" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-dasharray="2 1.4">${[-4, 0, 4].map((d) => `<path d="M60 66 Q${60 + d * .6} 52 ${60 + d * 1.8} 58"><animate attributeName="stroke-dashoffset" from="0" to="-6.8" dur=".4s" repeatCount="indefinite"/></path>`).join("")}</g><ellipse cx="60" cy="69.6" rx="9" ry="2.2" fill="#e1f5fe" opacity=".6"><animate attributeName="rx" values="6;11;6" dur="1.2s" repeatCount="indefinite"/></ellipse>` : ""}
+${c.drying ? `<g stroke="#ff8a3d" stroke-width=".9" fill="none" stroke-linecap="round">${[54, 60, 66].map((x, i) => `<path d="M${x} 66 q-2 -3 0 -6 q2 -3 0 -6" opacity="0"><animate attributeName="opacity" values="0;.9;0" dur="1.6s" begin="${i * .5}s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 2;0 -4" dur="1.6s" begin="${i * .5}s" repeatCount="indefinite"/></path>`).join("")}</g>` : ""}
+`
+    : `${seat("url(#" + bw + ")")}${warm ? `<ellipse cx="60" cy="66" rx="29" ry="11.8" fill="none" stroke="#ff8a3d" stroke-width="1.2" opacity=".6"><animate attributeName="opacity" values=".3;.75;.3" dur="2.4s" repeatCount="indefinite"/></ellipse>` : ""}
+<path d="M31 64 Q31 52 60 51 Q89 52 89 64 Q89 72 60 72.4 Q31 72 31 64 Z" fill="url(#${ld})" stroke="#c4cad0" stroke-width=".5"/>
+<path d="M38 60 Q50 54 66 54.6" stroke="#fff" stroke-width="1.4" fill="none" opacity=".9" stroke-linecap="round"/>`}
+<path d="M44 98 Q60 103 76 98" stroke="#c4cad0" stroke-width=".6" fill="none"/>`;
+}
+// A shiatsu foot massager (#158), after the MOUNTRAX FM-001 and its kind
+// (Naipo, Renpho, Cloud Massage, HoMedics): a matte box seen from the front
+// and above, its control strip across the top, the two padded foot wells in
+// front of it. While it runs the rollers inside knead to and fro, faster
+// with the kneading level, the air bags along the sides of each well swell
+// and ease with the air level, and with the heat on the wells glow orange
+// and warm air rises. Its strip lights the time, the heat and the L-M-H of
+// each setting.
+function ntFootMassager(c) {
+  const live = !c.unav, on = live && !!c.on;
+  const F = (v) => cvF(v);
+  const top = ntId(), front = ntId(), rim = ntId(), hole = ntId(), glow = ntId();
+  const knead = Math.max(.15, Math.min(1, c.knead === undefined ? .6 : c.knead));
+  const air = on ? Math.max(0, Math.min(1, c.air === undefined ? .5 : c.air)) : 0;
+  const heat = on && !!c.heat;
+  const shell = `${ntV(top, "#464a51", "#2b2e33")}${ntV(front, "#26292d", "#131416")}`;
+  // What the card's colour leaves alone: the fabric, the glass, the glow.
+  let defs = `${ntV(rim, "#3e4147", "#1d1f22")}${ntV(hole, "#1d1f23", "#050506")}`
+    + `<radialGradient id="${glow}" cx=".5" cy=".62" r=".62"><stop offset="0" stop-color="#ff7a3c" stop-opacity=".85"/><stop offset=".6" stop-color="#f4511e" stop-opacity=".35"/><stop offset="1" stop-color="#f4511e" stop-opacity="0"/></radialGradient>`;
+  // The box: its top face narrowing to the back, its front face, its feet.
+  const body = `${ntShadow(60, 100, 58)}
+<rect x="14" y="95" width="10" height="4.2" rx="1.6" fill="#101113"/><rect x="96" y="95" width="10" height="4.2" rx="1.6" fill="#101113"/>
+<path d="M5.4 66 Q5.8 71.4 12 71.4 H108 Q114.2 71.4 114.6 66 V89 Q114.4 96.6 106 97 H14 Q5.6 96.6 5.4 89 Z" fill="url(#${front})"/>
+<path d="M21 4 H99 Q106 4 107.2 10 L113.6 63.6 Q115 70.6 108 70.6 H12 Q5 70.6 6.4 63.6 L12.8 10 Q14 4 21 4 Z" fill="url(#${top})" stroke="#5e6269" stroke-width=".6"/>
+<path d="M12 70.6 H108" stroke="#70757c" stroke-width=".8" opacity=".75"/><path d="M6 72.8 Q60 75 114 72.8" fill="none" stroke="#000" stroke-width=".5" opacity=".35"/>
+<path d="M21 4 H99" stroke="#62666d" stroke-width=".7" opacity=".85"/>`;
+  // The control strip: dark glass, five round keys, the LEDs above them.
+  const ly = 20.2, ky = 25.6;
+  const led = (x, lit, col) => lit && on ? `<circle cx="${x}" cy="${ly}" r="1.7" fill="${col}" opacity=".35"/><circle cx="${x}" cy="${ly}" r=".8" fill="${col}"/>` : `<circle cx="${x}" cy="${ly}" r=".6" fill="#30343a"/>`;
+  const key = (x, glyph, ring = "#d7dade") => `<circle cx="${x}" cy="${ky}" r="2.9" fill="#121316" stroke="${ring}" stroke-width=".5"/>${glyph}`;
+  const g = (d, col = "#e4e6e9") => `<path d="${d}" fill="none" stroke="${col}" stroke-width=".45" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const steps = (x0, n) => [0, 1, 2].map((i) => led(F(x0 + i * 2.8), n === i, "#e8f1ff")).join("");
+  const pw = on ? "#ff5a4f" : "#e53935";
+  const panel = ntKeep(`<g transform="translate(0 -3.4)"><rect x="31" y="16.6" width="58" height="13.4" rx="6.7" fill="#0b0c0e" stroke="#555a62" stroke-width=".6"/>
+<path d="M35 17.8 H85" stroke="#fff" stroke-width=".5" opacity=".08"/>
+${led(38.6, c.tLed === 0, "#ff3b30")}${led(41.8, c.tLed === 1, "#2f8bff")}${led(49.5, heat, "#ff8a3c")}${steps(65.2, c.kLed)}${steps(74.6, c.aLed)}
+${key(40.2, g(`M40.2 24.1 V25.6 L41.3 26.4 M40.2 ${ky} m-1.9 0 a1.9 1.9 0 1 0 3.8 0 a1.9 1.9 0 1 0 -3.8 0`))}
+${key(49.5, g("M48.5 24 q.6 .8 0 1.6 t0 1.6 M49.5 24 q.6 .8 0 1.6 t0 1.6 M50.5 24 q.6 .8 0 1.6 t0 1.6"))}
+${key(60, g("M58.9 24.3 A1.5 1.5 0 1 0 61.1 24.3 M60 23.5 V25.5", pw), on ? "#ff5a4f" : "#c62828")}
+${key(68, g("M66.8 24.1 V25.9 H69.2 M66.9 27 h.1 M68 27 h.1 M69.1 27 h.1"))}${key(77.4, g("M76.3 24.2 V27 M77.4 24.2 V27 M78.5 24.2 V27"))}
+${on ? `<circle cx="60" cy="${ky}" r="4" fill="#ff5a4f" opacity=".18"/>` : ""}</g>`);
+  // Each foot well: a padded collar, the dark cavity, the back wall lit,
+  // two rollers studded with knots on its floor and an air bag each side.
+  const well = (mx) => {
+    const X = (x) => F(mx < 0 ? x : 120 - x);
+    const outer = `M${X(24)} 31.4 H${X(50)} Q${X(57.2)} 31.4 ${X(57.8)} 39 L${X(59.2)} 61 Q${X(59.6)} 69 ${X(51.6)} 69 H${X(17.6)} Q${X(9.6)} 69 ${X(10.4)} 61 L${X(15.4)} 39 Q${X(16.4)} 31.4 ${X(24)} 31.4 Z`;
+    const inner = `M${X(25.6)} 35.8 H${X(48.6)} Q${X(53.4)} 35.8 ${X(53.8)} 41 L${X(54.9)} 59.2 Q${X(55.2)} 64.8 ${X(49.8)} 64.8 H${X(19.6)} Q${X(14.2)} 64.8 ${X(14.8)} 59.2 L${X(17.4)} 41 Q${X(18.2)} 35.8 ${X(25.6)} 35.8 Z`;
+    const cl = ntId();
+    defs += `<clipPath id="${cl}"><path d="${inner}"/></clipPath>`;
+    const cx = mx < 0 ? 35.5 : 84.5;
+    // The knots of a roller, sliding to and fro as it turns.
+    const roller = (y, w, n, k, phase) => {
+      const dur = F(2.4 - 1.5 * knead);
+      const shift = F(1.3 + 1.1 * knead);
+      const move = on ? `<animateTransform attributeName="transform" type="translate" values="0 0;${shift} 0;0 0;${-shift} 0;0 0" dur="${dur}s" begin="${F(phase * Number(dur))}s" repeatCount="indefinite"/>` : "";
+      const knots = Array.from({ length: n }, (_, i) => cx - w / 2 + (i + .5) * w / n)
+        .map((x) => `<ellipse cx="${F(x)}" cy="${y}" rx="${F(1.9 * k)}" ry="${F(1.5 * k)}" fill="#4d525a"/><ellipse cx="${F(x - .5 * k)}" cy="${F(y - .55 * k)}" rx="${F(.75 * k)}" ry="${F(.5 * k)}" fill="#9aa0a8" opacity=".7"/>`).join("");
+      return `<rect x="${F(cx - w / 2 - 1)}" y="${F(y - 1.4 * k)}" width="${F(w + 2)}" height="${F(2.8 * k)}" rx="${F(1.4 * k)}" fill="#25282c"/><g>${move}${knots}</g>`;
+    };
+    // The air bags along the sides: blue and breathing while the air runs.
+    const bag = (x) => {
+      const rx0 = 1.8, rx1 = F(2.1 + 3 * air), dur = F(3.4 - 1.4 * air);
+      const blow = air > 0;
+      return `<ellipse cx="${F(x)}" cy="51.4" rx="${rx0}" ry="9.6" fill="${blow ? "#5aa7e8" : "#2a2d31"}" opacity="${blow ? .55 : 1}">${blow ? `<animate attributeName="rx" values="${rx0};${rx1};${rx0}" dur="${dur}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".35;.75;.35" dur="${dur}s" repeatCount="indefinite"/>` : ""}</ellipse>`;
+    };
+    const warm = heat ? `<path d="${inner}" fill="url(#${glow})"><animate attributeName="opacity" values=".7;1;.7" dur="2.6s" repeatCount="indefinite"/></path>` : "";
+    return `<path d="${outer}" fill="url(#${rim})"/><path d="${outer}" fill="none" stroke="#5c6067" stroke-width=".5" opacity=".7"/>
+<path d="M${X(19.6)} 33.4 Q${X(36.5)} 32.2 ${X(54)} 33.4" fill="none" stroke="#6a6e75" stroke-width=".7" opacity=".55"/>
+<path d="${inner}" fill="url(#${hole})"/>
+<g clip-path="url(#${cl})"><path d="M${X(12)} 35.8 H${X(58)} V42.6 H${X(12)} Z" fill="#2d3035"/><path d="M${X(25)} 39 H${X(48)}" stroke="#5e636a" stroke-width=".4" stroke-dasharray=".9 .7"/>
+${warm}${roller(50.6, 25, 4, 1, 0)}${roller(57.6, 30, 5, 1.15, .5)}${bag(mx < 0 ? 18.4 : 101.6)}${bag(mx < 0 ? 52.6 : 67.4)}</g>
+<path d="${inner}" fill="none" stroke="#08090a" stroke-width=".9"/>`;
+  };
+  // Warm air rising from the wells.
+  const rise = heat ? [[29, 49], [43, 49], [77, 49], [91, 49]].map(([x, y], i) => `<path d="M${x} ${y} q-2.4 -3.4 0 -6.8 t0 -6.8" fill="none" stroke="#ff8a65" stroke-width="1.4" stroke-linecap="round" opacity="0"><animate attributeName="opacity" values="0;.7;0" dur="2.8s" begin="${F(i * .7)}s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 4;0 -3" dur="2.8s" begin="${F(i * .7)}s" repeatCount="indefinite"/></path>`).join("") : "";
+  const wells = well(-1) + well(1);
+  return `<defs>${shell}</defs>${ntKeep(`<defs>${defs}</defs>`)}${body}${panel}${ntKeep(wells)}${rise}`;
+}
+// The blood pressure monitors (#163): the Checkme BP2 and its kind, the
+// electronics on the cuff; the Withings BPM Connect, a tube beside its cuff;
+// and the one on a table, its hose and its cuff (Omron M7). The figures are
+// the last measurement's, at all times; while one is taken the cuff fills,
+// the bar climbs and the heart beats, without a figure being made up.
+const bpHeart = (x, y, s, fill, beat) => `<g transform="translate(${cvF(x)} ${cvF(y)})"><path d="M0 ${cvF(s * .46)} C${cvF(-s * .9)} ${cvF(-s * .12)} ${cvF(-s * .5)} ${cvF(-s * .62)} 0 ${cvF(-s * .2)} C${cvF(s * .5)} ${cvF(-s * .62)} ${cvF(s * .9)} ${cvF(-s * .12)} 0 ${cvF(s * .46)} Z" fill="${fill}">${beat ? `<animateTransform attributeName="transform" type="scale" values="1;1.28;1;1.16;1;1" keyTimes="0;.14;.3;.42;.6;1" dur=".95s" repeatCount="indefinite"/>` : ""}</path></g>`;
+// The bar that climbs while the cuff fills, lying or standing.
+const bpBar = (x, y, w, h, on, off) => { const up = h > w, r = cvF(Math.min(w, h) / 2);
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${off}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${on}">${up ? `<animate attributeName="height" values="0;${h};${h};0" keyTimes="0;.55;.62;1" dur="7s" repeatCount="indefinite"/><animate attributeName="y" values="${cvF(y + h)};${y};${y};${cvF(y + h)}" keyTimes="0;.55;.62;1" dur="7s" repeatCount="indefinite"/>` : `<animate attributeName="width" values="0;${w};${w};0" keyTimes="0;.55;.62;1" dur="7s" repeatCount="indefinite"/>`}</rect>`; };
+// An irregular heartbeat: a heart between two waves, in amber.
+const bpIrr = (x, y, s) => `<g>${bpHeart(x, y, s, "#ffa726")}<path d="M${cvF(x - s * .95)} ${cvF(y - s * .5)} q${cvF(-s * .4)} ${cvF(s * .5)} 0 ${s} M${cvF(x + s * .95)} ${cvF(y - s * .5)} q${cvF(s * .4)} ${cvF(s * .5)} 0 ${s}" stroke="#ffa726" stroke-width="${cvF(s * .2)}" fill="none" stroke-linecap="round"/></g>`;
+const bpLow = (x, y, col) => `<rect x="${x}" y="${y}" width="6" height="3.2" rx=".6" fill="none" stroke="${col}" stroke-width=".5"/><rect x="${cvF(x + 6.2)}" y="${cvF(y + 1)}" width=".7" height="1.2" fill="${col}"/><rect x="${cvF(x + .6)}" y="${cvF(y + .6)}" width="1.3" height="2" fill="${col}"/>`;
+const bpText = (x, y, fs, fill, txt, anchor = "start", more = "") => `<text x="${cvF(x)}" y="${cvF(y)}" font-size="${cvF(fs)}" fill="${fill}" text-anchor="${anchor}" ${NT_FONT} ${more}>${esc(txt)}</text>`;
+function ntBpCuff(c) {
+  const fab = ntId(), roll = ntId(), body = ntId(), cap = ntId(), glass = ntId();
+  const puff = (d) => c.on ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 ${d};0 0" keyTimes="0;.55;1" dur="7s" repeatCount="indefinite"/>` : "";
+  const blue = "#c4eaff", dim = "#6fa3bf";
+  const top = `<g>${puff(-2.4)}<path d="M9 46 V22 Q9.4 11.6 18 11 H102 Q110.6 11.6 111 22 V46 Z" fill="url(#${roll})"/>
+<path d="M7.6 21 Q8.2 10.2 17.4 9.6 H102.6 Q111.8 10.2 112.4 21 Q111.4 30.6 102 31.2 H18 Q8.6 30.6 7.6 21 Z" fill="url(#${fab})" stroke="#3a3d42" stroke-width=".7"/>
+<path d="M10 21.4 Q10.8 28.4 18.4 29 H101.6 Q109.2 28.4 110 21.4" fill="none" stroke="#5a5e64" stroke-width=".5" stroke-dasharray="1.3 .9"/>
+<rect x="54.6" y="26" width="10.8" height="6" rx=".6" fill="#8e9297"/><path d="M54.6 27 H65.4" stroke="#b4b8bc" stroke-width=".4"/></g>`;
+  const low = `<g>${puff(2)}<path d="M9 70 H111 V91 Q110.6 98.4 103.4 98.8 H16.6 Q9.4 98.4 9 91 Z" fill="url(#${fab})" stroke="#3a3d42" stroke-width=".6"/>
+<path d="M12.4 80 V92 Q12.8 96 17 96.2 H103 Q107.2 96 107.6 92 V80" fill="none" stroke="#54585e" stroke-width=".5" stroke-dasharray="1.3 .9"/>
+${[84, 87, 90, 93].map((y) => `<path d="M16 ${y} H104" stroke="#fff" stroke-width=".3" opacity=".06"/>`).join("")}</g>`;
+  const num = c.sys ? `${c.sys}/${c.dia}` : "--/--";
+  const pf = c.pul && c.pul.length > 2 ? 14 : 17, hx = c.pul ? 99.4 - c.pul.length * pf * .57 : 108;
+  const face = c.on ? `${bpHeart(25, 53, 12, "#ff6b6b", true)}${bpBar(38, 49.6, 64, 6.4, blue, "#1b2a33")}`
+    : `${bpText(15.6, 60.4, Math.min(19, (hx - 20.6) / (num.length * .55)), blue, num, "start", `font-weight="700"`)}${c.pul ? `${bpHeart(hx, 54.6, 7.6, blue)}${bpText(104.4, 60.4, pf, blue, c.pul, "end", `font-weight="700"`)}` : ""}`;
+  const bar = `${bpText(16, 44, 3.9, dim, `SYS/DIA ${c.unit || ""}`)}${c.at && !c.on ? bpText(c.low ? 95 : 104.2, 44, Math.min(3.9, 34 / Math.max(1, c.at.length * .52)), dim, c.at, "end") : ""}${c.low ? bpLow(97.4, 40.8, "#ff6b6b") : ""}${c.irr ? bpIrr(62, 42.6, 4) : ""}`;
+  // In a colour: the shell takes it evenly, its edge of light and its metal
+  // ends left as they are.
+  const dk = !!c.tint && c.tint !== "white";
+  return `<defs>${dk ? ntV(body, "#b2b2b2", "#8a8a8a") : ntV(body, "#ffffff", "#e2e2e2")}</defs>
+${ntKeep(`<defs><linearGradient id="${cap}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8ebee"/><stop offset=".5" stop-color="#a9afb6"/><stop offset="1" stop-color="#d3d7db"/></linearGradient>${ntV(fab, "#303338", "#1a1c1f")}${ntV(roll, "#222529", "#111214")}${ntV(glass, "#1c2026", "#0a0c0f")}</defs>${ntShadow(60, 99, 60)}${top}${low}<rect x="3" y="34.6" width="114" height="48" rx="4.6" fill="url(#${cap})"/>`)}
+<rect x="8" y="34" width="104" height="49.2" rx="3.6" fill="url(#${body})"/><path d="M11 34.5 H109" stroke="#ffffff" stroke-width=".6" opacity=".9"/><path d="M10 82.6 H110" stroke="${dk ? "#8a8a8a" : "#b0b0b0"}" stroke-width=".7" opacity=".7"/>
+${ntKeep(`<rect x="11" y="37" width="98" height="28.6" rx="3.4" fill="url(#${glass})" stroke="#000" stroke-width=".5"/><path d="M14 38 H106" stroke="#fff" stroke-width=".4" opacity=".12"/>${bar}${face}
+<circle cx="75.6" cy="74.4" r="4.6" fill="#fbfcfd" stroke="#aeb4ba" stroke-width=".6"/><path d="M73.4 72.6 H77.8 M73.4 74.4 H77.8 M73.4 76.2 H77.8" stroke="#3b4046" stroke-width=".7" stroke-linecap="round"/>
+<rect x="84" y="69.8" width="23" height="9.2" rx="4.6" fill="#22366f"/>${bpText(95.5, 75.9, 4, "#dfe6ff", "START", "middle")}`)}`;
+}
+function ntBpTube(c) {
+  const fab = ntId(), inn = ntId(), pat = ntId(), tube = ntId(), flap = ntId();
+  const dark = ["black", "red", "grey"].includes(c.tint), ink = dark ? "#f3f6f8" : "#2f3943", faint = dark ? "#d5dade" : "#7b858f", rail = dark ? "#ffffff30" : "#00000018";
+  const puff = c.on ? `<animateTransform attributeName="transform" type="scale" values="1 1;1.035 1.02;1 1" keyTimes="0;.55;1" dur="7s" repeatCount="indefinite"/>` : "";
+  const wall = "M40 22 A35 9 0 0 0 110 22 V89 A35 9 0 0 1 40 89 Z", fold = "M84 44 Q84.6 35.6 92 33.6 Q106 30.6 111.4 20.4 L112.4 87 Q106 94.6 91.4 97.8 Q84 99 84 91.4 Z";
+  const cuff = `<g transform="translate(75 60)"><g>${puff}<g transform="translate(-75 -60)">
+<path d="M58 12 q-1 -7 4.4 -7.4 q5.4 -.2 5 5.4" fill="none" stroke="#5d6166" stroke-width="1.5"/>
+<ellipse cx="75" cy="22" rx="35" ry="9" fill="url(#${inn})"/><path d="${wall}" fill="url(#${fab})"/><path d="${wall}" fill="url(#${pat})"/>
+<path d="M40 22 A35 9 0 0 0 110 22" fill="none" stroke="#6c7076" stroke-width="1.6"/><path d="M40 22 A35 9 0 0 1 110 22" fill="none" stroke="#80848a" stroke-width="1"/>
+<path d="M40 25.4 A35 9 0 0 0 84 33.9" fill="none" stroke="#c2c5c9" stroke-width=".4" stroke-dasharray="1.2 .9" opacity=".8"/>
+<path d="M81 44 Q81.6 36 89 34 V97.4 Q81 99 81 92 Z" fill="#000" opacity=".16"/><path d="${fold}" fill="url(#${flap})"/><path d="${fold}" fill="url(#${pat})"/><path d="${fold}" fill="none" stroke="#75797f" stroke-width="1.3"/>
+<path d="M86.4 45 Q87 38 93 36.2 M86.4 45 V91 Q86.6 95.4 91 94.8" fill="none" stroke="#c9ccd0" stroke-width=".4" stroke-dasharray="1.2 .9"/></g></g></g>`;
+  const row = (lab, v, y, fs) => `${bpText(28, y - fs * .86, 4, faint, lab, "middle", `letter-spacing=".5"`)}${bpText(28, y, v.length > 3 ? fs * .78 : fs, ink, v, "middle", `font-weight="700"`)}`;
+  const face = c.on ? `${bpHeart(28, 26, 12, "#e5484d", true)}${bpBar(25, 40, 6, 34, "#43a047", rail)}`
+    : `${row("SYS", c.sys || "--", 31, 14.6)}${row("DIA", c.dia || "--", 52.6, 14.6)}${c.irr ? bpIrr(28, 59.4, 4.4) : bpHeart(28, 59.4, 4.6, "#e5484d")}${bpText(28, 73.4, 11.4, ink, c.pul || "--", "middle", `font-weight="700"`)}`;
+  return `<defs><linearGradient id="${tube}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${dark ? "#8a8a8a" : "#dcdcdc"}"/><stop offset=".22" stop-color="${dark ? "#b8b8b8" : "#ffffff"}"/><stop offset=".72" stop-color="${dark ? "#a6a6a6" : "#f4f4f4"}"/><stop offset="1" stop-color="${dark ? "#808080" : "#c6c6c6"}"/></linearGradient></defs>
+${ntKeep(`<defs><linearGradient id="${fab}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#74787e"/><stop offset=".45" stop-color="#9a9ea4"/><stop offset="1" stop-color="#7c8086"/></linearGradient><linearGradient id="${flap}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a0a4aa"/><stop offset="1" stop-color="#7f8389"/></linearGradient>${ntV(inn, "#54585d", "#83878d")}<pattern id="${pat}" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><path d="M0 .5 H1.2 M1 1.6 H2.2" stroke="#fff" stroke-width=".3" opacity=".22"/><path d="M.3 1.1 H1.4" stroke="#000" stroke-width=".3" opacity=".16"/></pattern></defs>${ntShadow(62, 99, 58)}${cuff}<path d="M46 20 V97 Q52 92 52 60 Q52 30 46 20 Z" fill="#000" opacity=".16"/>`)}
+<rect x="9" y="2" width="38" height="98" rx="10" fill="url(#${tube})" stroke="${dark ? "#808080" : "#b6b6b6"}" stroke-width=".5"/><ellipse cx="28" cy="6.4" rx="15.6" ry="3" fill="#ffffff" opacity=".8"/>
+${ntKeep(`${face}<circle cx="28" cy="88.6" r="6" fill="${rail}" stroke="${faint}" stroke-width=".6"/><rect x="25.4" y="${c.on ? 76.6 : 78.2}" width="5.2" height="1.3" rx=".6" fill="${c.irr ? "#ffa726" : c.low ? "#ef5350" : "#43a047"}">${c.on ? `<animate attributeName="opacity" values="1;.25;1" dur="1.2s" repeatCount="indefinite"/>` : ""}</rect>${c.low ? bpLow(24.6, 10, "#ef5350") : ""}`)}`;
+}
+function ntBpMonitor(c) {
+  const fab = ntId(), face = ntId(), base = ntId(), lcd = ntId(), key = ntId();
+  const ink = "#182024", off = "#18202412", lab = "#39454a";
+  const puff = c.on ? `<animateTransform attributeName="transform" type="scale" values="1 1;1.03 1.08;1 1" keyTimes="0;.55;1" dur="7s" repeatCount="indefinite"/>` : "";
+  const cuff = `<path d="M70 32 C44 12 8 18 4.6 46 Q3.6 58 8 62" fill="none" stroke="#17191c" stroke-width="4"/><path d="M70 31 C44 11 8.8 17 5.4 45" fill="none" stroke="#4b5057" stroke-width=".9" opacity=".8"/>
+<g transform="translate(88 22)"><g>${puff}<g transform="translate(-88 -22)"><rect x="62" y="0" width="53" height="42" rx="7" fill="url(#${fab})" stroke="#3c4149" stroke-width=".7"/>
+<ellipse cx="66.6" cy="21" rx="7.4" ry="20.6" fill="#15181c" stroke="#3c4149" stroke-width=".7"/><path d="M66.6 4 q4.6 17 0 34 q-4.4 -15 -.6 -27 q2.4 9 .4 18" fill="none" stroke="#4c525b" stroke-width="1"/>
+<path d="M79 4.4 H108 Q111 4.6 111 7.6 V34.4 Q111 37.4 108 37.6 H79" fill="none" stroke="#5a616b" stroke-width=".5" stroke-dasharray="1.4 1"/>
+<path d="M92 10 H106 M92 13.4 H102" stroke="#cdd3da" stroke-width="1.3" stroke-linecap="round"/><path d="M85.4 8 V31 M83 28.4 L85.4 31.4 L87.8 28.4" fill="none" stroke="#cdd3da" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"/></g></g></g>`;
+  const dig = (v, y, h) => { const txt = String(v); const t = h * .13, pitch = h * .52 + t * 1.6; const dots = (txt.match(/\./g) || []).length; const body = txt.padStart(3 + dots, " "); const w = (body.length - dots) * pitch + dots * t * 1.6; return seg7(body, 75 - w, y, h, ink, off); };
+  const rowL = (y, a, b) => `${bpText(15, y, 5, lab, a, "start", `font-weight="700"`)}${b ? bpText(15, y + 4.2, 3.3, lab, b) : ""}`;
+  const screen = c.on ? `${rowL(53, "SYS", c.unit)}${rowL(68, "DIA", c.unit)}${bpHeart(58, 58, 15, "#c62828", true)}${bpBar(34, 48, 5, 34, ink, "#18202420")}`
+    : `${rowL(53, "SYS", c.unit)}${rowL(68.6, "DIA", c.unit)}${rowL(82, "PULSE", "")}${dig(c.sys || "---", 46.4, 13.6)}${dig(c.dia || "---", 62, 13.6)}${dig(c.pul || "---", 77.8, 8.4)}${c.at ? bpText(42, 49.4, Math.min(3.4, 13 / Math.max(1, c.at.length * .52)), lab, c.at, "end") : ""}${c.irr ? bpIrr(38, 66.4, 5) : ""}${c.low ? bpLow(34, 56, "#c62828") : ""}${bpHeart(42, 81, 4.4, "#c62828")}`;
+  const btn = (x, y, d) => `<circle cx="${x}" cy="${y}" r="4.4" fill="url(#${key})" stroke="#5a616a" stroke-width=".5"/><path d="${d}" fill="none" stroke="#d9dee3" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return `<defs>${ntV(face, "#3a3f46", "#22262b")}${ntV(base, "#f6f6f6", "#d2d2d2")}</defs>
+${ntKeep(`<defs>${ntV(fab, "#2c3139", "#171a1f")}${ntV(lcd, "#e3eae7", "#bccac4")}${ntV(key, "#30353c", "#1c2025")}</defs>${ntShadow(60, 101, 60)}${cuff}`)}
+<path d="M5 78 H115 V90 Q115 102 103 102 H17 Q5 102 5 90 Z" fill="url(#${base})"/><path d="M9 99 Q60 103.4 111 99" fill="none" stroke="#aeaeae" stroke-width=".6"/>
+<rect x="4.6" y="39" width="110.8" height="53" rx="11" fill="url(#${face})" stroke="#4c525a" stroke-width=".7"/><path d="M14 40.2 H106" stroke="#6d747c" stroke-width=".7" opacity=".8"/>
+${ntKeep(`<rect x="10.4" y="43.4" width="68" height="44" rx="4" fill="#0e1013"/><rect x="11.8" y="44.8" width="65.2" height="41.2" rx="3" fill="url(#${lcd})"/>${screen}
+${btn(89, 50.6, "M89 47.6 V53.6 L91 51.8 L87.2 49.2 M89 47.6 L91 49.4 L87.2 52")}${btn(103, 50.6, "M100.8 48.8 H105.2 M100.8 50.6 H105.2 M100.8 52.4 H103.6")}${btn(89, 62.4, "M90 60.4 L87.8 62.4 L90 64.4")}${btn(103, 62.4, "M102 60.4 L104.2 62.4 L102 64.4")}
+<rect x="83.4" y="71.4" width="25.4" height="14" rx="5" fill="url(#${key})" stroke="#5a616a" stroke-width=".6"/>${bpText(96.1, 77.4, 4.2, "#eef1f4", "START", "middle", `font-weight="700"`)}<path d="M88.4 78.8 H103.8" stroke="#29b6c6" stroke-width=".7"/>${bpText(96.1, 83.2, 4.2, "#eef1f4", "STOP", "middle", `font-weight="700"`)}`)}`;
+}
+const NT_DRAW = { bp_cuff: ntBpCuff, bp_tube: ntBpTube, bp_monitor: ntBpMonitor, foot: ntFootMassager, cov_bed: ntCovBed, cov_recliner: ntCovRecliner, cov_desk: ntCovDesk, pond: ntPond, toilet: ntToilet, spk_turntable: ntSpkTurntable, spk_subwoofer: ntSpkSub, spk_sonos_sub: ntSpkSonosSub, spk_yamaha_sub: ntSpkYamahaSub, spk_focal_cub: ntSpkFocalCub, spk_hifi: ntSpkHifi, spk_dab_radio: ntSpkDab, spk_clock_radio: ntSpkClockRadio, spk_cd_player: ntSpkCd, spk_cassette_deck: ntSpkCassette, str_bluray: strBluray, str_dvd: strDvd, str_vhs: strVhs, con_racing_sim: conRacingSim, blanket: ntBlanket, gas: ntGasCylinder, bbq: ntBbq, tool_compressor: ntToolCompressor, tool_drill_press: ntToolDrillPress, tool_table_saw: ntToolTableSaw, tool_miter_saw: ntToolMiterSaw, tool_cnc: ntToolCnc, tool_lathe: ntToolLathe, tool_router_table: ntToolRouterTable, tool_dust_extractor: ntToolDustExtractor, tool_sandblaster: ntToolSandblaster, tool_planer: ntToolPlaner, tool_band_saw: ntToolBandSaw, tool_scroll_saw: ntToolScrollSaw, tool_bench_grinder: ntToolBenchGrinder, tool_belt_grinder: ntToolBeltGrinder, tool_press: ntToolPress, tool_welder: ntToolWelder, tool_plasma_cutter: ntToolPlasma, steamer: ntSteamer, canister: ntCanister, spk_jukebox: (c) => ntJukebox({ on: c.st !== "off" && c.st !== undefined, playing: c.st === "playing" }), wd_under_sink: ntWdUnderSink, wd_column: ntWdColumn, con_pincab: (c) => arcPincab({ ...c, playing: c.st === "playing" }), con_arcade_bartop: (c) => arcBartop({ ...c, playing: c.st === "playing" }), con_arcade_upright: (c) => arcUpright({ ...c, playing: c.st === "playing" }), strip_shelly: ntStripShelly, strip_classic: ntStripClassic, strip_plug: ntStripPlug, gas_fireplace: ntGasFireplace, fp_tm31: ntFoodTm31, fp_tm6: ntFoodTm6, ft_creami: (c) => ftDraw(c, () => ftCreamiClassic(false)), ft_creami_bar: (c) => ftDraw(c, () => ftCreamiClassic(true)), ft_creami_deluxe: (c) => ftDraw(c, ftCreamiDeluxe), ft_creami_xl: (c) => ftDraw(c, ftCreamiXL), ft_creami_swirl: (c) => ftDraw(c, () => ftCreamiSwirl(false)), ft_creami_scoop_swirl: (c) => ftDraw(c, () => ftCreamiSwirl(true)), ft_slushi: (c) => ftDraw(c, ftSlushi), ft_slushi_duo: (c) => ftDraw(c, ftSlushiDuo), rack_box: ntRackBox, rack_accordion: ntRackAccordion, rack_frame: ntRackFrame, vlv_aqara: ntValveAqara, vlv_tuya: ntValveTuya,  fb_plus: ntFingerbot, fb_switchbot: ntFingerbot, fb_classic: ntFingerbot, ths_co2_eink: ntCo2Eink, ths_switchbot_co2: (c) => ntSbPro(c, true), ths_switchbot_pro: (c) => ntSbPro(c, false), ths_switchbot_meter: (c) => ntSbMeter(c, false), ths_switchbot_plus: (c) => ntSbMeter(c, true), ths_switchbot_outdoor: ntSbOutdoor, ths_co2_box: ntCo2Box, ths_co2_netatmo: (c) => ntCo2Netatmo(c, false), ths_co2_netatmo_module: (c) => ntCo2Netatmo(c, true), cov_shutter: ntCovShutter, cov_blind: ntCovBlind, cov_venetian: (c) => ntCovVenetian(c, false), cov_raffstore: (c) => ntCovVenetian(c, true), cov_pergola: ntCovPergola, cov_awning: ntCovAwning, cov_curtain: ntCovCurtain, pellet_grill: ntPelletGrill, ths_disc: ntThsDisc, ths_square: ntThsSquare, ths_cushion: ntThsCushion, ths_stick: ntThsStick, ths_lcd_stand: ntThsLcdStand, ths_lcd_probe: ntThsLcdProbe, ths_lcd_round: ntThsLcdRound, dryer: ntFilamentDryer, humidifier: ntHumidifier, circulator: ntCirculator, irr_sprinkler: ntIrrSprinkler, irr_tap: ntIrrTap, irr_drip: ntIrrDrip, irr_flowers: ntIrrFlowers, lit_globe: ntLitterGlobe, lit_box: ntLitterBox, det_smoke: ntDetSmoke, det_co: ntDetCo, det_leak: ntDetLeak, det_door: ntDetDoor, det_vibration: ntDetVibration, det_glass: ntDetGlass, spk_smart: ntSpkSmart, spk_homepod_mini: ntSpkMini, spk_sonos_one: ntSpkOne, spk_bookshelf: ntSpkShelf, spk_sonos_move: ntSpkMove, spk_soundbar: ntSpkBar, spk_echo_dot: ntSpkDot, spk_echo_dot_max: ntSpkDotMax, spk_nest_mini: ntSpkNest, spk_sonos_era100: ntSpkEra100, spk_sonos_era300: ntSpkEra300, spk_bose_wave: ntSpkWave, spk_bose_500: ntSpkBose500, spk_bose_soundlink: ntSpkFlex, spk_bose_soundbar: ntSpkBoseBar, spk_sonos_five: ntSpkFive, spk_sonos_play: ntSpkPlay, spk_sonos_roam: ntSpkRoam, spk_sonos_ray: ntSpkRay, spk_sonos_amp: ntSpkAmp, spk_sonos_port: ntSpkPort, spk_bose_ultra: ntSpkBoseUltra, spk_bose_portable: ntSpkBosePortable, spk_bose_amp: ntSpkBoseAmp, spk_focal_bird: ntSpkFocalBird, spk_focal_od6: ntSpkFocalOd6, spk_denon_avr: ntSpkDenon, spk_avr: ntSpkAvr, spk_wiim_amp: ntSpkWiim, spk_smart_clock: ntSpkClock, str_apple_tv: (c) => strZoom(strAppleTv(c), 54, 1.45), str_fire_tv_cube: strFireCube, str_fire_tv_stick: (c) => strStick(c, true), str_google_tv_streamer: strGoogleStreamer, str_chromecast: strChromecast, str_shield: strShield, str_shield_pro: strShieldPro, str_roku: strRoku, str_mi_box: strMiBox, str_freebox: strFreebox, str_decoder: strDecoder, str_box: strBox, str_stick: (c) => strStick(c, false), con_ps1: conPs1, con_ps2: conPs2, con_ps3: conPs3, con_ps4: (c) => conPs4(c, false), con_ps4_pro: (c) => conPs4(c, true), con_ps5: conPs5, con_xbox: conXbox, con_xbox_360: conX360, con_xbox_one: conXone, con_xbox_series_x: conXsx, con_xbox_series_s: conXss, con_switch: (c) => conSwitch(c, false), con_switch_2: (c) => conSwitch(c, true), con_switch_lite: conSwitchLite, con_ps_vita: conVita, con_nes: conNes, con_snes: conSnes, con_n64: conN64, con_gamecube: conGamecube, con_wii: conWii, con_megadrive: conMegadrive, tank: ntTank, fws: ntFresh, solth: ntSolarThermal, wood: ntWoodStove, mob_scooter: mobScooter, mob_offroad: mobOffroad, mob_ebike: mobEbike, mob_gyropode: mobGyropode, mob_motorcycle: mobMotorcycle, mob_charger: mobBatCharger, meter_clamp: ntMeterClamp, meter_box: ntMeterBox, meter_dome: ntMeterDome, meter_gas: ntGas, meter_water: ntWater, booster: ntBooster, sump: ntSump, pool: ntPoolRobot, floor: ntFloor, spa: ntSpa, sauna: ntSauna, aquarium: ntAquarium, linky: ntLinky, tree: ntTree };
 // What a tint leaves alone: a part wrapped by ntKeep (an app's tile, a
 // display, a tyre).
 const ntKeep = (s) => `<!--k-->${s}<!--/k-->`;
 // The drawings a tint applies to: appliances, not the scenes around them
 // (a sump's pit, a floor, a garden, a pool, a roof).
-const NT_TINTED = /^(strip_|con_(?!arcade|pincab)|str_|spk_(?!jukebox)|lit_|det_|mob_|irr_tap$|dryer$|humidifier$|fws$|wood$|booster$|circulator$|pellet_grill$|wd_column$)/;
+const NT_TINTED = /^(strip_|con_(?!arcade|pincab|racing)|str_|spk_(?!jukebox)|lit_|det_|mob_|irr_tap$|dryer$|humidifier$|fws$|wood$|booster$|circulator$|pellet_grill$|wd_column$|foot$|bp_)/;
 // Winter (dosing-tank-card #3): flakes falling slowly over a drawing, snow
 // lying on what it covers, a cover over a spa, a pool or a grill.
 function ntFlakes(n = 12) {
@@ -5895,7 +7342,7 @@ function ntWinter(d, body) {
 function ntSvg(d) {
   ntN = 0;
   const draw = NT_DRAW[d && d.kind] || ntLinky;
-  if (d && d.photo) return `<svg class="nt-svg" viewBox="0 -10 120 135">${ntPhoto(d)}</svg>`;
+  if (d && d.photo) return `<svg class="nt-svg" viewBox="0 -10 120 ${photoH(d.photo)}">${ntPhoto(d)}</svg>`;
   const body = d && d.winter ? ntWinter(d, draw(d)) : draw(d || {});
   // A speaker sold in the colour asked is drawn in it, and not tinted.
   let tint = d && d.tint && NT_TINTED.test(d.kind || "") ? d.tint : "";
@@ -5912,7 +7359,7 @@ function ntSvg(d) {
 function ntHtml(cls, d) {
   const flags = ["nt", `nt-k-${(d && d.kind) || "none"}`, d && /^(irr|lit|det|spk)_/.test(d.kind) ? "nt-c7" : "", d && d.on ? "nt-on" : "", d && d.unav ? "nt-unav" : "", d && d.photo ? "nt-photo" : "", d && d.vertical ? "nt-up" : ""].filter(Boolean).join(" ");
   return `
-        <div class="machine ${cls} ${flags}">${ntSvg(d)}</div>`;
+        <div class="machine ${cls} ${flags}${d && d.photo ? photoBoxClass(d.photo) : ""}"${d && d.photo ? photoBoxStyle(d.photo) : ""}>${ntSvg(d)}</div>`;
 }
 
 // The new drawings' motion: nothing moves until the machine runs (nt-on),
@@ -5957,6 +7404,7 @@ const NT_CSS = `
         .nt-on .nta-shimmer{animation:nt-shimmer 3s ease-in-out infinite}
         .nta-glow{animation:nt-glow 1.8s ease-in-out infinite}
         .nt-on .nta-warm{animation:nt-warm 2.6s ease-in-out infinite}
+        .nt-on .nta-thump{transform-box:fill-box;transform-origin:center;animation:nt-thump .5s ease-out infinite}
         .nt-on .nta-pop{transform-box:fill-box;transform-origin:center;animation:nt-pop 1.6s ease-out infinite}
         .nt-on .nta-sway{transform-box:fill-box;transform-origin:center bottom;animation:nt-sway 3.2s ease-in-out infinite}
         .nt-on .nta-vib{animation:nt-vib .12s linear infinite}
@@ -6034,6 +7482,7 @@ const NT_CSS = `
         @keyframes nt-shimmer{0%,100%{opacity:0}50%{opacity:.5}}
         @keyframes nt-glow{0%,100%{opacity:.45}50%{opacity:1}}
         @keyframes nt-warm{0%,100%{opacity:.1}50%{opacity:.26}}
+        @keyframes nt-thump{0%,100%{transform:scale(1)}25%{transform:scale(1.07)}60%{transform:scale(.985)}}
         @keyframes nt-pop{0%{transform:scale(.2);opacity:0}40%{opacity:.95}100%{transform:scale(1.4);opacity:0}}
         @keyframes nt-sway{0%,100%{transform:skewX(-7deg)}50%{transform:skewX(7deg)}}
         @keyframes nt-vib{0%,100%{transform:translate(0,0)}25%{transform:translate(.35px,-.2px)}75%{transform:translate(-.35px,.2px)}}

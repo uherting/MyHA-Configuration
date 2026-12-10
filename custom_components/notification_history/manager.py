@@ -15,11 +15,12 @@ from homeassistant.components.persistent_notification import (
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 
 from .backfill import async_fetch_past
 from .const import (
+    DELETED_GRACE,
     EVENT_ACTION,
     EVENT_CLEARED,
     PERSISTENT_TARGET,
@@ -57,6 +58,7 @@ class HistoryManager:
         self.logbook = logbook
         self.persistent = persistent
         self._unsubs: list[Callable[[], None]] = []
+        self._purge_later: Callable[[], None] | None = None
 
     # --- lifecycle -------------------------------------------------------
 
@@ -71,6 +73,7 @@ class HistoryManager:
         self._unsubs.append(hass.bus.async_listen(EVENT_ACTION, self._on_action))
         self._unsubs.append(hass.bus.async_listen(EVENT_CLEARED, self._on_cleared))
         self._unsubs.append(async_track_time_interval(hass, self._purge, timedelta(hours=1)))
+        self._schedule_purge_deleted()  # deleted shortly before a restart
         if self.persistent:
             self._unsubs.append(async_register_callback(hass, self._on_persistent))
         if not self.store.backfilled:
@@ -105,6 +108,9 @@ class HistoryManager:
                 record["owner"] = info["owner"]
 
     async def async_stop(self) -> None:
+        if self._purge_later is not None:
+            self._purge_later()
+            self._purge_later = None
         while self._unsubs:
             self._unsubs.pop()()
         await self.store.async_save()
@@ -155,6 +161,25 @@ class HistoryManager:
         await self.store.async_save()
         _LOGGER.debug("Added the channel to %s recorded notifications", filled)
         async_dispatcher_send(self.hass, SIGNAL_UPDATED, None)
+
+    @callback
+    def _schedule_purge_deleted(self) -> None:
+        """deleted_days = 0: remove deleted notifications for good once DELETED_GRACE is over.
+
+        One timer at a time, for the oldest deletion still in the history; the hourly purge stays the fallback.
+        """
+        if self.store.deleted_days != 0 or self._purge_later is not None:
+            return
+        pending = [r["deleted_ts"] for r in self.store.records if r.get("deleted_ts")]
+        if pending:
+            delay = max(min(pending) + DELETED_GRACE - time.time(), 0) + 1
+            self._purge_later = async_call_later(self.hass, delay, self._purge_deleted)
+
+    @callback
+    def _purge_deleted(self, _now: Any = None) -> None:
+        self._purge_later = None
+        self._purge()
+        self._schedule_purge_deleted()
 
     @callback
     def _purge(self, _now: Any = None) -> None:
@@ -332,6 +357,7 @@ class HistoryManager:
             return
         if deleted:
             record["deleted_ts"] = round(time.time(), 3)
+            self._schedule_purge_deleted()
         else:
             record.pop("deleted_ts", None)
         self.store.schedule_save()

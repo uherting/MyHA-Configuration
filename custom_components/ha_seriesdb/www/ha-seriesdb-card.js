@@ -57,6 +57,7 @@ const TRANSLATIONS = {
     status_pilot: "Pilotfolge",
     available: "Verfügbar: {list}",
     episodes_progress: "{watched} / {total} Episoden",
+    episodes_progress_one: "{watched} / {total} Episode",
     search_placeholder: "Serientitel eingeben …",
     filter_placeholder: "Liste durchsuchen …",
     no_filter_results: "Keine Serien in dieser Liste gefunden.",
@@ -68,6 +69,8 @@ const TRANSLATIONS = {
     poster_size_large: "Groß",
     poster_enlarge: "Poster vergrößern",
     columns_label: "Spalten",
+    show_header_label: "Titelzeile (Logo und Name) anzeigen",
+    clear_input: "Eingabe löschen",
     columns_auto: "Auto",
     data_source: "Datenquelle: themoviedb.org (kostenlose API)",
     searching: "Suche läuft …",
@@ -80,6 +83,12 @@ const TRANSLATIONS = {
     archive: "Archivieren",
     unarchive: "Aus Archiv zurückholen",
     remove: "Aus Watchlist entfernen",
+    confirm_remove: "„{title}“ wirklich aus der Watchlist entfernen?",
+    confirm_remove_yes: "Entfernen",
+    cancel: "Abbrechen",
+    rating_tooltip: "TMDB-Nutzerbewertung ({votes} Stimmen)",
+    overview_more: "Mehr",
+    overview_less: "Weniger",
     season_specials: "Specials",
     season_n: "Staffel {n}",
     season_reset: "Alle zurücksetzen",
@@ -130,6 +139,7 @@ const TRANSLATIONS = {
     status_pilot: "Pilot",
     available: "Available: {list}",
     episodes_progress: "{watched} / {total} episodes",
+    episodes_progress_one: "{watched} / {total} episode",
     search_placeholder: "Enter show title …",
     filter_placeholder: "Search this list …",
     no_filter_results: "No shows found in this list.",
@@ -141,6 +151,8 @@ const TRANSLATIONS = {
     poster_size_large: "Large",
     poster_enlarge: "Enlarge poster",
     columns_label: "Columns",
+    show_header_label: "Show title bar (logo and name)",
+    clear_input: "Clear input",
     columns_auto: "Auto",
     data_source: "Data source: themoviedb.org (free API)",
     searching: "Searching …",
@@ -153,6 +165,12 @@ const TRANSLATIONS = {
     archive: "Archive",
     unarchive: "Restore from archive",
     remove: "Remove from watchlist",
+    confirm_remove: "Really remove “{title}” from the watchlist?",
+    confirm_remove_yes: "Remove",
+    cancel: "Cancel",
+    rating_tooltip: "TMDB user score ({votes} votes)",
+    overview_more: "More",
+    overview_less: "Less",
     season_specials: "Specials",
     season_n: "Season {n}",
     season_reset: "Reset all",
@@ -203,6 +221,7 @@ const TRANSLATIONS = {
     status_pilot: "Pilote",
     available: "Disponible sur : {list}",
     episodes_progress: "{watched} / {total} épisodes",
+    episodes_progress_one: "{watched} / {total} épisode",
     search_placeholder: "Entrez le titre de la série …",
     filter_placeholder: "Cherchez dans cette liste …",
     no_filter_results: "Aucune série trouvée dans cette liste.",
@@ -214,6 +233,8 @@ const TRANSLATIONS = {
     poster_size_large: "Grande",
     poster_enlarge: "Agrandir l'affiche",
     columns_label: "Colonnes",
+    show_header_label: "Afficher la barre de titre (logo et nom)",
+    clear_input: "Effacer la saisie",
     columns_auto: "Auto",
     data_source: "Source: themoviedb.org (API gratuite)",
     searching: "Recherche …",
@@ -226,6 +247,12 @@ const TRANSLATIONS = {
     archive: "Archiver",
     unarchive: "Sortir de l'archive",
     remove: "Retirer des favoris",
+    confirm_remove: "Vraiment retirer « {title} » des favoris ?",
+    confirm_remove_yes: "Retirer",
+    cancel: "Annuler",
+    rating_tooltip: "Note des utilisateurs TMDB ({votes} votes)",
+    overview_more: "Plus",
+    overview_less: "Moins",
     season_specials: "Épisodes spéciaux",
     season_n: "Saison {n}",
     season_reset: "Tout réinitialiser",
@@ -291,7 +318,13 @@ function loadExtraTable(lang, onLoaded) {
 
 function translate(lang, key, vars) {
   const table = TRANSLATIONS[lang] || EXTRA_TABLES[lang] || {};
-  let text = table[key] !== undefined ? table[key] : TRANSLATIONS.en[key];
+  let text = table[key] !== undefined ? table[key] : undefined;
+  // Fehlt die Einzahl ("..._one") in einer Sprachdatei, gilt die Mehrzahl derselben
+  // Sprache - besser als der englische Text.
+  if (text === undefined && key.endsWith("_one") && table[key.slice(0, -4)] !== undefined) {
+    text = table[key.slice(0, -4)];
+  }
+  if (text === undefined) text = TRANSLATIONS.en[key];
   if (text === undefined) return key;
   if (vars) {
     for (const [name, value] of Object.entries(vars)) {
@@ -385,14 +418,6 @@ const STYLES = `
     margin: 0;
   }
 
-  .sprocket-rule {
-    height: 10px;
-    background-image: radial-gradient(circle, var(--tmdb-border) 2.5px, transparent 2.6px);
-    background-size: 16px 10px;
-    background-position: 8px center;
-    opacity: 0.7;
-  }
-
   .tabs {
     display: flex;
     gap: 4px;
@@ -434,7 +459,10 @@ const STYLES = `
        (flex-Schrumpfen dank min-height:0 weiter unten) - die Karte füllt
        dann exakt die zugewiesene Zelle aus, wie bei anderen Standard-Karten
        üblich. */
-    max-height: 520px;
+    max-height: var(--body-max, max(520px, calc(100dvh - 280px)));
+    /* Die Obergrenze gilt inklusive Innenabstand, sonst wird sie um dessen
+       Höhe überschritten. */
+    box-sizing: border-box;
     overflow-y: auto;
     padding: 16px 20px 20px 20px;
   }
@@ -523,6 +551,37 @@ const STYLES = `
     padding: 8px 10px;
   }
 
+  .poster-missing {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 1px dashed var(--tmdb-border);
+    color: var(--tmdb-text-muted);
+  }
+  .poster-missing svg { width: 40%; max-width: 48px; height: auto; opacity: 0.6; }
+
+  .input-wrap { position: relative; flex: 1; display: flex; }
+  .input-wrap input[type="text"] { padding-right: 34px; }
+  .input-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--tmdb-text-muted);
+    font-size: 18px;
+    line-height: 24px;
+    cursor: pointer;
+  }
+  .input-clear[hidden] { display: none; }
+  .input-clear:hover { color: var(--tmdb-text); background: var(--tmdb-border); }
+
   .poster {
     width: 42px;
     height: 60px;
@@ -533,6 +592,8 @@ const STYLES = `
   }
 
   .result-info { flex: 1; min-width: 0; }
+  .result-row .poster, .result-row .result-info { cursor: pointer; }
+  .result-row .result-info:hover .result-title { color: var(--tmdb-accent); }
   .result-title { font-weight: 600; font-size: 14px; }
   .result-meta { color: var(--tmdb-text-muted); font-size: 12px; margin-top: 2px; }
 
@@ -727,27 +788,128 @@ const STYLES = `
     margin: 0 0 4px 0;
   }
   .back-link {
-    color: var(--tmdb-text-muted);
-    font-size: 13px;
-    cursor: pointer;
-    margin-bottom: 10px;
-    display: inline-block;
+    margin-bottom: 12px;
+    display: block;
   }
-  .back-link:hover { color: var(--tmdb-accent); }
+  button.pill.neutral {
+    background: transparent;
+    color: var(--tmdb-text-muted);
+    border-color: var(--tmdb-border);
+  }
+  button.pill.neutral:hover { color: var(--tmdb-accent); border-color: var(--tmdb-accent); }
+
+  .confirm-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .confirm-dialog {
+    background: var(--tmdb-surface);
+    border: 1px solid var(--tmdb-border);
+    border-radius: 12px;
+    padding: 20px;
+    max-width: 340px;
+    width: 100%;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  }
+  .confirm-text {
+    font-size: 15px;
+    line-height: 1.4;
+    margin-bottom: 18px;
+    overflow-wrap: anywhere;
+  }
+  .confirm-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  button.pill.danger-solid {
+    background: #c0504d;
+    color: #fff;
+  }
+  button.pill.danger-solid:hover { border-color: #e88b8b; }
 
   .section-title {
     font-family: ${HEADLINE_FONT};
     font-size: 16px;
     font-weight: 700;
-    margin: 18px 0 8px 0;
+    margin: 14px 0 8px 0;
   }
 
-  .provider-group { margin-bottom: 12px; }
+  /* Kategorie-Name und Logos stehen in einer Zeile (bricht bei vielen Logos um) */
+  .provider-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 8px;
+  }
   .provider-group .label {
     font-size: 12px;
     font-weight: 600;
     color: var(--tmdb-text-muted);
-    margin-bottom: 6px;
+    min-width: 92px;
+  }
+
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--tmdb-text-muted);
+  }
+  .facts .rating { color: var(--tmdb-accent); font-weight: 600; }
+  .genres { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .genre-chip {
+    background: var(--tmdb-surface-alt);
+    border: 1px solid var(--tmdb-border);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 11px;
+    color: var(--tmdb-text-muted);
+  }
+  .detail-overview {
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 0 0 14px 0;
+    overflow-wrap: anywhere;
+  }
+  .detail-overview.clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .overview-toggle {
+    display: block;
+    background: none;
+    border: none;
+    padding: 0;
+    margin: -8px 0 14px 0;
+    color: var(--tmdb-accent);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .season-meta {
+    margin-left: 8px;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--tmdb-text-muted);
+  }
+  .season-meta .rating { color: var(--tmdb-accent); }
+  .season-overview {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--tmdb-text-muted);
+    padding: 2px 4px 10px 4px;
   }
   .provider-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .provider-logo {
@@ -851,9 +1013,12 @@ class HaSeriesDbCard extends HTMLElement {
     this._listFilter = "";
     this._selectedSeriesId = null;
     this._detail = null;
+    this._preview = null;
     this._settings = { region: "", providers: [], persons: [] };
     this._personFilter = [];
     this._posterOverlay = false;
+    this._confirmRemove = null;
+    this._overviewExpanded = false;
     this._columns = null;
     this._collapsedSeasons = new Set();
     this._scrollToEpisodeId = null;
@@ -884,6 +1049,7 @@ class HaSeriesDbCard extends HTMLElement {
 
   _setActiveTab(tab) {
     this._activeTab = tab;
+    this._preview = null;
     try {
       window.localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, tab);
     } catch {
@@ -901,6 +1067,105 @@ class HaSeriesDbCard extends HTMLElement {
       this._loadTracked();
       this._loadSettings();
     }
+  }
+
+  connectedCallback() {
+    this._onWindowResize = () => this._scheduleFitHeight();
+    window.addEventListener("resize", this._onWindowResize);
+    // Die Position der Karte steht erst fest, wenn Home Assistant das Dashboard
+    // fertig aufgebaut hat - deshalb nach dem Anhängen mehrfach nachmessen.
+    this._fitTimers = [200, 800, 2000].map((ms) =>
+      setTimeout(() => this._scheduleFitHeight(), ms)
+    );
+    if (typeof ResizeObserver !== "undefined") {
+      this._fitObserver = new ResizeObserver(() => this._scheduleFitHeight());
+      this._fitObserver.observe(document.documentElement);
+    }
+    this._scheduleFitHeight();
+  }
+
+  disconnectedCallback() {
+    if (this._onWindowResize) {
+      window.removeEventListener("resize", this._onWindowResize);
+      this._onWindowResize = null;
+    }
+    (this._fitTimers || []).forEach(clearTimeout);
+    this._fitTimers = null;
+    if (this._fitObserver) {
+      this._fitObserver.disconnect();
+      this._fitObserver = null;
+    }
+  }
+
+  _scheduleFitHeight() {
+    if (this._fitFrame) return;
+    this._fitFrame = requestAnimationFrame(() => {
+      this._fitFrame = null;
+      this._fitHeight();
+    });
+  }
+
+  // Die Karte soll bis zum unteren Fensterrand reichen, ohne dass die Seite
+  // dadurch scrollt. Dafür wird die Obergrenze des Inhaltsbereichs aus der
+  // tatsächlichen Position der Karte im Fenster berechnet, statt einen festen
+  // Wert zu schätzen (Kopfzeile, Tabs und Dashboard-Ränder sind je nach
+  // Ansicht unterschiedlich hoch). Das gilt auch in der Panel-Ansicht: Home
+  // Assistant gibt der Karte dort keine feste Höhe vor.
+  _fitHeight() {
+    const root = this.shadowRoot;
+    const card = root && root.querySelector(".card");
+    const body = root && root.querySelector(".body");
+    if (!card || !body || !this.isConnected) return;
+
+    // Oberkante des Inhaltsbereichs relativ zum Anfang der Seite: gescrollte
+    // Container werden zurückgerechnet, sonst würde das Ergebnis vom
+    // aktuellen Scrollstand abhängen. Das Dokument selbst zählt nur einmal.
+    let top = body.getBoundingClientRect().top;
+    for (let node = body; node; ) {
+      node = node.assignedSlot || node.parentNode || node.host;
+      if (node && node.scrollTop && node !== document.documentElement) top += node.scrollTop;
+    }
+    top += window.scrollY;
+    // Alles unterhalb des Inhaltsbereichs (Fußzeile, Rahmen) gehört zur Karte.
+    // Gemessen wird bis zur Fußzeile, nicht bis zum Kartenrand: Füllt die Karte
+    // eine vorgegebene Fläche (Panel-Ansicht), wäre darunter sonst Leerraum
+    // mitgezählt.
+    const bodyBottom = body.getBoundingClientRect().bottom;
+    const footer = root.querySelector(".tmdb-attribution");
+    const below = footer
+      ? footer.getBoundingClientRect().bottom - bodyBottom + 2 // + Kartenrahmen
+      : card.getBoundingClientRect().bottom - bodyBottom;
+    // Rand unter der Karte: Reicht die Karte bis zum Fensterrand, füllt sie die
+    // Fläche selbst aus (Panel-Ansicht) und braucht keinen Rand. Sonst lässt
+    // Home Assistant unter den Karten Abstand.
+    const fillsWindow = Math.abs(this.getBoundingClientRect().bottom - window.innerHeight) < 2;
+    const reserve = fillsWindow ? 0 : 32;
+    const available = Math.floor(window.innerHeight - top - below - reserve);
+    const value = Math.max(520, available);
+    if (this._lastBodyMax !== value) {
+      this._lastBodyMax = value;
+      this.style.setProperty("--body-max", `${value}px`);
+    }
+    // Messwerte zur Fehlersuche (im Browser unter Elemente am Kartenknoten sichtbar).
+    this.dataset.fit = JSON.stringify({
+      top: Math.round(top),
+      below: Math.round(below),
+      reserve,
+      inner: window.innerHeight,
+      max: value,
+      fillsWindow,
+    });
+  }
+
+  // Home Assistant setzt isPanel auf true, wenn die Karte in einem Dashboard
+  // mit Panel-Ansicht (eine einzelne Karte, volle Fläche) angezeigt wird.
+  set isPanel(value) {
+    this._isPanel = !!value;
+    this.toggleAttribute("panel", this._isPanel);
+  }
+
+  get isPanel() {
+    return !!this._isPanel;
   }
 
   getCardSize() {
@@ -984,13 +1249,17 @@ class HaSeriesDbCard extends HTMLElement {
     this._render();
   }
 
-  async _addSeries(seriesId) {
+  // fromPreview: Wurde aus der Vorschau hinzugefügt, geht es automatisch zurück zu
+  // den Suchergebnissen (die bleiben stehen, die Serie ist dort als hinzugefügt
+  // markiert), statt die Suche zu leeren.
+  async _addSeries(seriesId, fromPreview = false) {
     this._error = null;
     try {
       const item = this._searchResults
         ? this._searchResults.find((r) => r.series_id === seriesId)
         : null;
       await this._hass.callWS({ type: `${DOMAIN}/add_series`, series_id: seriesId });
+      this._preview = null;
       await this._loadTracked();
       // Kurze Überblendung (Toast) anzeigen, bevor das Suchfeld geleert wird
       this._successMessage = this._t("added_toast", {
@@ -998,6 +1267,10 @@ class HaSeriesDbCard extends HTMLElement {
       });
       if (item) item.tracked = true;
       this._render();
+      if (fromPreview) {
+        const body = this.shadowRoot.querySelector(".body");
+        if (body) body.scrollTop = this._searchScroll || 0;
+      }
       clearTimeout(this._successTimeout);
       clearTimeout(this._successFadeTimeout);
       // Fade-Out kurz vor Ablauf der Gesamtanzeigedauer von 1s anstoßen
@@ -1007,15 +1280,37 @@ class HaSeriesDbCard extends HTMLElement {
       }, 700);
       this._successTimeout = setTimeout(() => {
         this._successMessage = null;
-        clearTimeout(this._searchDebounce);
-        this._searchQuery = "";
-        this._searchResults = null;
+        if (!fromPreview) {
+          clearTimeout(this._searchDebounce);
+          this._searchQuery = "";
+          this._searchResults = null;
+        }
         this._render();
       }, 1000);
     } catch (err) {
       this._error = this._errText(err, "err_add");
       this._render();
     }
+  }
+
+  // Entfernen verlangt eine Bestätigung, damit ein versehentlicher Klick
+  // nicht sofort Sehstatus und Eintrag löscht.
+  _askRemove(seriesId, title) {
+    this._confirmRemove = { seriesId, title };
+    this._onConfirmKeydown = (e) => {
+      if (e.key === "Escape") this._cancelRemove();
+    };
+    document.addEventListener("keydown", this._onConfirmKeydown);
+    this._render();
+  }
+
+  _cancelRemove() {
+    this._confirmRemove = null;
+    if (this._onConfirmKeydown) {
+      document.removeEventListener("keydown", this._onConfirmKeydown);
+      this._onConfirmKeydown = null;
+    }
+    this._render();
   }
 
   async _removeSeries(seriesId) {
@@ -1034,6 +1329,7 @@ class HaSeriesDbCard extends HTMLElement {
   async _openSeries(seriesId) {
     this._selectedSeriesId = seriesId;
     this._detail = null;
+    this._overviewExpanded = false;
     this._collapsedSeasons = new Set();
     this._render();
     try {
@@ -1244,7 +1540,6 @@ class HaSeriesDbCard extends HTMLElement {
     // einzigen, atomaren Austausch.
     const card = this._el("div", "card");
     card.appendChild(this._renderHeader());
-    card.appendChild(this._el("div", "sprocket-rule"));
 
     const body = this._el("div", "body");
     if (this._error) {
@@ -1276,6 +1571,35 @@ class HaSeriesDbCard extends HTMLElement {
       card.appendChild(overlay);
     }
 
+    if (this._confirmRemove) {
+      const overlay = this._el("div", "confirm-overlay");
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) this._cancelRemove();
+      });
+      const dialog = this._el("div", "confirm-dialog");
+      const text = this._el("div", "confirm-text");
+      text.textContent = this._t("confirm_remove", { title: this._confirmRemove.title || "" });
+      dialog.appendChild(text);
+      const buttons = this._el("div", "confirm-buttons");
+      const cancel = document.createElement("button");
+      cancel.className = "pill neutral";
+      cancel.textContent = this._t("cancel");
+      cancel.addEventListener("click", () => this._cancelRemove());
+      const yes = document.createElement("button");
+      yes.className = "pill danger-solid";
+      yes.textContent = this._t("confirm_remove_yes");
+      yes.addEventListener("click", () => {
+        const id = this._confirmRemove.seriesId;
+        this._cancelRemove();
+        this._removeSeries(id);
+      });
+      buttons.appendChild(cancel);
+      buttons.appendChild(yes);
+      dialog.appendChild(buttons);
+      overlay.appendChild(dialog);
+      card.appendChild(overlay);
+    }
+
     if (this._successMessage) {
       const toast = this._el("div", "toast");
       toast.textContent = this._successMessage;
@@ -1295,6 +1619,8 @@ class HaSeriesDbCard extends HTMLElement {
     } else {
       root.appendChild(card);
     }
+
+    this._scheduleFitHeight();
 
     // Gemerkte Scroll-Position wiederherstellen (siehe oben) - erst jetzt
     // möglich, da scrollTop bei einem noch nicht eingehängten Element immer
@@ -1327,6 +1653,7 @@ class HaSeriesDbCard extends HTMLElement {
   _renderHeader() {
     const wrap = this._el("div");
     const header = this._el("div", "header");
+    const showHeader = this._config.show_header !== false;
     const titleRow = this._el("div", "header-title");
     const icon = document.createElement("img");
     icon.src = `/${DOMAIN}/ha-seriesdb-icon.png`;
@@ -1336,7 +1663,7 @@ class HaSeriesDbCard extends HTMLElement {
     h1.textContent = "HA SeriesDB";
     titleRow.appendChild(h1);
     header.appendChild(titleRow);
-    wrap.appendChild(header);
+    if (showHeader) wrap.appendChild(header);
 
     if (!this._selectedSeriesId) {
       const withCount = (label, n) => `${label}${n ? " (" + n + ")" : ""}`;
@@ -1511,7 +1838,12 @@ class HaSeriesDbCard extends HTMLElement {
         this._listFilter = e.target.value;
         this._render();
       });
-      row.appendChild(input);
+      row.appendChild(
+        this._clearableInput(input, () => {
+          this._listFilter = "";
+          this._render();
+        })
+      );
       wrap.appendChild(row);
     }
 
@@ -1568,10 +1900,7 @@ class HaSeriesDbCard extends HTMLElement {
       cardEl.addEventListener("click", () => this._openSeries(s.series_id));
 
       const posterWrap = this._el("div", "poster-wrap");
-      const img = document.createElement("img");
-      img.className = "poster";
-      img.loading = "lazy";
-      if (s.image) img.src = s.image;
+      const img = this._posterEl(s.image);
       posterWrap.appendChild(img);
       if (columns === "1" && s.image) {
         // Listenansicht: Klick auf das Poster vergrößert es, der Rest der Kachel öffnet die Details
@@ -1621,7 +1950,10 @@ class HaSeriesDbCard extends HTMLElement {
       info.appendChild(track);
 
       const label = this._el("div", "progress-label");
-      label.textContent = this._t("episodes_progress", { watched, total });
+      label.textContent = this._t(total === 1 ? "episodes_progress_one" : "episodes_progress", {
+        watched,
+        total,
+      });
       info.appendChild(label);
       cardEl.appendChild(info);
 
@@ -1632,6 +1964,7 @@ class HaSeriesDbCard extends HTMLElement {
   }
 
   _renderSearch() {
+    if (this._preview) return this._renderPreview();
     const wrap = this._el("div");
     const row = this._el("div", "search-row");
     const input = document.createElement("input");
@@ -1652,7 +1985,14 @@ class HaSeriesDbCard extends HTMLElement {
         }
       }, 500);
     });
-    row.appendChild(input);
+    row.appendChild(
+      this._clearableInput(input, () => {
+        clearTimeout(this._searchDebounce);
+        this._searchQuery = "";
+        this._searchResults = null;
+        this._render();
+      })
+    );
     wrap.appendChild(row);
 
     const hint = this._el("div", "hint");
@@ -1680,13 +2020,12 @@ class HaSeriesDbCard extends HTMLElement {
     const list = this._el("div", "result-list");
     for (const r of this._searchResults) {
       const row2 = this._el("div", "result-row");
-      const img = document.createElement("img");
-      img.className = "poster";
-      img.loading = "lazy";
-      if (r.image) img.src = r.image;
+      const img = this._posterEl(r.image);
+      img.addEventListener("click", () => this._openPreview(r));
       row2.appendChild(img);
 
       const info = this._el("div", "result-info");
+      info.addEventListener("click", () => this._openPreview(r));
       const t = this._el("div", "result-title");
       t.textContent = r.name;
       const m = this._el("div", "result-meta");
@@ -1712,16 +2051,154 @@ class HaSeriesDbCard extends HTMLElement {
     return wrap;
   }
 
-  _renderDetail() {
+  // Vorschau einer Serie aus den Suchergebnissen (noch nicht verfolgt): zeigt
+  // Beschreibung, Bewertung, Genres und Streaming-Angebot, damit man die
+  // gemeinte Serie erkennt, bevor man sie hinzufügt.
+  async _openPreview(item) {
+    const body = this.shadowRoot.querySelector(".body");
+    this._searchScroll = body ? body.scrollTop : 0;
+    this._overviewExpanded = false;
+    this._preview = { item, info: null };
+    this._render();
+    const seriesId = item.series_id;
+    try {
+      const info = await this._hass.callWS({ type: `${DOMAIN}/preview_series`, series_id: seriesId });
+      if (this._preview && this._preview.item.series_id === seriesId) this._preview.info = info;
+    } catch (err) {
+      // Die Vorschau zeigt dann nur, was die Suche schon geliefert hat.
+      if (this._preview && this._preview.item.series_id === seriesId) this._preview.failed = true;
+    }
+    this._render();
+  }
+
+  _closePreview() {
+    this._preview = null;
+    this._overviewExpanded = false;
+    this._render();
+    const body = this.shadowRoot.querySelector(".body");
+    if (body) body.scrollTop = this._searchScroll || 0;
+  }
+
+  _renderPreview() {
+    const { item, info, failed } = this._preview;
+    const d = info || item;
     const wrap = this._el("div");
-    const back = this._el("div", "back-link");
-    back.textContent = this._t("back");
-    back.addEventListener("click", () => {
+    wrap.appendChild(this._backButton(() => this._closePreview()));
+
+    const header = this._el("div", "detail-header");
+    const img = this._posterEl(d.image);
+    if (d.image) {
+      img.title = this._t("poster_enlarge");
+      img.addEventListener("click", () => this._setPosterOverlay(d.image));
+    }
+    header.appendChild(img);
+
+    const meta = this._el("div", "meta");
+    const h2 = this._el("h2");
+    h2.textContent = d.name;
+    meta.appendChild(h2);
+    const sub = this._el("div", "result-meta");
+    sub.textContent = [d.network, d.status ? this._statusLabel(d.status) : ""]
+      .filter(Boolean)
+      .join(" · ");
+    if (sub.textContent) meta.appendChild(sub);
+
+    const ratingText = info ? this._ratingText(info.rating, info.votes) : "";
+    if (d.year || ratingText) {
+      const facts = this._el("div", "facts");
+      if (d.year) {
+        const y = this._el("span");
+        y.textContent = d.year;
+        facts.appendChild(y);
+      }
+      if (ratingText) {
+        const r = this._el("span", "rating");
+        r.textContent = ratingText;
+        r.title = this._t("rating_tooltip", { votes: info.votes });
+        facts.appendChild(r);
+      }
+      meta.appendChild(facts);
+    }
+    if (info && (info.genres || []).length) {
+      const genres = this._el("div", "genres");
+      for (const g of info.genres) {
+        const chip = this._el("span", "genre-chip");
+        chip.textContent = g;
+        genres.appendChild(chip);
+      }
+      meta.appendChild(genres);
+    }
+
+    const btnRow = this._el("div");
+    btnRow.style.marginTop = "10px";
+    const tracked = this._tracked.some((s) => s.series_id === item.series_id) || item.tracked;
+    const btn = document.createElement("button");
+    btn.className = "pill";
+    if (tracked) {
+      btn.textContent = this._t("added");
+      btn.disabled = true;
+    } else {
+      btn.textContent = this._t("add");
+      btn.addEventListener("click", () => this._addSeries(item.series_id, true));
+    }
+    btnRow.appendChild(btn);
+    meta.appendChild(btnRow);
+
+    header.appendChild(meta);
+    wrap.appendChild(header);
+
+    const overviewText = d.overview || "";
+    if (overviewText) {
+      const long = overviewText.length > 240;
+      const clamped = long && !this._overviewExpanded;
+      const ov = this._el("p", "detail-overview" + (clamped ? " clamped" : ""));
+      ov.textContent = overviewText;
+      wrap.appendChild(ov);
+      if (long) {
+        const toggle = document.createElement("button");
+        toggle.className = "overview-toggle";
+        toggle.textContent = this._t(this._overviewExpanded ? "overview_less" : "overview_more");
+        toggle.addEventListener("click", () => {
+          this._overviewExpanded = !this._overviewExpanded;
+          this._render();
+        });
+        wrap.appendChild(toggle);
+      }
+    }
+
+    if (info) wrap.appendChild(this._renderWatchProviders(info.watch_providers));
+    else if (!failed) {
+      const loading = this._el("div", "loading");
+      loading.textContent = this._t("loading_availability");
+      wrap.appendChild(loading);
+    }
+    return wrap;
+  }
+
+  // TMDB-Nutzerbewertung als Prozentwert ("★ 78 %"), leer ohne Stimmen
+  _ratingText(rating, votes) {
+    return rating > 0 && votes > 0 ? `★ ${Math.round(rating * 10)} %` : "";
+  }
+
+  // "Zurück"-Schaltfläche der Detailansicht (als Button statt Textlink,
+  // damit sie auch auf dem Handy gut zu treffen ist)
+  _backButton(onClick) {
+    const row = this._el("div", "back-link");
+    const btn = document.createElement("button");
+    btn.className = "pill neutral";
+    btn.textContent = this._t("back");
+    btn.addEventListener("click", onClick || (() => {
       this._selectedSeriesId = null;
       this._detail = null;
       this._render();
-    });
-    wrap.appendChild(back);
+    }));
+    row.appendChild(btn);
+    return row;
+  }
+
+  _renderDetail() {
+    const wrap = this._el("div");
+    wrap.appendChild(this._backButton());
 
     if (!this._detail) {
       const loading = this._el("div", "loading");
@@ -1732,10 +2209,8 @@ class HaSeriesDbCard extends HTMLElement {
 
     const d = this._detail;
     const header = this._el("div", "detail-header");
-    const img = document.createElement("img");
-    img.className = "poster";
+    const img = this._posterEl(d.image);
     if (d.image) {
-      img.src = d.image;
       img.title = this._t("poster_enlarge");
       img.addEventListener("click", () => this._setPosterOverlay(d.image));
     }
@@ -1748,6 +2223,32 @@ class HaSeriesDbCard extends HTMLElement {
     const metaLine = this._el("div", "result-meta");
     metaLine.textContent = [d.network, this._statusLabel(d.status)].filter(Boolean).join(" · ");
     meta.appendChild(metaLine);
+
+    const ratingText = this._ratingText(d.rating, d.votes);
+    if (d.year || ratingText) {
+      const facts = this._el("div", "facts");
+      if (d.year) {
+        const y = this._el("span");
+        y.textContent = d.year;
+        facts.appendChild(y);
+      }
+      if (ratingText) {
+        const r = this._el("span", "rating");
+        r.textContent = ratingText;
+        r.title = this._t("rating_tooltip", { votes: d.votes });
+        facts.appendChild(r);
+      }
+      meta.appendChild(facts);
+    }
+    if ((d.genres || []).length) {
+      const genres = this._el("div", "genres");
+      for (const g of d.genres) {
+        const chip = this._el("span", "genre-chip");
+        chip.textContent = g;
+        genres.appendChild(chip);
+      }
+      meta.appendChild(genres);
+    }
 
     const totalEpisodes = (d.episodes || []).length;
     const watchedEpisodes = (d.episodes || []).filter((e) => e.watched).length;
@@ -1777,7 +2278,7 @@ class HaSeriesDbCard extends HTMLElement {
     const removeBtn = document.createElement("button");
     removeBtn.className = "pill danger";
     removeBtn.textContent = this._t("remove");
-    removeBtn.addEventListener("click", () => this._removeSeries(d.series_id));
+    removeBtn.addEventListener("click", () => this._askRemove(d.series_id, d.name));
     btnRow.appendChild(removeBtn);
 
     meta.appendChild(btnRow);
@@ -1796,6 +2297,24 @@ class HaSeriesDbCard extends HTMLElement {
     header.appendChild(meta);
     wrap.appendChild(header);
 
+    if (d.overview) {
+      const long = d.overview.length > 240;
+      const clamped = long && !this._overviewExpanded;
+      const ov = this._el("p", "detail-overview" + (clamped ? " clamped" : ""));
+      ov.textContent = d.overview;
+      wrap.appendChild(ov);
+      if (long) {
+        const toggle = document.createElement("button");
+        toggle.className = "overview-toggle";
+        toggle.textContent = this._t(this._overviewExpanded ? "overview_less" : "overview_more");
+        toggle.addEventListener("click", () => {
+          this._overviewExpanded = !this._overviewExpanded;
+          this._render();
+        });
+        wrap.appendChild(toggle);
+      }
+    }
+
     wrap.appendChild(this._renderWatchProviders(d.watch_providers));
 
     const seasons = this._groupBySeason(d.episodes || []);
@@ -1812,6 +2331,19 @@ class HaSeriesDbCard extends HTMLElement {
         (seasonNumber === 0
           ? this._t("season_specials")
           : this._t("season_n", { n: seasonNumber })) + (collapsed ? " ›" : " ⌄");
+      const seasonInfo = (d.seasons_info || {})[String(seasonNumber)] || {};
+      const seasonRating = this._ratingText(seasonInfo.rating, 1);
+      if (seasonInfo.year || seasonRating) {
+        const sm = this._el("span", "season-meta");
+        if (seasonInfo.year) sm.append(seasonInfo.year);
+        if (seasonInfo.year && seasonRating) sm.append(" · ");
+        if (seasonRating) {
+          const sr = this._el("span", "rating");
+          sr.textContent = seasonRating;
+          sm.appendChild(sr);
+        }
+        name.appendChild(sm);
+      }
       sHeader.appendChild(name);
 
       const right = this._el("div");
@@ -1848,6 +2380,11 @@ class HaSeriesDbCard extends HTMLElement {
       seasonBlock.appendChild(sHeader);
 
       if (!collapsed) {
+        if (seasonInfo.overview) {
+          const so = this._el("div", "season-overview");
+          so.textContent = seasonInfo.overview;
+          seasonBlock.appendChild(so);
+        }
         for (const ep of episodes.sort((a, b) => a.episode_number - b.episode_number)) {
           const row = this._el("div", "episode-row");
           row.dataset.episodeId = String(ep.episode_id);
@@ -1885,14 +2422,9 @@ class HaSeriesDbCard extends HTMLElement {
     }
     wrap.appendChild(seasonList);
 
-    const backBottom = this._el("div", "back-link");
+    const backBottom = this._backButton();
     backBottom.style.marginTop = "16px";
-    backBottom.textContent = this._t("back");
-    backBottom.addEventListener("click", () => {
-      this._selectedSeriesId = null;
-      this._detail = null;
-      this._render();
-    });
+    backBottom.style.marginBottom = "0";
     wrap.appendChild(backBottom);
 
     return wrap;
@@ -2015,6 +2547,46 @@ class HaSeriesDbCard extends HTMLElement {
     return wrap;
   }
 
+  // Platzhalter, wenn TMDB kein Poster liefert (sonst bliebe ein leeres Feld)
+  _posterEl(image) {
+    if (image) {
+      const img = document.createElement("img");
+      img.className = "poster";
+      img.loading = "lazy";
+      img.src = image;
+      return img;
+    }
+    const ph = this._el("div", "poster poster-missing");
+    ph.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5M16 4v5"/>' +
+      '<path d="m10 13 4 2.5-4 2.5z"/></svg>';
+    return ph;
+  }
+
+  // Eingabefeld mit "x"-Button zum Leeren (nur sichtbar, wenn Text drin steht)
+  _clearableInput(input, onClear) {
+    const wrap = this._el("div", "input-wrap");
+    wrap.appendChild(input);
+    {
+      const btn = this._el("button", "input-clear");
+      btn.type = "button";
+      btn.textContent = "×";
+      btn.title = this._t("clear_input");
+      btn.setAttribute("aria-label", this._t("clear_input"));
+      // Fokus im Eingabefeld behalten (Re-Render stellt ihn wieder her)
+      btn.addEventListener("mousedown", (e) => e.preventDefault());
+      btn.addEventListener("click", onClear);
+      btn.hidden = !input.value;
+      input.addEventListener("input", () => {
+        btn.hidden = !input.value;
+      });
+      wrap.appendChild(btn);
+    }
+    return wrap;
+  }
+
   _el(tag, className) {
     const e = document.createElement(tag);
     if (className) e.className = className;
@@ -2044,6 +2616,11 @@ class HaSeriesDbCardEditor extends HTMLElement {
     root.querySelector("p").textContent = translate(lang, "editor_text");
     for (const label of root.querySelectorAll("label")) {
       const key = label.dataset.key;
+      if (key === "show_header") {
+        label.querySelector("span").textContent = translate(lang, "show_header_label");
+        label.querySelector("input").checked = this._config.show_header !== false;
+        continue;
+      }
       label.firstChild.textContent = translate(lang, `${key}_label`) + " ";
       const select = label.querySelector("select");
       for (const option of select.options) {
@@ -2080,11 +2657,21 @@ class HaSeriesDbCardEditor extends HTMLElement {
       <label data-key="columns">x <select>
         ${COLUMN_CHOICES.map((c) => `<option value="${c}"></option>`).join("")}
       </select></label>
+      <label data-key="show_header" class="check"><input type="checkbox"> <span></span></label>
       <label data-key="poster_size">x <select>
         ${Object.keys(POSTER_SIZES).map((c) => `<option value="${c}"></option>`).join("")}
       </select></label>
     `;
-    for (const label of root.querySelectorAll("label")) {
+    root.querySelector('label[data-key="show_header"] input').addEventListener("change", (e) => {
+      const config = { ...this._config };
+      if (e.target.checked) delete config.show_header;
+      else config.show_header = false;
+      this._config = config;
+      this.dispatchEvent(
+        new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true })
+      );
+    });
+    for (const label of root.querySelectorAll("label:not(.check)")) {
       const key = label.dataset.key;
       label.querySelector("select").addEventListener("change", (e) => {
         const config = { ...this._config };
