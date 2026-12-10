@@ -837,12 +837,19 @@ const STYLES = `
     margin: 18px 0 8px 0;
   }
 
-  .provider-group { margin-bottom: 12px; }
+  /* Kategorie-Name und Logos stehen in einer Zeile (bricht bei vielen Logos um) */
+  .provider-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 8px;
+  }
   .provider-group .label {
     font-size: 12px;
     font-weight: 600;
     color: var(--tmdb-text-muted);
-    margin-bottom: 6px;
+    min-width: 92px;
   }
   .provider-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .provider-logo {
