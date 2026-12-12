@@ -2,7 +2,7 @@
 // The lamp drawing and its CSS, loaded by the card the first time it shows one.
 export default function defineDrawing(deps) {
 // A page still running the card of an earlier release: an arrow to reload.
-if (!deps || deps.__v !== "5.30.0") return { draw: () => '<div class="machine" style="display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.5">\u21bb</div>', css: "" };
+if (!deps || deps.__v !== "5.32.1") return { draw: () => '<div class="machine" style="display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.5">\u21bb</div>', css: "" };
 let { ARC_BUTTONS, ARC_COLORS, BATTERY_LAYOUTS, BBQ_LAYOUTS, BLANKET_COLORS, CAMERA_LAYOUTS, CHARGER_MODES, CO2_ALERT, CO2_COLORS, CO2_WARN, CONVECTOR_LAYOUTS, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FT_FLAVORS, GAS_COLORS, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MOWER_COLORS, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHADE_COLORS, SHELTER_COLORS, SOFA_COLORS, SOLAR_LAYOUTS, STAIR_MATERIALS, T, TANK_COLORS, TOASTER_LAYOUTS, TOOL_PACK_COLORS, TREE_PALETTES, TV_LIFT_LAYOUTS, VACUUM_COLORS, VEHICLE_COLORS, co2LevelOf, cvF, esc, hueFinishOf, ntPhotoArea, ntTint, numberOrNull, photoH, t, thsColor, zoneColumns } = deps;
 // A soft shadow on the floor, blurred so it reads as the object standing on
 // the floor rather than a grey plate laid under it. footPath takes the outline
@@ -86,10 +86,8 @@ function lpLightBar(c, table) {
   const leds = Array.from({ length: n }, (_, i) => `<rect class="lp-seg lp-lit" x="47.3" y="${(y0 + 1 + seg * i).toFixed(1)}" width="1.4" height="${(seg - 0.8).toFixed(1)}" rx=".5"/>`).join("");
   const furniture = table
     ? `<rect x="14" y="70" width="68" height="4" rx="1" fill="#a87b4f"/><rect x="18" y="74" width="60" height="16" fill="#8d6640"/><path d="M48 74 V90" stroke="#6f4f30" stroke-width=".8"/><circle cx="44" cy="82" r=".9" fill="#d8c3a5"/><circle cx="52" cy="82" r=".9" fill="#d8c3a5"/><rect x="22" y="90" width="3" height="4" fill="#5a3f26"/><rect x="71" y="90" width="3" height="4" fill="#5a3f26"/><rect x="64" y="60" width="9" height="10" rx="1.5" fill="#5f8fa8"/><path d="M66 60 Q68.5 52 71 60" fill="none" stroke="#4f7a5c" stroke-width="1.2"/>`
-    : `<rect x="0" y="88" width="96" height="8" class="lp-ceiling"/>`;
+    : "";
   return `<defs>${lpHalo("gH")}${lpMetal("gM", "#8b949d", "#f4f6f8")}</defs>
-<rect x="0" y="4" width="96" height="${table ? 66 : 84}" rx="3" class="lp-wall"/>
-${table ? `<rect x="0" y="70" width="96" height="26" class="lp-ceiling"/>` : ""}
 <ellipse class="lp-halo" cx="48" cy="${(y0 + h / 2).toFixed(1)}" rx="${table ? 26 : 34}" ry="${(h / 2 + 10).toFixed(1)}" fill="url(#lp-gH)"/>
 <g class="lp-wash">${wash}</g>
 ${furniture}
@@ -192,7 +190,6 @@ ${k < 1 ? `<path d="M${x} 7 V${(50 - 24 * k).toFixed(1)}" stroke="#3a4047" strok
   },
   strip: () => `<defs>${lpBeam("sB")}
 <linearGradient id="lp-sW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c99a6b"/><stop offset="1" stop-color="#8d6640"/></linearGradient></defs>
-<rect x="0" y="10" width="96" height="80" rx="3" class="lp-wall"/>
 <path class="lp-beam" d="M10 46 L2 90 H94 L86 46 Z" fill="url(#lp-sB)"/>
 <rect x="8" y="38" width="80" height="8" rx="1.5" fill="url(#lp-sW)"/>
 <rect x="20" y="24" width="10" height="14" rx="1" fill="#7c858f"/><rect x="32" y="20" width="8" height="18" rx="1" fill="#a85a3a"/><rect x="62" y="28" width="16" height="10" rx="2" fill="#4f7a96"/>
@@ -201,8 +198,6 @@ ${k < 1 ? `<path d="M${x} 7 V${(50 - 24 * k).toFixed(1)}" stroke="#3a4047" strok
   // A strip hidden on top of a bulkhead, washing the ceiling above it.
   strip_cove: () => `<defs><linearGradient id="lp-uU" x1="0" y1="1" x2="0" y2="0"><stop offset="0" class="lp-stop" stop-opacity=".95"/><stop offset="1" class="lp-stop" stop-opacity="0"/></linearGradient>
 <linearGradient id="lp-uB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef1f4"/><stop offset="1" stop-color="#cfd6dd"/></linearGradient></defs>
-<rect x="0" y="4" width="96" height="88" rx="3" class="lp-wall"/>
-<rect x="0" y="4" width="96" height="30" rx="3" class="lp-ceiling"/>
 <path class="lp-beam" d="M8 34 L0 6 H96 L88 34 Z" fill="url(#lp-uU)"/>
 <g class="lp-wash">${Array.from({ length: 12 }, (_, i) => `<ellipse class="lp-seg lp-lit" cx="${(12.7 + i * 6.4).toFixed(1)}" cy="22" rx="5" ry="12" opacity=".35"/>`).join("")}</g>
 <path d="M0 36 H96 V46 H0 Z" fill="url(#lp-uB)"/><path d="M0 36 H96" stroke="#b9c1c9" stroke-width=".8"/>
@@ -212,8 +207,6 @@ ${[24, 48, 72].map((x) => `<ellipse cx="${x}" cy="46.6" rx="3.4" ry="1" fill="#9
 <rect x="22" y="84" width="52" height="6" rx="1.2" fill="#8d6640"/>`,
   // A strip along the floor at the foot of a wall, washing it upwards.
   strip_baseboard: () => `<defs><linearGradient id="lp-fU" x1="0" y1="1" x2="0" y2="0"><stop offset="0" class="lp-stop" stop-opacity=".95"/><stop offset="1" class="lp-stop" stop-opacity="0"/></linearGradient></defs>
-<rect x="0" y="4" width="96" height="80" rx="3" class="lp-wall"/>
-<rect x="0" y="84" width="96" height="12" class="lp-ceiling"/>
 <path class="lp-beam" d="M6 80 L0 14 H96 L90 80 Z" fill="url(#lp-fU)"/>
 <g class="lp-wash">${Array.from({ length: 12 }, (_, i) => `<ellipse class="lp-seg lp-lit" cx="${(12.7 + i * 6.4).toFixed(1)}" cy="68" rx="5" ry="11" opacity=".3"/>`).join("")}</g>
 <rect x="30" y="26" width="36" height="24" rx="1" fill="#8d6640"/><rect x="33" y="29" width="30" height="18" fill="#dfe6ec"/><path d="M33 47 L42 37 L48 43 L54 36 L63 47 Z" fill="#7fa58a"/>
@@ -223,8 +216,6 @@ ${[24, 48, 72].map((x) => `<ellipse cx="${x}" cy="46.6" rx="3.4" ry="1" fill="#9
   // A strip under a kitchen cabinet's kick, lighting the floor in front.
   strip_plinth: () => `<defs>${lpBeam("kB")}${lpHalo("kH")}
 <linearGradient id="lp-kC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f3f5"/><stop offset="1" stop-color="#d5dbe1"/></linearGradient></defs>
-<rect x="0" y="4" width="96" height="68" rx="3" class="lp-wall"/>
-<rect x="0" y="72" width="96" height="24" class="lp-ceiling"/>
 <rect x="6" y="14" width="84" height="5" rx="1" fill="#f7f8f9" stroke="#b9c1c9" stroke-width=".6"/>
 <rect x="9" y="19" width="78" height="44" fill="url(#lp-kC)" stroke="#b9c1c9" stroke-width=".6"/>
 <path d="M28.5 19 V63 M48 19 V63 M67.5 19 V63" stroke="#b9c1c9" stroke-width=".7"/>
@@ -240,8 +231,6 @@ ${[19, 38, 58, 77].map((x) => `<rect x="${x - 4}" y="23" width="8" height="1.6" 
     return `<defs>${lpHalo("cH")}
 <linearGradient id="lp-cF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${f0}"/><stop offset="1" stop-color="${f1}"/></linearGradient>
 <linearGradient id="lp-cK" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${k0}"/><stop offset="1" stop-color="${k1}"/></linearGradient></defs>
-<rect x="0" y="4" width="96" height="72" rx="3" class="lp-wall"/>
-<rect x="0" y="76" width="96" height="20" class="lp-ceiling"/>
 ${softShadow(48, 76.6, 40, 3.2, 0.3)}
 <ellipse class="lp-halo" cx="48" cy="80" rx="52" ry="13" fill="url(#lp-cH)"/>
 <g class="lp-wash">${Array.from({ length: 11 }, (_, i) => `<ellipse class="lp-seg lp-lit" cx="${(17 + i * 6.2).toFixed(1)}" cy="79" rx="5.4" ry="4.2" opacity=".4"/>`).join("")}</g>
@@ -259,8 +248,6 @@ ${softShadow(48, 76.6, 40, 3.2, 0.3)}
   strip_tv: () => `<defs>${lpHalo("tvH")}
 <linearGradient id="lp-tvW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a6c43"/><stop offset="1" stop-color="#75502f"/></linearGradient>
 <linearGradient id="lp-tvG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#39414b"/><stop offset=".5" stop-color="#1c2128"/><stop offset="1" stop-color="#11151a"/></linearGradient></defs>
-<rect x="0" y="4" width="96" height="78" rx="3" class="lp-wall"/>
-<rect x="0" y="82" width="96" height="14" class="lp-ceiling"/>
 ${softShadow(48, 84.6, 38, 2.2, 0.16)}
 <ellipse class="lp-halo" cx="48" cy="75" rx="52" ry="17" fill="url(#lp-tvH)"/>
 <ellipse class="lp-halo" cx="48" cy="88" rx="46" ry="8" fill="url(#lp-tvH)"/>
@@ -278,7 +265,6 @@ ${softShadow(48, 84.6, 38, 2.2, 0.16)}
   // Wooden slats on a wall, a strip running up behind each one's edge.
   strip_slats: () => `<defs><linearGradient id="lp-vG" x1="0" x2="1"><stop offset="0" class="lp-stop" stop-opacity="0"/><stop offset=".5" class="lp-stop" stop-opacity=".95"/><stop offset="1" class="lp-stop" stop-opacity="0"/></linearGradient>
 <linearGradient id="lp-vW" x1="0" x2="1"><stop offset="0" stop-color="#b98757"/><stop offset=".5" stop-color="#d2a271"/><stop offset="1" stop-color="#8d6640"/></linearGradient></defs>
-<rect x="0" y="4" width="96" height="88" rx="3" class="lp-wall"/>
 ${[[6, 14, 82], [24, 6, 74], [42, 18, 90], [60, 4, 70], [78, 12, 84]].map(([x, y0, y1]) => `<rect class="lp-halo" x="${x - 8}" y="${y0 - 4}" width="26" height="${y1 - y0 + 8}" rx="10" fill="url(#lp-vG)"/>`).join("")}
 ${[[6, 14, 82], [24, 6, 74], [42, 18, 90], [60, 4, 70], [78, 12, 84]].map(([x, y0, y1]) => `<rect x="${x}" y="${y0}" width="8" height="${y1 - y0}" rx=".8" fill="url(#lp-vW)"/><path d="M${x + 3} ${y0 + 4} V${y1 - 6}" stroke="#7a5534" stroke-width=".4" opacity=".6"/>`).join("")}
 <g>${[[6, 14, 82], [24, 6, 74], [42, 18, 90], [60, 4, 70], [78, 12, 84]].flatMap(([x, y0, y1]) => Array.from({ length: Math.floor((y1 - y0 - 4) / 6.4) }, (_, i) => `<rect class="lp-seg lp-lit" x="${x + 8}" y="${(y0 + 2 + i * 6.4).toFixed(1)}" width="1.4" height="5.4" rx=".7"/>`)).join("")}</g>`,
@@ -291,8 +277,7 @@ ${[[6, 14, 82], [24, 6, 74], [42, 18, 90], [60, 4, 70], [78, 12, 84]].map(([x, y
 <path d="M0 16 H96" stroke="#c5ccd3" stroke-width=".8"/>
 ${xs.map((x) => `<path class="lp-beam" d="M${x - 5} 16 L${x - w} 90 H${x + w} L${x + 5} 16 Z" fill="url(#lp-gB)"/>
 <ellipse cx="${x}" cy="16" rx="7" ry="2.4" fill="#aab3bc"/>
-<ellipse class="lp-lit" cx="${x}" cy="16.6" rx="4.4" ry="1.5"/>`).join("")}
-<path d="M4 90 H92" stroke="#c5ccd3" stroke-width="1.4"/>`;
+<ellipse class="lp-lit" cx="${x}" cy="16.6" rx="4.4" ry="1.5"/>`).join("")}`;
   },
   panels: () => `<defs>${lpHalo("nH")}</defs>
 <circle class="lp-halo" cx="48" cy="48" r="46" fill="url(#lp-nH)"/>
@@ -343,6 +328,35 @@ ${[["24,58 36,37 48,58", 0], ["36,37 48,58 60,37", 1], ["48,58 60,37 72,58", 2],
 <path d="M56 28 V62 M46 45 H66" stroke="#2b3036" stroke-width="1.2"/>
 <path d="M44 62 H68 L64 68 H48 Z" fill="#2b3036"/>`,
 };
+// A gallery lantern (HACF #282): the classic black coach light on its wall,
+// six curved panes of glass under a pagoda roof and its finial, standing on
+// an arm that curls out of a scalloped plate, a knob under it.
+LAMP_SVGS.wall_lantern = () => {
+  const k = "#23272c", hi = "#4a525b";
+  return `<defs>${lpHalo("gH")}
+<radialGradient id="lp-gG" cx=".5" cy=".55" r=".62"><stop offset="0" stop-color="#fff"/><stop offset=".55" class="lp-stop" stop-opacity=".95"/><stop offset="1" class="lp-stop" stop-opacity=".55"/></radialGradient>
+<linearGradient id="lp-gP" x1="0" x2="1"><stop offset="0" stop-color="#3a4047"/><stop offset=".5" stop-color="#1b1e22"/><stop offset="1" stop-color="#0f1113"/></linearGradient></defs>
+<rect x="0" y="0" width="28" height="98" fill="#d7c6ad"/>
+<path d="M0 18 H28 M0 36 H28 M0 54 H28 M0 72 H28 M0 90 H28 M12 0 V18 M20 18 V36 M8 36 V54 M18 54 V72 M10 72 V90 M22 90 V98" stroke="#c2ae92" stroke-width=".8"/>
+<circle class="lp-halo" cx="60" cy="46" r="40" fill="url(#lp-gH)"/>
+<path d="M28 60 Q33 60 35 64 Q38 66 37 70 Q39 74 37 78 Q38 82 35 84 Q33 88 28 88 Z" fill="url(#lp-gP)"/>
+<path d="M30 64 Q34 66 34 74 Q34 82 30 84" fill="none" stroke="${hi}" stroke-width=".7"/>
+<path d="M36 75 H50 Q59 75 59.6 68" fill="none" stroke="${k}" stroke-width="3.2" stroke-linecap="round"/>
+<path d="M38 79 Q46 82 52 78" fill="none" stroke="${k}" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M57.6 68 H62.4 V82 H57.6 Z" fill="${k}"/>
+<ellipse cx="60" cy="83" rx="3.6" ry="1.4" fill="${k}"/><ellipse cx="60" cy="87" rx="2.6" ry="3" fill="${k}"/><path d="M60 90 L58.6 94 Q60 96 61.4 94 Z" fill="${k}"/>
+<path d="M50 61 H70 L66.6 67 H53.4 Z" fill="${k}"/><path d="M50 61 H70" stroke="${hi}" stroke-width=".6"/>
+<path d="M45 31 Q43.2 46 49 61 H71 Q76.8 46 75 31 Z" fill="url(#lp-gG)"/>
+<path d="M45 31 Q43.2 46 49 61 L54 61 Q51 46 52.4 31 Z M75 31 Q76.8 46 71 61 L66 61 Q69 46 67.6 31 Z" fill="#000" opacity=".22"/>
+<ellipse class="lp-lit" cx="60" cy="48" rx="3.4" ry="5"/><path d="M58.4 53 H61.6 V57 H58.4 Z" fill="#c9c2b4"/>
+<path d="M45 31 Q43.2 46 49 61 M52.4 31 Q51 46 54 61 M67.6 31 Q69 46 66 61 M75 31 Q76.8 46 71 61" fill="none" stroke="${k}" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M46 38 Q46.4 50 50 58" fill="none" stroke="#fff" stroke-width=".9" opacity=".55" stroke-linecap="round"/>
+<path d="M41 27 H79 V31.6 H41 Z" fill="${k}"/><path d="M41 27 H79" stroke="${hi}" stroke-width=".7"/><path d="M43 31.6 H77" stroke="#000" stroke-width="1" opacity=".35"/>
+<path d="M40 27 Q50 25.6 54.6 16.4 H65.4 Q70 25.6 80 27 Z" fill="${k}"/>
+<path d="M56 18 Q53 24 46 26.4 M64 18 Q67 24 74 26.4" fill="none" stroke="${hi}" stroke-width=".7"/>
+<path d="M55 14.2 H65 L65.4 16.6 H54.6 Z" fill="${k}"/>
+<circle cx="60" cy="11.6" r="2.4" fill="${k}"/><path d="M58.2 10.4 Q60 0 61.8 10.4 Z" fill="${k}"/>`;
+};
 // A spotlight on its spike in the grass, washing a shrub from below.
 LAMP_SVGS.garden_spot = () => `<defs>${lpHalo("zH")}
 <linearGradient id="lp-zB" x1="0" y1="1" x2=".8" y2="0"><stop offset="0" class="lp-stop" stop-opacity=".95"/><stop offset="1" class="lp-stop" stop-opacity="0"/></linearGradient>
@@ -371,7 +385,6 @@ LAMP_SVGS.flood = () => `<defs>
 <linearGradient id="lp-dM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a525b"/><stop offset="1" stop-color="#1e2226"/></linearGradient></defs>
 <rect x="0" y="0" width="22" height="90" class="lp-wall"/>
 <path d="M22 0 V90" stroke="#8a929b" stroke-width="1"/>
-<path d="M22 90 H96" stroke="#c5ccd3" stroke-width="1.4"/>
 <path class="lp-beam" d="M33.9 27.3 L69.8 10.2 L96 38 V90 H24 Z" fill="url(#lp-dB)"/>
 <rect x="22" y="15" width="3" height="12" rx=".8" fill="#2b3036"/>
 <path d="M25 21 H31" stroke="#2b3036" stroke-width="2.6"/>
@@ -389,7 +402,6 @@ LAMP_SVGS.flood_pir = () => `<defs>
 <linearGradient id="lp-fM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a525b"/><stop offset="1" stop-color="#1e2226"/></linearGradient>
 <radialGradient id="lp-fD" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d0d6"/></radialGradient>
 <pattern id="lp-fL" width="3.4" height="3.4" patternUnits="userSpaceOnUse"><circle cx="1.7" cy="1.7" r=".75" fill="#fff8e1" opacity=".9"/></pattern></defs>
-<path d="M0 90 H96" stroke="#c5ccd3" stroke-width="1.4"/>
 <g transform="translate(-12 -4) scale(1.25)"><path class="lp-beam" d="M24 40 L72 40 L96 90 H0 Z" fill="url(#lp-fB)"/>
 <rect x="44" y="4" width="8" height="5" rx="1" fill="#2b3036"/><path d="M48 9 V14" stroke="#2b3036" stroke-width="2.4"/>
 <path d="M30 14 Q27 14 27 18 V22 M66 14 Q69 14 69 18 V22" stroke="#2b3036" stroke-width="2" fill="none"/>
@@ -426,7 +438,6 @@ LAMP_SVGS.ceiling = () => `<defs>${lpBeam("cB")}${lpHalo("cH")}
 <radialGradient id="lp-cG" cx=".5" cy=".15" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".6" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
 <rect x="0" y="6" width="96" height="10" class="lp-ceiling"/>
 <path d="M0 16 H96" stroke="#c5ccd3" stroke-width=".8"/>
-<path d="M4 90 H92" stroke="#c5ccd3" stroke-width="1.4"/>
 <path class="lp-beam" d="M28 26 L6 90 H90 L68 26 Z" fill="url(#lp-cB)"/>
 <ellipse class="lp-halo" cx="48" cy="24" rx="30" ry="14" fill="url(#lp-cH)"/>
 <rect x="24" y="16" width="48" height="3" rx="1" fill="#e8ecf0" stroke="#aab2bb" stroke-width=".6"/>
@@ -436,7 +447,6 @@ LAMP_SVGS.ceiling = () => `<defs>${lpBeam("cB")}${lpHalo("cH")}
 LAMP_SVGS.ceiling_panel = () => `<defs>${lpBeam("nB")}</defs>
 <rect x="0" y="6" width="96" height="10" class="lp-ceiling"/>
 <path d="M0 16 H96" stroke="#c5ccd3" stroke-width=".8"/>
-<path d="M4 90 H92" stroke="#c5ccd3" stroke-width="1.4"/>
 <path class="lp-beam" d="M16 20 L2 90 H94 L80 20 Z" fill="url(#lp-nB)"/>
 <rect x="14" y="16" width="68" height="3.4" rx=".8" fill="#e8ecf0" stroke="#aab2bb" stroke-width=".6"/>
 <rect class="lp-lit" x="16" y="18.6" width="64" height="2.6" rx=".6"/>`;
@@ -444,7 +454,6 @@ LAMP_SVGS.ceiling_panel = () => `<defs>${lpBeam("nB")}</defs>
 LAMP_SVGS.ceiling_ring = () => `<defs>${lpBeam("rB")}${lpHalo("rH")}</defs>
 <rect x="0" y="6" width="96" height="10" class="lp-ceiling"/>
 <path d="M0 16 H96" stroke="#c5ccd3" stroke-width=".8"/>
-<path d="M4 90 H92" stroke="#c5ccd3" stroke-width="1.4"/>
 <path class="lp-beam" d="M20 32 L4 90 H92 L76 32 Z" fill="url(#lp-rB)"/>
 <ellipse class="lp-halo" cx="48" cy="30" rx="36" ry="12" fill="url(#lp-rH)"/>
 <path d="M26 16 V29 M70 16 V29" stroke="#8a929b" stroke-width=".6"/>
@@ -458,7 +467,6 @@ LAMP_SVGS.spot_track = (c) => {
   return `<defs>${lpBeam("kB")}${lpMetal("kM", "#1e2226", "#5a636d")}</defs>
 <rect x="0" y="6" width="96" height="10" class="lp-ceiling"/>
 <path d="M0 16 H96" stroke="#c5ccd3" stroke-width=".8"/>
-<path d="M4 90 H92" stroke="#c5ccd3" stroke-width="1.4"/>
 ${heads.map(([x, a]) => `<g transform="rotate(${a} ${x} 23)">
 <path class="lp-beam" d="M${x - 4} 37 L${x - w} 88 H${x + w} L${x + 4} 37 Z" fill="url(#lp-kB)"/></g>`).join("")}
 <rect x="6" y="16" width="84" height="4" rx="1" fill="#2b3036"/>
@@ -475,7 +483,6 @@ LAMP_SVGS.spot_surface = (c) => {
 <rect x="0" y="6" width="96" height="10" class="lp-ceiling"/>
 <path d="M0 16 H96" stroke="#c5ccd3" stroke-width=".8"/>
 ${xs.map((x) => `<path class="lp-beam" d="M${x - 5} 36 L${x - w} 90 H${x + w} L${x + 5} 36 Z" fill="url(#lp-uB)"/>`).join("")}
-<path d="M4 90 H92" stroke="#c5ccd3" stroke-width="1.4"/>
 ${xs.map((x) => `<rect x="${x - 8}" y="16" width="16" height="2" fill="#1e2226"/>
 <rect x="${x - 7}" y="18" width="14" height="18" fill="url(#lp-uM)"/>
 <ellipse class="lp-lit" cx="${x}" cy="36" rx="5.4" ry="1.4"/>`).join("")}`;
@@ -483,7 +490,6 @@ ${xs.map((x) => `<rect x="${x - 8}" y="16" width="16" height="2" fill="#1e2226"/
 // A cylinder on a wall, throwing one beam up and one down.
 LAMP_SVGS.spot_updown = () => `<defs>${lpBeam("vB")}${lpMetal("vM", "#1e2226", "#5a636d")}
 <linearGradient id="lp-vU" x1="0" y1="1" x2="0" y2="0"><stop offset="0" class="lp-stop" stop-opacity=".95"/><stop offset="1" class="lp-stop" stop-opacity="0"/></linearGradient></defs>
-<rect x="0" y="0" width="96" height="94" rx="3" class="lp-wall"/>
 <path class="lp-beam" d="M43 35 L30 0 H66 L53 35 Z" fill="url(#lp-vU)"/>
 <path class="lp-beam" d="M43 61 L30 94 H66 L53 61 Z" fill="url(#lp-vB)"/>
 <rect x="44" y="44" width="8" height="8" fill="#1e2226"/>
@@ -504,7 +510,6 @@ LAMP_SVGS.string = () => {
   }
   const wire = (x0, x1, sag) => `M${x0} 18 Q${(x0 + x1) / 2} ${18 + sag * 2} ${x1} 18`;
   return `<defs>${lpHalo("wH")}</defs>
-<rect x="0" y="4" width="96" height="88" rx="3" class="lp-wall"/>
 <path d="${wire(6, 48, 50)} ${wire(48, 90, 44)}" fill="none" stroke="#2f3a2f" stroke-width="1"/>
 ${[6, 48, 90].map((x) => `<circle cx="${x}" cy="18" r="1.8" fill="#8f98a2"/>`).join("")}
 <g>${pts.map(([x, y], i) => `<rect x="${(x - .9).toFixed(1)}" y="${(y - .4).toFixed(1)}" width="1.8" height="1.8" fill="#2f3a2f"/>${lpTwBulb(x, y, i, 2.3)}`).join("")}</g>`;
@@ -525,7 +530,6 @@ LAMP_SVGS.icicle = () => {
   const lens = [3, 5, 2, 4, 6, 3, 5, 2, 4, 3, 5];
   let i = 0;
   return `<defs>${lpHalo("wH")}</defs>
-<rect x="0" y="14" width="96" height="80" class="lp-wall"/>
 <path d="M-2 4 L48 -4 L98 4 V12 H-2 Z" fill="#8a4b38"/>
 <rect x="0" y="11" width="96" height="4" rx="1.4" fill="#b9c1c9"/>
 <path d="M2 16 H94" stroke="#2f3a2f" stroke-width=".9"/>
@@ -552,7 +556,6 @@ LAMP_SVGS.squares = () => {
   const tile = (tx, ty, k) => `<rect x="${tx}" y="${ty}" width="34" height="34" rx="2" fill="#1e2226"/>
 ${Array.from({ length: 36 }, (_, i) => { const c = i % 6, r = Math.floor(i / 6); return `<rect class="lp-seg lp-px lp-lit" x="${tx + 2.4 + c * 5}" y="${ty + 2.4 + r * 5}" width="4" height="4" rx=".6" style="filter:hue-rotate(${((c + r + k * 3) * 22) % 360}deg)"/>`; }).join("")}`;
   return `<defs>${lpHalo("qH")}</defs>
-<rect x="0" y="4" width="96" height="88" rx="3" class="lp-wall"/>
 <circle class="lp-halo" cx="48" cy="48" r="46" fill="url(#lp-qH)"/>
 <g>${tile(12, 12, 0)}${tile(50, 12, 1)}</g><g>${tile(12, 50, 2)}${tile(50, 50, 3)}</g>`;
 };

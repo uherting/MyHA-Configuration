@@ -23,6 +23,7 @@ from .const import (
     FALLBACK_REGIONS,
     NOW_PLAYING_MAX_AGE_DAYS,
     NOW_PLAYING_MAX_PAGES,
+    STREAMING_DISCOVER_PAGES,
     TMDB_BASE_URL,
     TMDB_IMAGE_BASE,
     TMDB_LANGUAGE,
@@ -73,6 +74,8 @@ def _map_movie_item(item: dict[str, Any]) -> dict[str, Any] | None:
         "image": _image_url(item.get("poster_path"), TMDB_POSTER_SIZE),
         "release_year": release_date[:4],
         "release_date": release_date,
+        "rating": item.get("vote_average") or 0,
+        "votes": item.get("vote_count") or 0,
     }
 
 
@@ -304,6 +307,49 @@ class TMDBClient:
         await asyncio.gather(*(apply_regional_date(movie) for movie in movies))
         movies.sort(key=lambda movie: movie["release_date"])
         return movies
+
+    async def async_discover_streaming(
+        self, region: str, provider_id: int, today: date | None = None
+    ) -> list[dict[str, Any]]:
+        """Neueste Filme, die in der Region bei einem Streamingdienst im Abo laufen.
+
+        Nutzt /discover/movie (nur Flatrate-Angebote, nach Erscheinungsdatum
+        absteigend, ohne noch nicht erschienene Filme). TMDB kennt kein Datum, ab
+        dem ein Film im Katalog eines Dienstes ist - "neu" bedeutet hier also
+        "neu erschienen und beim Dienst verfügbar". Unbrauchbare Einträge werden
+        wie bei den Kinolisten ausgeblendet.
+        """
+        today = today or date.today()
+        params = {
+            "watch_region": region,
+            "with_watch_providers": str(provider_id),
+            "with_watch_monetization_types": "flatrate",
+            "sort_by": "primary_release_date.desc",
+            "primary_release_date.lte": today.isoformat(),
+            "include_adult": "false",
+            "vote_count.gte": 5,
+        }
+        pages = await asyncio.gather(
+            *(
+                self._request("/discover/movie", params={**params, "page": page})
+                for page in range(1, STREAMING_DISCOVER_PAGES + 1)
+            )
+        )
+        hide_scripts = self._language.split("-")[0].lower() not in _NATIVE_SCRIPT_LANGUAGES
+        results: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for page in pages:
+            for item in page.get("results", []):
+                movie = _map_movie_item(item)
+                if not movie or movie["movie_id"] in seen:
+                    continue
+                seen.add(movie["movie_id"])
+                if hide_scripts and _HIDDEN_SCRIPTS.search(movie["title"]):
+                    continue
+                if not movie["image"] and not movie["overview"]:
+                    continue
+                results.append(movie)
+        return results
 
     async def async_get_trailer(self, movie_id: str) -> dict[str, str] | None:
         """Liefert den besten YouTube-Trailer eines Films (oder None, falls keiner existiert)."""

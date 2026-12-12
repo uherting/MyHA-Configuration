@@ -44,7 +44,13 @@ const TRANSLATIONS = {
     tab_watchlist: "Watchlist",
     tab_archive: "Archiv",
     tab_search: "Film hinzufügen",
-    tab_nowplaying: "Im Kino",
+    tab_nowplaying: "Neu",
+    source_cinema: "Kino",
+    provider_hint: "Neueste Filme bei {provider} in {region} · Datenquelle: themoviedb.org (kostenlose API)",
+    provider_hint_generic: "Neueste Filme bei {provider} · Datenquelle: themoviedb.org (kostenlose API)",
+    loading_provider: "Lade Filme …",
+    empty_provider: "Aktuell wurden keine Filme bei diesem Streamingdienst gefunden.",
+    err_provider: "Filme des Streamingdienstes konnten nicht geladen werden.",
     nowplaying_hint: "Aktuell im Kino in {region} · Datenquelle: themoviedb.org (kostenlose API)",
     nowplaying_hint_generic: "Aktuell im Kino · Datenquelle: themoviedb.org (kostenlose API)",
     loading_nowplaying: "Lade Kinofilme …",
@@ -127,7 +133,13 @@ const TRANSLATIONS = {
     tab_watchlist: "Watchlist",
     tab_archive: "Archive",
     tab_search: "Add movie",
-    tab_nowplaying: "In theaters",
+    tab_nowplaying: "New",
+    source_cinema: "Cinema",
+    provider_hint: "Latest movies on {provider} in {region} · Data source: themoviedb.org (free API)",
+    provider_hint_generic: "Latest movies on {provider} · Data source: themoviedb.org (free API)",
+    loading_provider: "Loading movies …",
+    empty_provider: "No movies found for this streaming service right now.",
+    err_provider: "Could not load the movies of this streaming service.",
     nowplaying_hint: "Currently in theaters in {region} · Data source: themoviedb.org (free API)",
     nowplaying_hint_generic: "Currently in theaters · Data source: themoviedb.org (free API)",
     loading_nowplaying: "Loading movies in theaters …",
@@ -210,7 +222,13 @@ const TRANSLATIONS = {
     tab_watchlist: "Favoris",
     tab_archive: "Archive",
     tab_search: "Ajouter un film",
-    tab_nowplaying: "Au cinéma",
+    tab_nowplaying: "Nouveautés",
+    source_cinema: "Cinéma",
+    provider_hint: "Derniers films sur {provider} en {region} · Source: themoviedb.org (API gratuite)",
+    provider_hint_generic: "Derniers films sur {provider} · Source: themoviedb.org (API gratuite)",
+    loading_provider: "Chargement des films …",
+    empty_provider: "Aucun film trouvé pour ce service de streaming pour le moment.",
+    err_provider: "Impossible de charger les films de ce service de streaming.",
     nowplaying_hint: "Actuellement au cinéma en {region} · Source: themoviedb.org (API gratuite)",
     nowplaying_hint_generic: "Actuellement au cinéma · Source: themoviedb.org (API gratuite)",
     loading_nowplaying: "Chargement des films au cinéma …",
@@ -588,7 +606,7 @@ const STYLES = `
   button.pill:hover,
   a.pill:hover { border-color: var(--tmdb-accent); }
   .button-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .mode-switch { display: flex; gap: 8px; margin-bottom: 10px; }
+  .mode-switch { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
   button.pill.active { background: var(--tmdb-accent); color: var(--tmdb-bg); }
   button.pill:disabled { opacity: 0.5; cursor: default; }
   button.pill.danger { background: transparent; color: var(--tmdb-text-muted); }
@@ -897,6 +915,20 @@ const STYLES = `
   .provider-attribution a { color: var(--tmdb-text-muted); }
 `;
 
+// Die Vorschau im Dialog "Karte hinzufügen" erzeugt die Karte direkt in
+// <hui-card-picker> und setzt dabei NICHT die Eigenschaft "preview" (die ist im
+// Dashboard-Bearbeitungsmodus dagegen für echte Karten true). Deshalb erkennen
+// wir den Dialog über die Elternkette.
+function inCardPicker(el) {
+  let n = el;
+  for (let i = 0; i < 60 && n; i++) {
+    if (n.tagName === "HUI-CARD-PICKER") return true;
+    const root = n.getRootNode && n.getRootNode();
+    n = n.parentElement || (root && root.host) || null;
+  }
+  return false;
+}
+
 class HaMoviesDbCard extends HTMLElement {
   constructor() {
     super();
@@ -908,6 +940,7 @@ class HaMoviesDbCard extends HTMLElement {
     this._searching = false;
     this._listFilter = "";
     this._cinemaMode = "nowplaying";
+    this._newSource = "cinema"; // "cinema" oder die TMDB-ID eines Streamingdienstes
     this._cinema = {
       nowplaying: { items: null, region: "", loading: false, loadedAt: 0 },
       upcoming: { items: null, region: "", loading: false, loadedAt: 0 },
@@ -949,6 +982,8 @@ class HaMoviesDbCard extends HTMLElement {
   }
 
   connectedCallback() {
+    // Erste Darstellung lief evtl. vor dem Einhängen - im Karten-Dialog neu zeichnen.
+    if (this._initialized && inCardPicker(this)) this._render();
     this._onWindowResize = () => this._scheduleFitHeight();
     window.addEventListener("resize", this._onWindowResize);
     // Die Position der Karte steht erst fest, wenn Home Assistant das Dashboard
@@ -1214,23 +1249,52 @@ class HaMoviesDbCard extends HTMLElement {
     this._render();
   }
 
+  // Zustand einer Listenquelle (Kino-Modus oder Streamingdienst), bei Bedarf angelegt
+  _cinemaState(source) {
+    if (!this._cinema[source]) {
+      this._cinema[source] = { items: null, region: "", loading: false, loadedAt: 0 };
+    }
+    return this._cinema[source];
+  }
+
+  _cinemaKind(source) {
+    return source.startsWith("provider:") ? "provider" : source;
+  }
+
+  // Aktuell im Reiter "Neu" gewählte Quelle (ein nicht mehr konfigurierter Dienst fällt aufs Kino zurück)
+  _activeNewSource() {
+    if (this._newSource !== "cinema") {
+      const known = (this._settings.providers || []).some((p) => p.provider_id === this._newSource);
+      if (known) return `provider:${this._newSource}`;
+    }
+    return this._cinemaMode;
+  }
+
   async _loadCinema(source, force = false) {
     // Die Kinolisten ändern sich höchstens täglich - nicht bei jedem Wechsel
     // neu laden (das Backend cached zusätzlich).
-    const state = this._cinema[source];
+    const state = this._cinemaState(source);
     const fresh = Date.now() - state.loadedAt < 30 * 60 * 1000;
     if (state.loading || (!force && state.items !== null && fresh)) return;
     state.loading = true;
     this._render();
     try {
-      const type = source === "upcoming" ? "upcoming" : "now_playing";
-      const res = await this._hass.callWS({ type: `${DOMAIN}/${type}` });
+      let res;
+      if (source.startsWith("provider:")) {
+        res = await this._hass.callWS({
+          type: `${DOMAIN}/discover_streaming`,
+          provider_id: Number(source.slice("provider:".length)),
+        });
+      } else {
+        const type = source === "upcoming" ? "upcoming" : "now_playing";
+        res = await this._hass.callWS({ type: `${DOMAIN}/${type}` });
+      }
       state.items = res.results || [];
       state.region = res.region || "";
       state.loadedAt = Date.now();
       this._error = null;
     } catch (err) {
-      this._error = this._errText(err, `err_${source}`);
+      this._error = this._errText(err, `err_${this._cinemaKind(source)}`);
       state.items = state.items || [];
     }
     state.loading = false;
@@ -1243,7 +1307,7 @@ class HaMoviesDbCard extends HTMLElement {
     // bzw. zu den Suchergebnissen (die bleiben stehen), statt die Suche zu leeren.
     const fromPreview = !!this._preview;
     try {
-      const list = source === "search" ? this._searchResults : this._cinema[source].items;
+      const list = source === "search" ? this._searchResults : this._cinemaState(source).items;
       const item = list ? list.find((r) => r.movie_id === movieId) : null;
       await this._hass.callWS({ type: `${DOMAIN}/add_movie`, movie_id: movieId });
       await this._loadTracked();
@@ -1573,7 +1637,7 @@ class HaMoviesDbCard extends HTMLElement {
       tabNowPlaying.addEventListener("click", () => {
         this._activeTab = "nowplaying";
         this._render();
-        this._loadCinema(this._cinemaMode);
+        this._loadCinema(this._activeNewSource());
       });
       const tabSearch = this._el("div", "tab" + (this._activeTab === "search" ? " active" : ""));
       tabSearch.textContent = this._t("tab_search");
@@ -1613,9 +1677,17 @@ class HaMoviesDbCard extends HTMLElement {
       return wrap;
     }
 
+    // Vorschau im Dialog "Karte hinzufügen": genau ein Eintrag (am liebsten mit
+    // Poster und Personen), ohne Filter und Spaltenwahl.
+    const inPicker = inCardPicker(this);
+    if (inPicker) {
+      const withPersons = list.find((x) => x.image && (x.persons || []).length);
+      list = [withPersons || list.find((x) => x.image) || list[0]];
+    }
+
     // Filter über Watchlist und Archiv hinweg geteilt (Titel, ohne Groß-/Kleinschreibung)
     // Nur bei langen Listen (oder aktivem Filter, damit er sichtbar bleibt)
-    if (list.length > LIST_FILTER_MIN_ITEMS || this._listFilter) {
+    if (!inPicker && (list.length > LIST_FILTER_MIN_ITEMS || this._listFilter)) {
       const row = this._el("div", "search-row");
       const input = document.createElement("input");
       input.type = "text";
@@ -1651,7 +1723,7 @@ class HaMoviesDbCard extends HTMLElement {
       );
     }
     toolbar.appendChild(this._renderColumnsSwitch());
-    wrap.appendChild(toolbar);
+    if (!inPicker) wrap.appendChild(toolbar);
 
     const needle = this._listFilter.trim().toLowerCase();
     if (needle) {
@@ -1706,9 +1778,11 @@ class HaMoviesDbCard extends HTMLElement {
       title.textContent = m.title || m.movie_id;
       info.appendChild(title);
 
-      if (m.release_year) {
+      const tileRating = this._ratingText(m.rating, m.votes);
+      if (m.release_year || tileRating) {
         const badge = this._el("div", "status-badge");
-        badge.textContent = m.release_year;
+        badge.textContent = [m.release_year, tileRating].filter(Boolean).join(" · ");
+        if (tileRating) badge.title = this._t("rating_tooltip", { votes: m.votes });
         info.appendChild(badge);
       }
 
@@ -1790,35 +1864,68 @@ class HaMoviesDbCard extends HTMLElement {
 
   _renderCinema() {
     const wrap = this._el("div");
-    const source = this._cinemaMode;
-    const state = this._cinema[source];
+    const source = this._activeNewSource();
+    const state = this._cinemaState(source);
+    const kind = this._cinemaKind(source);
+    const providers = this._settings.providers || [];
 
-    // Umschalter "Derzeit" / "Demnächst" (Standard: Derzeit)
-    const modes = this._el("div", "mode-switch");
-    for (const mode of ["nowplaying", "upcoming"]) {
-      const btn = document.createElement("button");
-      btn.className = "pill" + (mode === source ? " active" : "");
-      btn.textContent = this._t(`mode_${mode}`);
-      btn.addEventListener("click", () => {
-        if (this._cinemaMode === mode) return;
-        this._cinemaMode = mode;
-        this._render();
-        this._loadCinema(mode);
-      });
-      modes.appendChild(btn);
+    // Quellen-Filter: "Kino" plus die eigenen Streamingdienste
+    if (providers.length) {
+      const sources = this._el("div", "mode-switch");
+      const entries = [["cinema", this._t("source_cinema")]].concat(
+        providers.map((p) => [p.provider_id, p.provider_name])
+      );
+      for (const [id, label] of entries) {
+        const btn = document.createElement("button");
+        btn.className = "pill" + (this._newSource === id || (kind !== "provider" && id === "cinema") ? " active" : "");
+        btn.textContent = label;
+        btn.addEventListener("click", () => {
+          if (this._newSource === id) return;
+          this._newSource = id;
+          this._render();
+          this._loadCinema(this._activeNewSource());
+        });
+        sources.appendChild(btn);
+      }
+      wrap.appendChild(sources);
     }
-    wrap.appendChild(modes);
+
+    // Im Kino: Umschalter "Derzeit" / "Demnächst" (Standard: Derzeit)
+    if (kind !== "provider") {
+      const modes = this._el("div", "mode-switch");
+      for (const mode of ["nowplaying", "upcoming"]) {
+        const btn = document.createElement("button");
+        btn.className = "pill" + (mode === source ? " active" : "");
+        btn.textContent = this._t(`mode_${mode}`);
+        btn.addEventListener("click", () => {
+          if (this._cinemaMode === mode) return;
+          this._cinemaMode = mode;
+          this._render();
+          this._loadCinema(mode);
+        });
+        modes.appendChild(btn);
+      }
+      wrap.appendChild(modes);
+    }
 
     const hint = this._el("div", "hint");
     const region = state.region || this._settings.region;
-    hint.textContent = region
-      ? this._t(`${source === "upcoming" ? "upcoming" : "nowplaying"}_hint`, { region })
-      : this._t(`${source === "upcoming" ? "upcoming" : "nowplaying"}_hint_generic`);
+    if (kind === "provider") {
+      const provider = providers.find((p) => `provider:${p.provider_id}` === source);
+      const name = provider ? provider.provider_name : "";
+      hint.textContent = region
+        ? this._t("provider_hint", { provider: name, region })
+        : this._t("provider_hint_generic", { provider: name });
+    } else {
+      hint.textContent = region
+        ? this._t(`${source === "upcoming" ? "upcoming" : "nowplaying"}_hint`, { region })
+        : this._t(`${source === "upcoming" ? "upcoming" : "nowplaying"}_hint_generic`);
+    }
     wrap.appendChild(hint);
 
     if (state.loading && !(state.items && state.items.length)) {
       const loading = this._el("div", "loading");
-      loading.textContent = this._t(`loading_${source}`);
+      loading.textContent = this._t(`loading_${kind}`);
       wrap.appendChild(loading);
       return wrap;
     }
@@ -1829,7 +1936,7 @@ class HaMoviesDbCard extends HTMLElement {
 
     if (!state.items.length) {
       const empty = this._el("div", "empty");
-      empty.textContent = this._t(`empty_${source}`);
+      empty.textContent = this._t(`empty_${kind}`);
       wrap.appendChild(empty);
       return wrap;
     }
@@ -1865,6 +1972,7 @@ class HaMoviesDbCard extends HTMLElement {
       t.textContent = r.title;
       const m = this._el("div", "result-meta");
       m.textContent = this._resultMeta(r, source);
+      if (this._ratingText(r.rating, r.votes)) m.title = this._t("rating_tooltip", { votes: r.votes });
       info.appendChild(t);
       info.appendChild(m);
       row2.appendChild(info);
@@ -1876,10 +1984,13 @@ class HaMoviesDbCard extends HTMLElement {
     return list;
   }
 
-  _resultMeta(r, source) {
-    return (source === "nowplaying" || source === "upcoming") && r.release_date
-      ? this._fmtDate(r.release_date)
-      : [r.release_year].filter(Boolean).join(" · ");
+  _resultMeta(r, source, withRating = true) {
+    const base =
+      (source === "nowplaying" || source === "upcoming" || source.startsWith("provider:")) && r.release_date
+        ? this._fmtDate(r.release_date)
+        : [r.release_year].filter(Boolean).join(" · ");
+    const rating = withRating ? this._ratingText(r.rating, r.votes) : "";
+    return [base, rating].filter(Boolean).join(" · ");
   }
 
   _renderAddButton(r, source, isTracked) {
@@ -1961,7 +2072,7 @@ class HaMoviesDbCard extends HTMLElement {
     h2.textContent = item.title;
     meta.appendChild(h2);
     const metaLine = this._el("div", "result-meta");
-    metaLine.textContent = [this._resultMeta(item, source), info ? this._fmtRuntime(info.runtime) : ""]
+    metaLine.textContent = [this._resultMeta(item, source, false), info ? this._fmtRuntime(info.runtime) : ""]
       .filter(Boolean)
       .join(" · ");
     meta.appendChild(metaLine);
@@ -2448,7 +2559,7 @@ if (!window.customCards.some((c) => c.type === "ha-moviesdb-card")) {
     type: "ha-moviesdb-card",
     name: "HA MoviesDB",
     description: translate(detectLang(null), "card_description"),
-    preview: false,
+    preview: true,
   });
 }
 })();
