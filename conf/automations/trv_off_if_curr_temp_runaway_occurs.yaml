@@ -5,11 +5,11 @@
 # ############################################################
 
 # ############################################################
-#  TRV overheat check
+#  TRV overheat protection
 # ############################################################
-- alias: TRV overheat check
+- alias: TRV overheat protection
   id: "01a2604d-d65b-757f-a473-b55fbd524d5e"
-  description: "This automation handles L2 TRV overheated conditions"
+  description: "This automation handles L2 TRVs which report a temperature above a certain threshold."
   mode: single
   max_exceeded: silent
   initial_state: true
@@ -39,12 +39,17 @@
     - repeat:
         for_each: "{{ hot_trvs }}"
         sequence:
-          - action: script.execute
-            target:
-              entity_id: script.trv_overheat_protection
+          # according to other automations
+          - action: script.trv_overheat_protection
             data:
-              variables:
-                trv: "{{ repeat.item }}"
+              trv: "{{ repeat.item }}"
+          # according to duckduck ai:
+          # - action: script.turn_on
+          #   target:
+          #     entity_id: script.trv_overheat_protection
+          #   data:
+          #     variables:
+          #       trv: "{{ repeat.item }}"
 # ############################################################
 #  END OF FILE
 # ############################################################

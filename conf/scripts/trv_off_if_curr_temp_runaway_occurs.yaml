@@ -1,11 +1,12 @@
 # ############################################################
 #
-#  Customised scripts for all TRVs
+#  Customised script for all TRVs
 #
 # ############################################################
 
 # --------------------------------------------------------------
 # This script switches TRVs HVAC mode to off, waits and restores its original value
+# It is used initially by the automation
 # --------------------------------------------------------------
 trv_overheat_protection:
   alias: TRV overheat protection (single device)
