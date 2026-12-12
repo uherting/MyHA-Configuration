@@ -1,7 +1,9 @@
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const CARD_TYPE = "advanced-area-card";
 const DEFAULT_CARD_TYPE = `custom:${CARD_TYPE}`;
 const ACTION_HOLD_DELAY = 500;
+// A second tap this soon after the first one (ms) makes a double tap.
+const DOUBLE_TAP_MS = 250;
 const REGISTRY_RETRY_MS = 10000;
 const EDITOR_PREVIEW_THROTTLE_MS = 500;
 const RESET_CONFIRM_MS = 4000;
@@ -443,6 +445,7 @@ function createDefaultChip(type) {
     thresholds: defaultThresholds(type),
     tap_action: { action: "more-info" },
     hold_action: { action: "none" },
+    double_tap_action: { action: "none" },
   };
   if (type === "temperature") chip.temperature_unit = "auto";
   if (type === "custom") {
@@ -529,6 +532,9 @@ function normalizeConfig(inputConfig) {
   config.hold_action = config.hold_action && typeof config.hold_action === "object"
     ? normalizeAction(config.hold_action)
     : { action: "none" };
+  config.double_tap_action = config.double_tap_action && typeof config.double_tap_action === "object"
+    ? normalizeAction(config.double_tap_action)
+    : { action: "none" };
   config.chips = Array.isArray(config.chips) ? config.chips.map((chip) => ({
     ...createDefaultChip(chip.type || "lights"),
     ...chip,
@@ -549,6 +555,7 @@ function normalizeConfig(inputConfig) {
     ).sort((a, b) => a.value - b.value),
     tap_action: normalizeAction(chip.tap_action) || { action: "more-info" },
     hold_action: normalizeAction(chip.hold_action) || { action: "none" },
+    double_tap_action: normalizeAction(chip.double_tap_action) || { action: "none" },
   })) : [];
   config.activity_indicators = Array.isArray(config.activity_indicators)
     ? config.activity_indicators.map((indicator) => normalizeIndicator(indicator))
@@ -991,6 +998,7 @@ function buildChipModel(hass, registry, config, chip, cachedAreaEntityIds) {
     entityIds,
     tap_action: chip.tap_action,
     hold_action: chip.hold_action,
+    double_tap_action: chip.double_tap_action,
     active: true,
   };
 
@@ -1805,6 +1813,9 @@ function normalizeIndicator(raw) {
     hold_action: source.hold_action && typeof source.hold_action === "object"
       ? normalizeAction(source.hold_action)
       : { action: "none" },
+    double_tap_action: source.double_tap_action && typeof source.double_tap_action === "object"
+      ? normalizeAction(source.double_tap_action)
+      : { action: "none" },
     for_duration: parseNumber(source.for_duration) ?? 0,
     // Informational only — lets the editor show the "preset" that was used
     // to seed the indicator. Never read by the runtime.
@@ -1941,6 +1952,7 @@ function buildIndicatorModel(hass, config, indicator, ctx) {
     entityId: representative.entityId || "",
     tap_action: indicator.tap_action,
     hold_action: indicator.hold_action,
+    double_tap_action: indicator.double_tap_action,
   };
 }
 
@@ -1986,6 +1998,7 @@ function buildCardModel(hass, registry, config, ctx) {
     indicators,
     tap_action: config.tap_action || { action: "none" },
     hold_action: config.hold_action || { action: "none" },
+    double_tap_action: config.double_tap_action || { action: "none" },
   };
 }
 
@@ -2134,6 +2147,11 @@ class AdvancedAreaCard extends HTMLElement {
       this._press = null;
     }
     this._pendingTap = null;
+    // A tap still waiting to see whether a second one follows is dropped.
+    if (this._singleTap) {
+      clearTimeout(this._singleTap.timer);
+      this._singleTap = null;
+    }
   }
 
   // Follow registry changes (renamed areas, moved devices, ...) while the
@@ -2640,9 +2658,9 @@ class AdvancedAreaCard extends HTMLElement {
       })
       .join("");
 
-    const cardHasAction =
-      (model.tap_action && model.tap_action.action && model.tap_action.action !== "none") ||
-      (model.hold_action && model.hold_action.action && model.hold_action.action !== "none");
+    const hasAction = (action) => !!(action && action.action && action.action !== "none");
+    const cardHasAction = hasAction(model.tap_action) || hasAction(model.hold_action)
+      || hasAction(model.double_tap_action);
 
     const styleVars = buildStyleVars(model.styling);
     const titleGroup = (model.showIcon || model.showTitle)
@@ -2678,6 +2696,7 @@ class AdvancedAreaCard extends HTMLElement {
       this._modelIndex.set("card:", {
         tap_action: model.tap_action,
         hold_action: model.hold_action,
+        double_tap_action: model.double_tap_action,
       });
     }
     this._bindDelegation();
@@ -2714,10 +2733,19 @@ class AdvancedAreaCard extends HTMLElement {
     this._unswallow = done;
   }
 
-  // Runs the tap or hold action of a chip / indicator / the card. A chip or
-  // indicator whose action is "none" has no action of its own, so the press
-  // goes to the card's action for the same gesture (like a click that
-  // bubbles up to the card).
+  // Whether a press on `cfg` has an action for `gesture`: its own, or the
+  // card's for the same gesture (see _runGesture).
+  _hasGesture(cfg, gesture) {
+    const isNone = (action) => !action || !action.action || action.action === "none";
+    if (!isNone(cfg[gesture])) return true;
+    const cardCfg = this._modelIndex.get("card:");
+    return !!cardCfg && cardCfg !== cfg && !isNone(cardCfg[gesture]);
+  }
+
+  // Runs the tap, hold or double tap action of a chip / indicator / the
+  // card. A chip or indicator whose action is "none" has no action of its
+  // own, so the press goes to the card's action for the same gesture (like a
+  // click that bubbles up to the card).
   _runGesture(cfg, gesture) {
     const isNone = (action) => !action || !action.action || action.action === "none";
     const own = cfg[gesture];
@@ -2731,11 +2759,54 @@ class AdvancedAreaCard extends HTMLElement {
     }
   }
 
-  // Keyboard and assistive-technology activation of the card: its tap action,
-  // or its hold action when it only has that one (so it stays reachable).
-  _runCardKeyboardAction(cardCfg) {
+  // A single tap on the card: its tap action, or its hold action when it
+  // only has that one. Keyboard and assistive technology also fall back to
+  // the double tap action, so a card with only that one stays reachable.
+  _runCardKeyboardAction(cardCfg, gestures = ["tap_action", "hold_action", "double_tap_action"]) {
     const isNone = (action) => !action || !action.action || action.action === "none";
-    this._runGesture(cardCfg, isNone(cardCfg.tap_action) && !isNone(cardCfg.hold_action) ? "hold_action" : "tap_action");
+    this._runGesture(cardCfg, gestures.find((g) => !isNone(cardCfg[g])) || "tap_action");
+  }
+
+  // Runs a tap that waits for a possible second tap now, without waiting.
+  _flushSingleTap() {
+    const single = this._singleTap;
+    if (!single) return;
+    clearTimeout(single.timer);
+    this._singleTap = null;
+    single.run();
+  }
+
+  // A pointer tap (finger or mouse click) on the chip / indicator / card
+  // `key`. Without a double tap action it runs the tap action at once. With
+  // one, the tap waits DOUBLE_TAP_MS: a second tap on the same element in
+  // that time runs the double tap action instead, otherwise the tap action
+  // runs when the time is up. Both run from a click, so (as for a plain tap)
+  // nothing that follows lands on what the action opened.
+  _pointerTap(key) {
+    const single = this._singleTap;
+    if (single && single.key === key) {
+      clearTimeout(single.timer);
+      this._singleTap = null;
+      const cfg = this._modelIndex.get(key);
+      if (cfg) this._runGesture(cfg, "double_tap_action");
+      return;
+    }
+    // A tap on another element: the waiting one was a single tap.
+    this._flushSingleTap();
+    const run = () => {
+      // Look the config up again: a re-render may have replaced the model.
+      const cfg = this._modelIndex.get(key);
+      if (!cfg) return;
+      if (key.startsWith("card:")) this._runCardKeyboardAction(cfg, ["tap_action", "hold_action"]);
+      else this._runGesture(cfg, "tap_action");
+    };
+    const cfg = this._modelIndex.get(key);
+    if (!cfg) return;
+    if (!this._hasGesture(cfg, "double_tap_action")) {
+      run();
+      return;
+    }
+    this._singleTap = { key, run, timer: window.setTimeout(() => this._flushSingleTap(), DOUBLE_TAP_MS) };
   }
 
   // Attach one set of pointer listeners to the shadow root; they dispatch
@@ -2784,6 +2855,8 @@ class AdvancedAreaCard extends HTMLElement {
       const press = { key, kind, held: false, cancelled: false, x: event.clientX, y: event.clientY, id: event.pointerId, timer: 0 };
       press.timer = window.setTimeout(() => {
         press.held = true;
+        // A tap just before this hold was a single tap.
+        this._flushSingleTap();
         // Look the config up again: a re-render may have replaced the model.
         const cfg = this._modelIndex.get(key);
         if (!cfg) return;
@@ -2831,16 +2904,15 @@ class AdvancedAreaCard extends HTMLElement {
         // Pointer click: only valid right after a press that was a plain tap
         // (not a hold, not a scroll).
         if (!pending || Date.now() - pending.at > PENDING_TAP_MS) return;
-        const cfgPressed = this._modelIndex.get(pending.key);
-        if (!cfgPressed) return;
+        if (!this._modelIndex.get(pending.key)) return;
         event.stopPropagation();
-        if (pending.key.startsWith("card:")) this._runCardKeyboardAction(cfgPressed);
-        else this._runGesture(cfgPressed, "tap_action");
+        this._pointerTap(pending.key);
         return;
       }
       const cfg = this._modelIndex.get(`${element.dataset.kind}:${element.dataset.id || ""}`);
       if (!cfg) return;
       event.stopPropagation();
+      this._flushSingleTap();
       if (element.dataset.kind === "card") this._runCardKeyboardAction(cfg);
       else this._runGesture(cfg, "tap_action");
     });
@@ -2867,12 +2939,14 @@ class AdvancedAreaCard extends HTMLElement {
         // for the context-menu keys, from opening its own menu.
         event.preventDefault();
         holdKeyDown = event.key === " ";
+        this._flushSingleTap();
         this._runGesture(cfg, "hold_action");
         return;
       }
       if ((event.key !== "Enter" && event.key !== " ") || !header) return;
       event.preventDefault(); // Space would scroll the page
       const cardCfg = this._modelIndex.get("card:");
+      this._flushSingleTap();
       if (cardCfg) this._runCardKeyboardAction(cardCfg);
     });
     // A button is clicked when Space is released; swallow that click after a
@@ -2990,6 +3064,10 @@ class AdvancedAreaCard extends HTMLElement {
       }
       .card-shell.card-clickable {
         cursor: pointer;
+      }
+      /* A double tap is a card gesture, not the browser's zoom. */
+      [data-interactive="true"] {
+        touch-action: manipulation;
       }
       .header-row {
         display: flex;
@@ -4141,7 +4219,7 @@ class AdvancedAreaCardEditor extends HTMLElement {
   // Markup for one action field: HA's native action editor, plus an
   // optional entity picker for the actions that act on an entity but have no
   // field for it in the native editor.
-  // `gesture` ("tap_action" / "hold_action") is only given for chips and
+  // `gesture` ("tap_action" / "hold_action" / "double_tap_action") is only given for chips and
   // indicators: with action "none" they use the card's action, which gets a
   // hint when the card has one.
   _actionFormMarkup(id, action, gesture) {
@@ -4150,7 +4228,11 @@ class AdvancedAreaCardEditor extends HTMLElement {
     const inherits = gesture && (!action?.action || action.action === "none")
       && cardAction && cardAction !== "none";
     return `<ha-form id="${id}"></ha-form>${needsEntity ? `<ha-form id="${id}-entity"></ha-form>` : ""}${
-      inherits ? `<span class="secondary">${gesture === "tap_action" ? this._te("None: the card's tap action is used.") : this._te("None: the card's hold action is used.")}</span>` : ""
+      inherits ? `<span class="secondary">${{
+        tap_action: this._te("None: the card's tap action is used."),
+        hold_action: this._te("None: the card's hold action is used."),
+        double_tap_action: this._te("None: the card's double tap action is used."),
+      }[gesture]}</span>` : ""
     }`;
   }
 
@@ -4438,6 +4520,10 @@ class AdvancedAreaCardEditor extends HTMLElement {
             <span class="section-label">${this._te("Hold action")}</span>
             ${this._actionFormMarkup(`chip-${chipIndex}-hold-form`, chip.hold_action, "hold_action")}
           </div>
+          <div class="action-section">
+            <span class="section-label">${this._te("Double tap action")}</span>
+            ${this._actionFormMarkup(`chip-${chipIndex}-double-tap-form`, chip.double_tap_action, "double_tap_action")}
+          </div>
         </div>
       </ha-expansion-panel>
     `;
@@ -4579,6 +4665,10 @@ class AdvancedAreaCardEditor extends HTMLElement {
             <span class="section-label">${this._te("Hold action")}</span>
             ${this._actionFormMarkup(`indicator-${indicatorIndex}-hold-form`, indicator.hold_action, "hold_action")}
           </div>
+          <div class="action-section">
+            <span class="section-label">${this._te("Double tap action")}</span>
+            ${this._actionFormMarkup(`indicator-${indicatorIndex}-double-tap-form`, indicator.double_tap_action, "double_tap_action")}
+          </div>
         </div>
       </ha-expansion-panel>
     `;
@@ -4703,7 +4793,7 @@ class AdvancedAreaCardEditor extends HTMLElement {
             <div slot="header" class="panel-header">
               <div class="panel-heading">
                 <span class="panel-title">${this._te("Card actions")}</span>
-                <span class="secondary">${this._te("Tap & hold actions for the whole card")}</span>
+                <span class="secondary">${this._te("Tap, hold & double tap actions for the whole card")}</span>
               </div>
             </div>
             <div class="panel-content">
@@ -4714,6 +4804,10 @@ class AdvancedAreaCardEditor extends HTMLElement {
               <div class="action-section">
                 <span class="section-label">${this._te("Hold action")}</span>
                 ${this._actionFormMarkup("card-hold-form", this._config.hold_action)}
+              </div>
+              <div class="action-section">
+                <span class="section-label">${this._te("Double tap action")}</span>
+                ${this._actionFormMarkup("card-double-tap-form", this._config.double_tap_action)}
               </div>
             </div>
           </ha-expansion-panel>
@@ -4868,8 +4962,8 @@ class AdvancedAreaCardEditor extends HTMLElement {
         },
       );
 
-      for (const kind of ["tap", "hold"]) {
-        const key = `${kind}_action`;
+      for (const kind of ["tap", "hold", "double-tap"]) {
+        const key = `${kind.replace("-", "_")}_action`;
         this._setupActionForm(`card-${kind}-form`, () => this._config[key], (next) => {
           this._config[key] = next;
           this.emitConfig();
@@ -4954,6 +5048,10 @@ class AdvancedAreaCardEditor extends HTMLElement {
           this._config.chips[i].hold_action = next;
           this.emitConfig();
         });
+        this._setupActionForm(`chip-${i}-double-tap-form`, () => this._config.chips[i].double_tap_action, (next) => {
+          this._config.chips[i].double_tap_action = next;
+          this.emitConfig();
+        });
       });
 
       const addIndicatorSchema = () => this._getAddIndicatorSchema();
@@ -4977,6 +5075,7 @@ class AdvancedAreaCardEditor extends HTMLElement {
             display: defaults.display,
             tap_action: { action: "more-info", entity: entityId },
             hold_action: { action: "none" },
+            double_tap_action: { action: "none" },
             for_duration: 0,
             role: detectIndicatorRole(entityId, stateObj) || "movement",
             entity_id: entityId,
@@ -5209,6 +5308,10 @@ class AdvancedAreaCardEditor extends HTMLElement {
         });
         this._setupActionForm(`indicator-${i}-hold-form`, () => this._config.activity_indicators[i].hold_action, (next) => {
           this._config.activity_indicators[i].hold_action = next;
+          this.emitConfig();
+        });
+        this._setupActionForm(`indicator-${i}-double-tap-form`, () => this._config.activity_indicators[i].double_tap_action, (next) => {
+          this._config.activity_indicators[i].double_tap_action = next;
           this.emitConfig();
         });
       });
@@ -6128,6 +6231,7 @@ const TRANSLATIONS = {
     "Shake": "Schudden",
     "None: the card's tap action is used.": "Geen: de tikactie van de kaart wordt gebruikt.",
     "None: the card's hold action is used.": "Geen: de vasthoudactie van de kaart wordt gebruikt.",
+    "None: the card's double tap action is used.": "Geen: de dubbeltikactie van de kaart wordt gebruikt.",
     "Select an area to see available chip types.": "Selecteer een gebied om de beschikbare chiptypen te zien.",
     "Custom chip": "Aangepaste chip",
     "Threshold colors": "Drempelkleuren",
@@ -6141,6 +6245,7 @@ const TRANSLATIONS = {
     "Remove chip": "Chip verwijderen",
     "Tap action": "Tikactie",
     "Hold action": "Vasthoudactie",
+    "Double tap action": "Dubbeltikactie",
     "Indicator {number}": "Indicator {number}",
     "When (trigger)": "Wanneer (trigger)",
     "Condition {number}": "Voorwaarde {number}",
@@ -6171,7 +6276,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Kies eerst een gebied. De overige instellingen verschijnen na de selectie.",
     "Loading the Home Assistant area registry…": "Het gebiedenregister van Home Assistant laden…",
     "Card actions": "Kaartacties",
-    "Tap & hold actions for the whole card": "Tik- en vasthoudacties voor de hele kaart",
+    "Tap, hold & double tap actions for the whole card": "Tik-, vasthoud- en dubbeltikacties voor de hele kaart",
     "Advanced styling": "Geavanceerde opmaak",
     "Customize sizes, colors and spacing": "Pas formaten, kleuren en afstanden aan",
     "Leave a value empty to use the built-in default.": "Laat een waarde leeg om de ingebouwde standaardwaarde te gebruiken.",
@@ -6325,6 +6430,7 @@ const TRANSLATIONS = {
     "Shake": "Wackeln",
     "None: the card's tap action is used.": "Keine: Die Tippaktion der Karte wird verwendet.",
     "None: the card's hold action is used.": "Keine: Die Halteaktion der Karte wird verwendet.",
+    "None: the card's double tap action is used.": "Keine: Die Doppeltippaktion der Karte wird verwendet.",
     "Select an area to see available chip types.": "Wähle einen Bereich aus, um die verfügbaren Chip-Typen zu sehen.",
     "Custom chip": "Benutzerdefinierter Chip",
     "Threshold colors": "Schwellenwertfarben",
@@ -6338,6 +6444,7 @@ const TRANSLATIONS = {
     "Remove chip": "Chip entfernen",
     "Tap action": "Tippaktion",
     "Hold action": "Halteaktion",
+    "Double tap action": "Doppeltippaktion",
     "Indicator {number}": "Indikator {number}",
     "When (trigger)": "Wenn (Auslöser)",
     "Condition {number}": "Bedingung {number}",
@@ -6368,7 +6475,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Wähle zuerst einen Bereich aus. Die übrigen Einstellungen erscheinen nach der Auswahl.",
     "Loading the Home Assistant area registry…": "Das Home-Assistant-Bereichsregister wird geladen …",
     "Card actions": "Kartenaktionen",
-    "Tap & hold actions for the whole card": "Tipp- und Halteaktionen für die gesamte Karte",
+    "Tap, hold & double tap actions for the whole card": "Tipp-, Halte- und Doppeltippaktionen für die gesamte Karte",
     "Advanced styling": "Erweitertes Styling",
     "Customize sizes, colors and spacing": "Größen, Farben und Abstände anpassen",
     "Leave a value empty to use the built-in default.": "Leer lassen, um den integrierten Standardwert zu verwenden.",
@@ -6522,6 +6629,7 @@ const TRANSLATIONS = {
     "Shake": "Secousse",
     "None: the card's tap action is used.": "Aucune : l’action d’appui de la carte est utilisée.",
     "None: the card's hold action is used.": "Aucune : l’action d’appui prolongé de la carte est utilisée.",
+    "None: the card's double tap action is used.": "Aucune : l’action de double appui de la carte est utilisée.",
     "Select an area to see available chip types.": "Sélectionner une zone pour voir les types de pastilles disponibles.",
     "Custom chip": "Pastille personnalisée",
     "Threshold colors": "Couleurs par seuil",
@@ -6535,6 +6643,7 @@ const TRANSLATIONS = {
     "Remove chip": "Supprimer la pastille",
     "Tap action": "Action d’appui",
     "Hold action": "Action d’appui prolongé",
+    "Double tap action": "Action de double appui",
     "Indicator {number}": "Indicateur {number}",
     "When (trigger)": "Quand (déclencheur)",
     "Condition {number}": "Condition {number}",
@@ -6565,7 +6674,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Choisir d’abord une zone. Les autres paramètres apparaîtront après la sélection.",
     "Loading the Home Assistant area registry…": "Chargement du registre des zones de Home Assistant…",
     "Card actions": "Actions de la carte",
-    "Tap & hold actions for the whole card": "Actions d’appui et d’appui prolongé pour toute la carte",
+    "Tap, hold & double tap actions for the whole card": "Actions d’appui, d’appui prolongé et de double appui pour toute la carte",
     "Advanced styling": "Style avancé",
     "Customize sizes, colors and spacing": "Personnaliser les tailles, couleurs et espacements",
     "Leave a value empty to use the built-in default.": "Laisser vide pour utiliser la valeur par défaut intégrée.",
@@ -6719,6 +6828,7 @@ const TRANSLATIONS = {
     "Shake": "Sacudida",
     "None: the card's tap action is used.": "Ninguna: se usa la acción al pulsar de la tarjeta.",
     "None: the card's hold action is used.": "Ninguna: se usa la acción al mantener pulsado de la tarjeta.",
+    "None: the card's double tap action is used.": "Ninguna: se usa la acción al pulsar dos veces de la tarjeta.",
     "Select an area to see available chip types.": "Selecciona un área para ver los tipos de chip disponibles.",
     "Custom chip": "Chip personalizado",
     "Threshold colors": "Colores por umbral",
@@ -6732,6 +6842,7 @@ const TRANSLATIONS = {
     "Remove chip": "Quitar chip",
     "Tap action": "Acción al pulsar",
     "Hold action": "Acción al mantener pulsado",
+    "Double tap action": "Acción al pulsar dos veces",
     "Indicator {number}": "Indicador {number}",
     "When (trigger)": "Cuándo (disparador)",
     "Condition {number}": "Condición {number}",
@@ -6762,7 +6873,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Elige primero un área. El resto de ajustes aparecerá tras la selección.",
     "Loading the Home Assistant area registry…": "Cargando el registro de áreas de Home Assistant…",
     "Card actions": "Acciones de la tarjeta",
-    "Tap & hold actions for the whole card": "Acciones al pulsar y al mantener pulsado para toda la tarjeta",
+    "Tap, hold & double tap actions for the whole card": "Acciones al pulsar, al mantener pulsado y al pulsar dos veces para toda la tarjeta",
     "Advanced styling": "Estilo avanzado",
     "Customize sizes, colors and spacing": "Personaliza tamaños, colores y espaciado",
     "Leave a value empty to use the built-in default.": "Deja un valor vacío para usar el predeterminado.",
@@ -6916,6 +7027,7 @@ const TRANSLATIONS = {
     "Shake": "Scuotimento",
     "None: the card's tap action is used.": "Nessuna: viene usata l'azione al tocco della scheda.",
     "None: the card's hold action is used.": "Nessuna: viene usata l'azione di pressione prolungata della scheda.",
+    "None: the card's double tap action is used.": "Nessuna: viene usata l'azione di doppio tocco della scheda.",
     "Select an area to see available chip types.": "Seleziona un'area per vedere i tipi di chip disponibili.",
     "Custom chip": "Chip personalizzato",
     "Threshold colors": "Colori per soglia",
@@ -6929,6 +7041,7 @@ const TRANSLATIONS = {
     "Remove chip": "Rimuovi chip",
     "Tap action": "Azione al tocco",
     "Hold action": "Azione di pressione prolungata",
+    "Double tap action": "Azione di doppio tocco",
     "Indicator {number}": "Indicatore {number}",
     "When (trigger)": "Quando (attivazione)",
     "Condition {number}": "Condizione {number}",
@@ -6959,7 +7072,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Scegli prima un'area. Le altre impostazioni compariranno dopo la selezione.",
     "Loading the Home Assistant area registry…": "Caricamento del registro delle aree di Home Assistant…",
     "Card actions": "Azioni della scheda",
-    "Tap & hold actions for the whole card": "Azioni al tocco e di pressione prolungata per l'intera scheda",
+    "Tap, hold & double tap actions for the whole card": "Azioni al tocco, di pressione prolungata e di doppio tocco per l'intera scheda",
     "Advanced styling": "Stile avanzato",
     "Customize sizes, colors and spacing": "Personalizza dimensioni, colori e spaziature",
     "Leave a value empty to use the built-in default.": "Lascia vuoto un valore per usare quello predefinito.",
@@ -7113,6 +7226,7 @@ const TRANSLATIONS = {
     "Shake": "Tremer",
     "None: the card's tap action is used.": "Nenhuma: a ação ao tocar do cartão é usada.",
     "None: the card's hold action is used.": "Nenhuma: a ação ao manter pressionado do cartão é usada.",
+    "None: the card's double tap action is used.": "Nenhuma: a ação ao tocar duas vezes do cartão é usada.",
     "Select an area to see available chip types.": "Selecione uma área para ver os tipos de chip disponíveis.",
     "Custom chip": "Chip personalizado",
     "Threshold colors": "Cores por limite",
@@ -7126,6 +7240,7 @@ const TRANSLATIONS = {
     "Remove chip": "Remover chip",
     "Tap action": "Ação ao tocar",
     "Hold action": "Ação ao manter pressionado",
+    "Double tap action": "Ação ao tocar duas vezes",
     "Indicator {number}": "Indicador {number}",
     "When (trigger)": "Quando (gatilho)",
     "Condition {number}": "Condição {number}",
@@ -7156,7 +7271,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Escolha uma área primeiro. As demais configurações aparecerão após a seleção.",
     "Loading the Home Assistant area registry…": "Carregando o registro de áreas do Home Assistant…",
     "Card actions": "Ações do cartão",
-    "Tap & hold actions for the whole card": "Ações ao tocar e ao manter pressionado para o cartão inteiro",
+    "Tap, hold & double tap actions for the whole card": "Ações ao tocar, ao manter pressionado e ao tocar duas vezes para o cartão inteiro",
     "Advanced styling": "Estilo avançado",
     "Customize sizes, colors and spacing": "Personalize tamanhos, cores e espaçamentos",
     "Leave a value empty to use the built-in default.": "Deixe um valor vazio para usar o padrão integrado.",
@@ -7310,6 +7425,7 @@ const TRANSLATIONS = {
     "Shake": "Drżenie",
     "None: the card's tap action is used.": "Brak: używana jest akcja dotknięcia karty.",
     "None: the card's hold action is used.": "Brak: używana jest akcja przytrzymania karty.",
+    "None: the card's double tap action is used.": "Brak: używana jest akcja podwójnego dotknięcia karty.",
     "Select an area to see available chip types.": "Wybierz obszar, aby zobaczyć dostępne typy chipów.",
     "Custom chip": "Własny chip",
     "Threshold colors": "Kolory progów",
@@ -7323,6 +7439,7 @@ const TRANSLATIONS = {
     "Remove chip": "Usuń chip",
     "Tap action": "Akcja dotknięcia",
     "Hold action": "Akcja przytrzymania",
+    "Double tap action": "Akcja podwójnego dotknięcia",
     "Indicator {number}": "Wskaźnik {number}",
     "When (trigger)": "Gdy (wyzwalacz)",
     "Condition {number}": "Warunek {number}",
@@ -7353,7 +7470,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Najpierw wybierz obszar. Pozostałe ustawienia pojawią się po wyborze.",
     "Loading the Home Assistant area registry…": "Ładowanie rejestru obszarów Home Assistant…",
     "Card actions": "Akcje karty",
-    "Tap & hold actions for the whole card": "Akcje dotknięcia i przytrzymania dla całej karty",
+    "Tap, hold & double tap actions for the whole card": "Akcje dotknięcia, przytrzymania i podwójnego dotknięcia dla całej karty",
     "Advanced styling": "Zaawansowana stylizacja",
     "Customize sizes, colors and spacing": "Dostosuj rozmiary, kolory i odstępy",
     "Leave a value empty to use the built-in default.": "Zostaw wartość pustą, aby użyć wbudowanej wartości domyślnej.",
@@ -7507,6 +7624,7 @@ const TRANSLATIONS = {
     "Shake": "Встряхивание",
     "None: the card's tap action is used.": "Нет: используется действие карточки при нажатии.",
     "None: the card's hold action is used.": "Нет: используется действие карточки при удержании.",
+    "None: the card's double tap action is used.": "Нет: используется действие карточки при двойном нажатии.",
     "Select an area to see available chip types.": "Выберите помещение, чтобы увидеть доступные типы чипов.",
     "Custom chip": "Свой чип",
     "Threshold colors": "Цвета по порогам",
@@ -7520,6 +7638,7 @@ const TRANSLATIONS = {
     "Remove chip": "Удалить чип",
     "Tap action": "Действие при нажатии",
     "Hold action": "Действие при удержании",
+    "Double tap action": "Действие при двойном нажатии",
     "Indicator {number}": "Индикатор {number}",
     "When (trigger)": "Когда (триггер)",
     "Condition {number}": "Условие {number}",
@@ -7550,7 +7669,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Сначала выберите помещение. Остальные настройки появятся после выбора.",
     "Loading the Home Assistant area registry…": "Загрузка реестра помещений Home Assistant…",
     "Card actions": "Действия карточки",
-    "Tap & hold actions for the whole card": "Действия при нажатии и удержании для всей карточки",
+    "Tap, hold & double tap actions for the whole card": "Действия при нажатии, удержании и двойном нажатии для всей карточки",
     "Advanced styling": "Расширенное оформление",
     "Customize sizes, colors and spacing": "Настройка размеров, цветов и отступов",
     "Leave a value empty to use the built-in default.": "Оставьте поле пустым, чтобы использовать значение по умолчанию.",
@@ -7704,6 +7823,7 @@ const TRANSLATIONS = {
     "Shake": "抖动",
     "None: the card's tap action is used.": "无：使用卡片的点击操作。",
     "None: the card's hold action is used.": "无：使用卡片的长按操作。",
+    "None: the card's double tap action is used.": "无：使用卡片的双击操作。",
     "Select an area to see available chip types.": "选择区域以查看可用的标签类型。",
     "Custom chip": "自定义标签",
     "Threshold colors": "阈值颜色",
@@ -7717,6 +7837,7 @@ const TRANSLATIONS = {
     "Remove chip": "移除标签",
     "Tap action": "点击操作",
     "Hold action": "长按操作",
+    "Double tap action": "双击操作",
     "Indicator {number}": "指示器 {number}",
     "When (trigger)": "何时（触发条件）",
     "Condition {number}": "条件 {number}",
@@ -7747,7 +7868,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "请先选择区域。选择后将显示其余设置。",
     "Loading the Home Assistant area registry…": "正在加载 Home Assistant 区域注册表…",
     "Card actions": "卡片操作",
-    "Tap & hold actions for the whole card": "整张卡片的点击和长按操作",
+    "Tap, hold & double tap actions for the whole card": "整张卡片的点击、长按和双击操作",
     "Advanced styling": "高级样式",
     "Customize sizes, colors and spacing": "自定义大小、颜色和间距",
     "Leave a value empty to use the built-in default.": "留空则使用内置默认值。",
@@ -7901,6 +8022,7 @@ const TRANSLATIONS = {
     "Shake": "Skaka",
     "None: the card's tap action is used.": "Ingen: kortets tryckåtgärd används.",
     "None: the card's hold action is used.": "Ingen: kortets håll-åtgärd används.",
+    "None: the card's double tap action is used.": "Ingen: kortets dubbeltrycksåtgärd används.",
     "Select an area to see available chip types.": "Välj ett område för att se tillgängliga chiptyper.",
     "Custom chip": "Anpassad chip",
     "Threshold colors": "Tröskelfärger",
@@ -7914,6 +8036,7 @@ const TRANSLATIONS = {
     "Remove chip": "Ta bort chip",
     "Tap action": "Tryckåtgärd",
     "Hold action": "Håll-åtgärd",
+    "Double tap action": "Dubbeltrycksåtgärd",
     "Indicator {number}": "Indikator {number}",
     "When (trigger)": "När (utlösare)",
     "Condition {number}": "Villkor {number}",
@@ -7944,7 +8067,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Välj först ett område. Övriga inställningar visas efter valet.",
     "Loading the Home Assistant area registry…": "Läser in Home Assistants områdesregister…",
     "Card actions": "Kortåtgärder",
-    "Tap & hold actions for the whole card": "Tryck- och håll-åtgärder för hela kortet",
+    "Tap, hold & double tap actions for the whole card": "Tryck-, håll- och dubbeltrycksåtgärder för hela kortet",
     "Advanced styling": "Avancerad stil",
     "Customize sizes, colors and spacing": "Anpassa storlekar, färger och avstånd",
     "Leave a value empty to use the built-in default.": "Lämna ett värde tomt för att använda inbyggt standardvärde.",
@@ -8098,6 +8221,7 @@ const TRANSLATIONS = {
     "Shake": "Risting",
     "None: the card's tap action is used.": "Ingen: kortets trykkhandling brukes.",
     "None: the card's hold action is used.": "Ingen: kortets holdhandling brukes.",
+    "None: the card's double tap action is used.": "Ingen: kortets dobbelttrykkhandling brukes.",
     "Select an area to see available chip types.": "Velg et område for å se tilgjengelige brikketyper.",
     "Custom chip": "Egendefinert brikke",
     "Threshold colors": "Terskelfarger",
@@ -8111,6 +8235,7 @@ const TRANSLATIONS = {
     "Remove chip": "Fjern brikke",
     "Tap action": "Trykkhandling",
     "Hold action": "Holdhandling",
+    "Double tap action": "Dobbelttrykkhandling",
     "Indicator {number}": "Indikator {number}",
     "When (trigger)": "Når (utløser)",
     "Condition {number}": "Betingelse {number}",
@@ -8141,7 +8266,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Velg et område først. De øvrige innstillingene vises etter valget.",
     "Loading the Home Assistant area registry…": "Laster områderegisteret i Home Assistant…",
     "Card actions": "Kortets handlinger",
-    "Tap & hold actions for the whole card": "Trykk- og holdhandlinger for hele kortet",
+    "Tap, hold & double tap actions for the whole card": "Trykk-, hold- og dobbelttrykkhandlinger for hele kortet",
     "Advanced styling": "Avansert stil",
     "Customize sizes, colors and spacing": "Tilpass størrelser, farger og avstander",
     "Leave a value empty to use the built-in default.": "La et felt stå tomt for å bruke innebygd standard.",
@@ -8295,6 +8420,7 @@ const TRANSLATIONS = {
     "Shake": "Rystelse",
     "None: the card's tap action is used.": "Ingen: kortets tryk-handling bruges.",
     "None: the card's hold action is used.": "Ingen: kortets hold-handling bruges.",
+    "None: the card's double tap action is used.": "Ingen: kortets dobbelttryk-handling bruges.",
     "Select an area to see available chip types.": "Vælg et område for at se de tilgængelige chiptyper.",
     "Custom chip": "Brugerdefineret chip",
     "Threshold colors": "Tærskelfarver",
@@ -8308,6 +8434,7 @@ const TRANSLATIONS = {
     "Remove chip": "Fjern chip",
     "Tap action": "Tryk-handling",
     "Hold action": "Hold-handling",
+    "Double tap action": "Dobbelttryk-handling",
     "Indicator {number}": "Indikator {number}",
     "When (trigger)": "Når (udløser)",
     "Condition {number}": "Betingelse {number}",
@@ -8338,7 +8465,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Vælg først et område. De øvrige indstillinger vises efter valget.",
     "Loading the Home Assistant area registry…": "Indlæser områderegisteret i Home Assistant…",
     "Card actions": "Kortets handlinger",
-    "Tap & hold actions for the whole card": "Tryk- og hold-handlinger for hele kortet",
+    "Tap, hold & double tap actions for the whole card": "Tryk-, hold- og dobbelttryk-handlinger for hele kortet",
     "Advanced styling": "Avanceret styling",
     "Customize sizes, colors and spacing": "Tilpas størrelser, farver og afstande",
     "Leave a value empty to use the built-in default.": "Lad en værdi stå tom for at bruge den indbyggede standard.",
@@ -8492,6 +8619,7 @@ const TRANSLATIONS = {
     "Shake": "Tärinä",
     "None: the card's tap action is used.": "Ei mitään: käytetään kortin napautustoimintoa.",
     "None: the card's hold action is used.": "Ei mitään: käytetään kortin pitkän painalluksen toimintoa.",
+    "None: the card's double tap action is used.": "Ei mitään: käytetään kortin kaksoisnapautuksen toimintoa.",
     "Select an area to see available chip types.": "Valitse alue nähdäksesi käytettävissä olevat merkkityypit.",
     "Custom chip": "Mukautettu merkki",
     "Threshold colors": "Raja-arvovärit",
@@ -8505,6 +8633,7 @@ const TRANSLATIONS = {
     "Remove chip": "Poista merkki",
     "Tap action": "Napautustoiminto",
     "Hold action": "Pitkän painalluksen toiminto",
+    "Double tap action": "Kaksoisnapautuksen toiminto",
     "Indicator {number}": "Ilmaisin {number}",
     "When (trigger)": "Kun (laukaisin)",
     "Condition {number}": "Ehto {number}",
@@ -8535,7 +8664,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Valitse ensin alue. Muut asetukset tulevat näkyviin valinnan jälkeen.",
     "Loading the Home Assistant area registry…": "Ladataan Home Assistantin aluerekisteriä…",
     "Card actions": "Kortin toiminnot",
-    "Tap & hold actions for the whole card": "Koko kortin napautus- ja pitkän painalluksen toiminnot",
+    "Tap, hold & double tap actions for the whole card": "Koko kortin napautus-, pitkän painalluksen ja kaksoisnapautuksen toiminnot",
     "Advanced styling": "Edistyneet tyylit",
     "Customize sizes, colors and spacing": "Mukauta kokoja, värejä ja välejä",
     "Leave a value empty to use the built-in default.": "Jätä arvo tyhjäksi käyttääksesi sisäänrakennettua oletusta.",
@@ -8689,6 +8818,7 @@ const TRANSLATIONS = {
     "Shake": "Třesení",
     "None: the card's tap action is used.": "Žádná: použije se akce karty při klepnutí.",
     "None: the card's hold action is used.": "Žádná: použije se akce karty při podržení.",
+    "None: the card's double tap action is used.": "Žádná: použije se akce karty při dvojitém klepnutí.",
     "Select an area to see available chip types.": "Vyberte oblast, aby se zobrazily dostupné typy čipů.",
     "Custom chip": "Vlastní čip",
     "Threshold colors": "Barvy podle prahových hodnot",
@@ -8702,6 +8832,7 @@ const TRANSLATIONS = {
     "Remove chip": "Odebrat čip",
     "Tap action": "Akce při klepnutí",
     "Hold action": "Akce při podržení",
+    "Double tap action": "Akce při dvojitém klepnutí",
     "Indicator {number}": "Indikátor {number}",
     "When (trigger)": "Kdy (spouštěč)",
     "Condition {number}": "Podmínka {number}",
@@ -8732,7 +8863,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Nejprve vyberte oblast. Ostatní nastavení se zobrazí po výběru.",
     "Loading the Home Assistant area registry…": "Načítání registru oblastí Home Assistantu…",
     "Card actions": "Akce karty",
-    "Tap & hold actions for the whole card": "Akce při klepnutí a podržení pro celou kartu",
+    "Tap, hold & double tap actions for the whole card": "Akce při klepnutí, podržení a dvojitém klepnutí pro celou kartu",
     "Advanced styling": "Pokročilý styl",
     "Customize sizes, colors and spacing": "Přizpůsobení velikostí, barev a odsazení",
     "Leave a value empty to use the built-in default.": "Nechte hodnotu prázdnou pro použití vestavěné výchozí hodnoty.",
@@ -8886,6 +9017,7 @@ const TRANSLATIONS = {
     "Shake": "Sallanma",
     "None: the card's tap action is used.": "Yok: kartın dokunma eylemi kullanılır.",
     "None: the card's hold action is used.": "Yok: kartın basılı tutma eylemi kullanılır.",
+    "None: the card's double tap action is used.": "Yok: kartın çift dokunma eylemi kullanılır.",
     "Select an area to see available chip types.": "Kullanılabilir çip türlerini görmek için bir alan seçin.",
     "Custom chip": "Özel çip",
     "Threshold colors": "Eşik renkleri",
@@ -8899,6 +9031,7 @@ const TRANSLATIONS = {
     "Remove chip": "Çipi kaldır",
     "Tap action": "Dokunma eylemi",
     "Hold action": "Basılı tutma eylemi",
+    "Double tap action": "Çift dokunma eylemi",
     "Indicator {number}": "Gösterge {number}",
     "When (trigger)": "Ne zaman (tetikleyici)",
     "Condition {number}": "Koşul {number}",
@@ -8929,7 +9062,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Önce bir alan seçin. Kalan ayarlar seçimden sonra görünecek.",
     "Loading the Home Assistant area registry…": "Home Assistant alan kayıt defteri yükleniyor…",
     "Card actions": "Kart eylemleri",
-    "Tap & hold actions for the whole card": "Tüm kart için dokunma ve basılı tutma eylemleri",
+    "Tap, hold & double tap actions for the whole card": "Tüm kart için dokunma, basılı tutma ve çift dokunma eylemleri",
     "Advanced styling": "Gelişmiş stil",
     "Customize sizes, colors and spacing": "Boyutları, renkleri ve boşlukları özelleştirin",
     "Leave a value empty to use the built-in default.": "Yerleşik varsayılanı kullanmak için değeri boş bırakın.",
@@ -9083,6 +9216,7 @@ const TRANSLATIONS = {
     "Shake": "Тремтіння",
     "None: the card's tap action is used.": "Немає: використовується дія картки при натисканні.",
     "None: the card's hold action is used.": "Немає: використовується дія картки при утриманні.",
+    "None: the card's double tap action is used.": "Немає: використовується дія картки при подвійному натисканні.",
     "Select an area to see available chip types.": "Виберіть область, щоб побачити доступні типи чипів.",
     "Custom chip": "Власний чип",
     "Threshold colors": "Кольори за порогами",
@@ -9096,6 +9230,7 @@ const TRANSLATIONS = {
     "Remove chip": "Видалити чип",
     "Tap action": "Дія при натисканні",
     "Hold action": "Дія при утриманні",
+    "Double tap action": "Дія при подвійному натисканні",
     "Indicator {number}": "Індикатор {number}",
     "When (trigger)": "Коли (тригер)",
     "Condition {number}": "Умова {number}",
@@ -9126,7 +9261,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Спочатку виберіть область. Решта налаштувань з’явиться після вибору.",
     "Loading the Home Assistant area registry…": "Завантаження реєстру областей Home Assistant…",
     "Card actions": "Дії картки",
-    "Tap & hold actions for the whole card": "Дії при натисканні та утриманні для всієї картки",
+    "Tap, hold & double tap actions for the whole card": "Дії при натисканні, утриманні та подвійному натисканні для всієї картки",
     "Advanced styling": "Розширене оформлення",
     "Customize sizes, colors and spacing": "Налаштуйте розміри, кольори та відступи",
     "Leave a value empty to use the built-in default.": "Залиште значення порожнім, щоб використовувати вбудоване типове.",
@@ -9280,6 +9415,7 @@ const TRANSLATIONS = {
     "Shake": "抖動",
     "None: the card's tap action is used.": "無：將使用卡片的點擊動作。",
     "None: the card's hold action is used.": "無：將使用卡片的按住動作。",
+    "None: the card's double tap action is used.": "無：將使用卡片的雙擊動作。",
     "Select an area to see available chip types.": "請選擇區域以查看可用的標籤類型。",
     "Custom chip": "自訂標籤",
     "Threshold colors": "門檻顏色",
@@ -9293,6 +9429,7 @@ const TRANSLATIONS = {
     "Remove chip": "移除標籤",
     "Tap action": "點擊動作",
     "Hold action": "按住動作",
+    "Double tap action": "雙擊動作",
     "Indicator {number}": "指示器 {number}",
     "When (trigger)": "當（觸發條件）",
     "Condition {number}": "條件 {number}",
@@ -9323,7 +9460,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "請先選擇區域，選擇後會顯示其餘設定。",
     "Loading the Home Assistant area registry…": "正在載入 Home Assistant 區域登錄…",
     "Card actions": "卡片動作",
-    "Tap & hold actions for the whole card": "整張卡片的點擊與按住動作",
+    "Tap, hold & double tap actions for the whole card": "整張卡片的點擊、按住與雙擊動作",
     "Advanced styling": "進階樣式",
     "Customize sizes, colors and spacing": "自訂大小、顏色與間距",
     "Leave a value empty to use the built-in default.": "留空則使用內建預設值。",
@@ -9477,6 +9614,7 @@ const TRANSLATIONS = {
     "Shake": "흔들림",
     "None: the card's tap action is used.": "없음: 카드의 탭 동작이 사용됩니다.",
     "None: the card's hold action is used.": "없음: 카드의 길게 누르기 동작이 사용됩니다.",
+    "None: the card's double tap action is used.": "없음: 카드의 두 번 탭 동작이 사용됩니다.",
     "Select an area to see available chip types.": "영역을 선택하면 사용할 수 있는 칩 유형이 표시됩니다.",
     "Custom chip": "사용자 지정 칩",
     "Threshold colors": "임계값 색상",
@@ -9490,6 +9628,7 @@ const TRANSLATIONS = {
     "Remove chip": "칩 제거",
     "Tap action": "탭 동작",
     "Hold action": "길게 누르기 동작",
+    "Double tap action": "두 번 탭 동작",
     "Indicator {number}": "표시기 {number}",
     "When (trigger)": "조건 (트리거)",
     "Condition {number}": "조건 {number}",
@@ -9520,7 +9659,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "먼저 영역을 선택하세요. 나머지 설정은 선택 후에 표시됩니다.",
     "Loading the Home Assistant area registry…": "Home Assistant 영역 레지스트리 불러오는 중…",
     "Card actions": "카드 동작",
-    "Tap & hold actions for the whole card": "카드 전체의 탭 및 길게 누르기 동작",
+    "Tap, hold & double tap actions for the whole card": "카드 전체의 탭, 길게 누르기 및 두 번 탭 동작",
     "Advanced styling": "고급 스타일",
     "Customize sizes, colors and spacing": "크기, 색상, 간격 사용자 지정",
     "Leave a value empty to use the built-in default.": "값을 비워 두면 기본값이 사용됩니다.",
@@ -9674,6 +9813,7 @@ const TRANSLATIONS = {
     "Shake": "Rázkódás",
     "None: the card's tap action is used.": "Nincs: a kártya koppintási művelete lesz használva.",
     "None: the card's hold action is used.": "Nincs: a kártya nyomva tartási művelete lesz használva.",
+    "None: the card's double tap action is used.": "Nincs: a kártya dupla koppintási művelete lesz használva.",
     "Select an area to see available chip types.": "Válasszon területet az elérhető chiptípusok megjelenítéséhez.",
     "Custom chip": "Egyéni chip",
     "Threshold colors": "Küszöbértékek színei",
@@ -9687,6 +9827,7 @@ const TRANSLATIONS = {
     "Remove chip": "Chip eltávolítása",
     "Tap action": "Koppintási művelet",
     "Hold action": "Nyomva tartási művelet",
+    "Double tap action": "Dupla koppintási művelet",
     "Indicator {number}": "{number}. jelző",
     "When (trigger)": "Mikor (indító feltétel)",
     "Condition {number}": "{number}. feltétel",
@@ -9717,7 +9858,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Először válasszon területet. A további beállítások a kiválasztás után jelennek meg.",
     "Loading the Home Assistant area registry…": "A Home Assistant területnyilvántartásának betöltése…",
     "Card actions": "Kártyaműveletek",
-    "Tap & hold actions for the whole card": "Koppintási és nyomva tartási műveletek az egész kártyához",
+    "Tap, hold & double tap actions for the whole card": "Koppintási, nyomva tartási és dupla koppintási műveletek az egész kártyához",
     "Advanced styling": "Speciális stílus",
     "Customize sizes, colors and spacing": "Méretek, színek és távolságok testreszabása",
     "Leave a value empty to use the built-in default.": "Hagyja üresen az értéket a beépített alapérték használatához.",
@@ -9871,6 +10012,7 @@ const TRANSLATIONS = {
     "Shake": "Scuturare",
     "None: the card's tap action is used.": "Niciuna: se folosește acțiunea de atingere a cardului.",
     "None: the card's hold action is used.": "Niciuna: se folosește acțiunea de apăsare lungă a cardului.",
+    "None: the card's double tap action is used.": "Niciuna: se folosește acțiunea de atingere dublă a cardului.",
     "Select an area to see available chip types.": "Selectați o zonă pentru a vedea tipurile de chip disponibile.",
     "Custom chip": "Chip personalizat",
     "Threshold colors": "Culori în funcție de prag",
@@ -9884,6 +10026,7 @@ const TRANSLATIONS = {
     "Remove chip": "Elimină chipul",
     "Tap action": "Acțiune la atingere",
     "Hold action": "Acțiune la apăsare lungă",
+    "Double tap action": "Acțiune la atingere dublă",
     "Indicator {number}": "Indicator {number}",
     "When (trigger)": "Când (declanșator)",
     "Condition {number}": "Condiția {number}",
@@ -9914,7 +10057,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Alegeți mai întâi o zonă. Celelalte setări vor apărea după selecție.",
     "Loading the Home Assistant area registry…": "Se încarcă registrul de zone din Home Assistant…",
     "Card actions": "Acțiunile cardului",
-    "Tap & hold actions for the whole card": "Acțiuni de atingere și apăsare lungă pentru întregul card",
+    "Tap, hold & double tap actions for the whole card": "Acțiuni de atingere, apăsare lungă și atingere dublă pentru întregul card",
     "Advanced styling": "Stilizare avansată",
     "Customize sizes, colors and spacing": "Personalizați dimensiunile, culorile și spațierea",
     "Leave a value empty to use the built-in default.": "Lăsați o valoare goală pentru a folosi valoarea implicită.",
@@ -10068,6 +10211,7 @@ const TRANSLATIONS = {
     "Shake": "Trasenie",
     "None: the card's tap action is used.": "Žiadna: použije sa akcia klepnutia karty.",
     "None: the card's hold action is used.": "Žiadna: použije sa akcia podržania karty.",
+    "None: the card's double tap action is used.": "Žiadna: použije sa akcia dvojitého klepnutia karty.",
     "Select an area to see available chip types.": "Vyberte oblasť, aby ste videli dostupné typy čipov.",
     "Custom chip": "Vlastný čip",
     "Threshold colors": "Farby podľa prahov",
@@ -10081,6 +10225,7 @@ const TRANSLATIONS = {
     "Remove chip": "Odstrániť čip",
     "Tap action": "Akcia klepnutia",
     "Hold action": "Akcia podržania",
+    "Double tap action": "Akcia dvojitého klepnutia",
     "Indicator {number}": "Indikátor {number}",
     "When (trigger)": "Kedy (spúšťač)",
     "Condition {number}": "Podmienka {number}",
@@ -10111,7 +10256,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Najprv vyberte oblasť. Ostatné nastavenia sa zobrazia po výbere.",
     "Loading the Home Assistant area registry…": "Načítava sa register oblastí Home Assistanta…",
     "Card actions": "Akcie karty",
-    "Tap & hold actions for the whole card": "Akcie klepnutia a podržania pre celú kartu",
+    "Tap, hold & double tap actions for the whole card": "Akcie klepnutia, podržania a dvojitého klepnutia pre celú kartu",
     "Advanced styling": "Rozšírený štýl",
     "Customize sizes, colors and spacing": "Prispôsobte veľkosti, farby a medzery",
     "Leave a value empty to use the built-in default.": "Ak hodnotu nevyplníte, použije sa vstavaná predvolená hodnota.",
@@ -10265,6 +10410,7 @@ const TRANSLATIONS = {
     "Shake": "Tresenje",
     "None: the card's tap action is used.": "Brez: uporabljeno bo dejanje ob dotiku kartice.",
     "None: the card's hold action is used.": "Brez: uporabljeno bo dejanje ob dolgem pritisku kartice.",
+    "None: the card's double tap action is used.": "Brez: uporabljeno bo dejanje ob dvojnem dotiku kartice.",
     "Select an area to see available chip types.": "Izberite območje, da si ogledate razpoložljive vrste čipov.",
     "Custom chip": "Čip po meri",
     "Threshold colors": "Barve glede na mejne vrednosti",
@@ -10278,6 +10424,7 @@ const TRANSLATIONS = {
     "Remove chip": "Odstrani čip",
     "Tap action": "Dejanje ob dotiku",
     "Hold action": "Dejanje ob dolgem pritisku",
+    "Double tap action": "Dejanje ob dvojnem dotiku",
     "Indicator {number}": "Indikator {number}",
     "When (trigger)": "Ko (sprožilec)",
     "Condition {number}": "Pogoj {number}",
@@ -10308,7 +10455,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Najprej izberite območje. Preostale nastavitve se bodo prikazale po izbiri.",
     "Loading the Home Assistant area registry…": "Nalaganje registra območij Home Assistanta …",
     "Card actions": "Dejanja kartice",
-    "Tap & hold actions for the whole card": "Dejanja ob dotiku in dolgem pritisku za celotno kartico",
+    "Tap, hold & double tap actions for the whole card": "Dejanja ob dotiku, dolgem pritisku in dvojnem dotiku za celotno kartico",
     "Advanced styling": "Napredno oblikovanje",
     "Customize sizes, colors and spacing": "Prilagodite velikosti, barve in razmike",
     "Leave a value empty to use the built-in default.": "Pustite vrednost prazno za uporabo vgrajene privzete vrednosti.",
@@ -10462,6 +10609,7 @@ const TRANSLATIONS = {
     "Shake": "Τράνταγμα",
     "None: the card's tap action is used.": "Κανένα: χρησιμοποιείται η ενέργεια πατήματος της κάρτας.",
     "None: the card's hold action is used.": "Κανένα: χρησιμοποιείται η ενέργεια παρατεταμένου πατήματος της κάρτας.",
+    "None: the card's double tap action is used.": "Κανένα: χρησιμοποιείται η ενέργεια διπλού πατήματος της κάρτας.",
     "Select an area to see available chip types.": "Επιλέξτε έναν χώρο για να δείτε τους διαθέσιμους τύπους chip.",
     "Custom chip": "Προσαρμοσμένο chip",
     "Threshold colors": "Χρώματα ορίων",
@@ -10475,6 +10623,7 @@ const TRANSLATIONS = {
     "Remove chip": "Αφαίρεση chip",
     "Tap action": "Ενέργεια πατήματος",
     "Hold action": "Ενέργεια παρατεταμένου πατήματος",
+    "Double tap action": "Ενέργεια διπλού πατήματος",
     "Indicator {number}": "Ένδειξη {number}",
     "When (trigger)": "Όταν (ενεργοποιητής)",
     "Condition {number}": "Συνθήκη {number}",
@@ -10505,7 +10654,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Επιλέξτε πρώτα έναν χώρο. Οι υπόλοιπες ρυθμίσεις θα εμφανιστούν μετά την επιλογή.",
     "Loading the Home Assistant area registry…": "Φόρτωση του μητρώου χώρων του Home Assistant…",
     "Card actions": "Ενέργειες κάρτας",
-    "Tap & hold actions for the whole card": "Ενέργειες πατήματος και παρατεταμένου πατήματος για ολόκληρη την κάρτα",
+    "Tap, hold & double tap actions for the whole card": "Ενέργειες πατήματος, παρατεταμένου πατήματος και διπλού πατήματος για ολόκληρη την κάρτα",
     "Advanced styling": "Σύνθετη διαμόρφωση",
     "Customize sizes, colors and spacing": "Προσαρμογή μεγεθών, χρωμάτων και αποστάσεων",
     "Leave a value empty to use the built-in default.": "Αφήστε μια τιμή κενή για να χρησιμοποιηθεί η ενσωματωμένη προεπιλογή.",
@@ -10659,6 +10808,7 @@ const TRANSLATIONS = {
     "Shake": "Sacseig",
     "None: the card's tap action is used.": "Cap: s'utilitza l'acció en tocar de la targeta.",
     "None: the card's hold action is used.": "Cap: s'utilitza l'acció en mantenir premut de la targeta.",
+    "None: the card's double tap action is used.": "Cap: s'utilitza l'acció en tocar dues vegades de la targeta.",
     "Select an area to see available chip types.": "Selecciona una àrea per veure els tipus de xip disponibles.",
     "Custom chip": "Xip personalitzat",
     "Threshold colors": "Colors per llindar",
@@ -10672,6 +10822,7 @@ const TRANSLATIONS = {
     "Remove chip": "Elimina el xip",
     "Tap action": "Acció en tocar",
     "Hold action": "Acció en mantenir premut",
+    "Double tap action": "Acció en tocar dues vegades",
     "Indicator {number}": "Indicador {number}",
     "When (trigger)": "Quan (activador)",
     "Condition {number}": "Condició {number}",
@@ -10702,7 +10853,7 @@ const TRANSLATIONS = {
     "Choose an area first. The remaining settings will appear after selection.": "Tria primer una àrea. La resta d'opcions apareixeran després de la selecció.",
     "Loading the Home Assistant area registry…": "S'està carregant el registre d'àrees de Home Assistant…",
     "Card actions": "Accions de la targeta",
-    "Tap & hold actions for the whole card": "Accions en tocar i en mantenir premut per a tota la targeta",
+    "Tap, hold & double tap actions for the whole card": "Accions en tocar, en mantenir premut i en tocar dues vegades per a tota la targeta",
     "Advanced styling": "Estil avançat",
     "Customize sizes, colors and spacing": "Personalitza mides, colors i espaiat",
     "Leave a value empty to use the built-in default.": "Deixa un valor buit per utilitzar el valor per defecte.",
