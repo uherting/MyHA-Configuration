@@ -38,12 +38,15 @@ FRONTEND_REGISTERED_KEY: Final = f"{DOMAIN}_frontend_registered"
 # Device information
 DEVICE_MANUFACTURER: Final = "Hankanman"
 DEVICE_MODEL: Final = "Area Occupancy Detector"
-DEVICE_SW_VERSION: Final = "2026.10.2"
+DEVICE_SW_VERSION: Final = "2026.11.3"
+# Oldest Home Assistant this release runs on; keep in step with hacs.json.
+# HACS doesn't always enforce that file, so the migration checks it too.
+MIN_HA_VERSION: Final = "2026.9.0"
 # Config entry format. v19 moves each area out of the legacy CONF_AREAS list
 # into its own config subentry (see migrations.py). Bumping this no longer
 # costs anyone their learned history -- that is what DB_SCHEMA_VERSION below
 # is for.
-CONF_VERSION: Final = 19
+CONF_VERSION: Final = 20
 CONF_VERSION_MINOR: Final = 0
 # Version stamp of the SQLite schema, stored in the ``metadata`` table as
 # ``db_version``. Deliberately independent of ``CONF_VERSION`` (the config
@@ -93,6 +96,8 @@ CONF_MOTION_PROB_GIVEN_TRUE: Final = "motion_prob_given_true"
 CONF_MOTION_PROB_GIVEN_FALSE: Final = "motion_prob_given_false"
 CONF_MEDIA_DEVICES: Final = "media_devices"
 CONF_APPLIANCES: Final = "appliances"
+CONF_BUTTON_SENSORS: Final = "button_sensors"
+CONF_BUTTON_PULSE_DURATION: Final = "button_pulse_duration"
 CONF_ILLUMINANCE_SENSORS: Final = "illuminance_sensors"
 CONF_HUMIDITY_SENSORS: Final = "humidity_sensors"
 CONF_TEMPERATURE_SENSORS: Final = "temperature_sensors"
@@ -130,6 +135,8 @@ CONF_MEDIA_ACTIVE_STATES: Final = "media_active_states"
 CONF_MOTION_TIMEOUT: Final = "motion_timeout"
 CONF_MIN_PRIOR_OVERRIDE: Final = "min_prior_override"
 CONF_EXCLUDE_FROM_ALL_AREAS: Final = "exclude_from_all_areas"
+# A room with one way in stays occupied while its door is shut (#558).
+CONF_CLOSED_DOOR_HOLD: Final = "closed_door_hold"
 CONF_SLEEP_START: Final = "sleep_start"
 CONF_SLEEP_END: Final = "sleep_end"
 CONF_HEALTH_ENABLED: Final = "health_enabled"
@@ -152,6 +159,7 @@ CONF_WEIGHT_SLEEP: Final = "weight_sleep"
 CONF_WEIGHT_MOTION: Final = "weight_motion"
 CONF_WEIGHT_MEDIA: Final = "weight_media"
 CONF_WEIGHT_APPLIANCE: Final = "weight_appliance"
+CONF_WEIGHT_BUTTON: Final = "weight_button"
 CONF_WEIGHT_DOOR: Final = "weight_door"
 CONF_WEIGHT_LOCK: Final = "weight_lock"
 CONF_WEIGHT_WINDOW: Final = "weight_window"
@@ -178,7 +186,11 @@ DEFAULT_CUSTOM_BINARY_ACTIVE_STATES: Final[list[str]] = [STATE_ON]
 DEFAULT_CUSTOM_NUMERIC_ACTIVE_MIN: Final = 1.0
 DEFAULT_CUSTOM_NUMERIC_ACTIVE_MAX: Final = 1000000.0
 DEFAULT_NAME: Final = "Area Occupancy"
-DEFAULT_MOTION_TIMEOUT: Final = 300  # 5 minutes in seconds
+# 90 s bridges the gaps between a PIR's pulses during one visit (live PIR
+# medians 65-112 s); 300 s mostly added phantom time after people left.
+DEFAULT_MOTION_TIMEOUT: Final = 90
+# The default before CONF_VERSION 20, migrated to the new one (#604).
+LEGACY_DEFAULT_MOTION_TIMEOUT: Final = 300
 DEFAULT_MOTION_PROB_GIVEN_TRUE: Final = 0.95  # Matches DEFAULT_TYPES[InputType.MOTION]
 DEFAULT_MOTION_PROB_GIVEN_FALSE: Final = (
     0.005  # Matches DEFAULT_TYPES[InputType.MOTION]
@@ -188,6 +200,8 @@ DEFAULT_EXCLUDE_FROM_ALL_AREAS: Final = False
 DEFAULT_SLEEP_START: Final = "23:00:00"
 DEFAULT_SLEEP_END: Final = "07:00:00"
 DEFAULT_HEALTH_ENABLED: Final = True
+SENSOR_HEALTH_IGNORE_STORE_KEY: Final = f"{DOMAIN}.sensor_health_ignores"
+SENSOR_HEALTH_IGNORE_STORE_VERSION: Final = 1
 DEFAULT_SLEEP_CONFIDENCE_THRESHOLD: Final = 75
 SLEEP_PRESENCE_HALF_LIFE: Final = (
     7200  # 2 hour half-life for sleep (persistent presence)
@@ -207,6 +221,8 @@ DEFAULT_BACKUP_INTERVAL_HOURS: Final = 24
 DEFAULT_WEIGHT_MOTION: Final = 1.0  # Full weight for ground truth sensors
 DEFAULT_WEIGHT_MEDIA: Final = 0.7
 DEFAULT_WEIGHT_APPLIANCE: Final = 0.4
+DEFAULT_WEIGHT_BUTTON: Final = 0.7
+DEFAULT_BUTTON_PULSE_DURATION: Final = 5
 DEFAULT_WEIGHT_DOOR: Final = 0.3
 DEFAULT_WEIGHT_LOCK: Final = 0.3
 DEFAULT_WEIGHT_WINDOW: Final = 0.2
@@ -230,6 +246,11 @@ ACTIVITY_BOOST_HIGH: Final[float] = 1.5  # Showering, bathing, sleeping
 ACTIVITY_BOOST_STRONG: Final[float] = 1.2  # Watching TV
 ACTIVITY_BOOST_MODERATE: Final[float] = 1.0  # Cooking, working
 ACTIVITY_BOOST_MILD: Final[float] = 0.8  # Listening to music, eating
+# The boost fades in over this many logits above the occupancy threshold, so it
+# is zero at the threshold and full strength from here up. Without the fade the
+# boost vanished all at once when the sensor-only probability crossed the
+# threshold (a 26 point drop in one step on a live Bathroom).
+ACTIVITY_BOOST_FADE_LOGIT: Final[float] = 1.0
 
 # Safety bounds
 MIN_PROBABILITY: Final = 0.01
@@ -431,21 +452,52 @@ ONLINE_PRIOR_STORE_VERSION: Final = 2
 ONLINE_PRIOR_STORE_KEY_PREFIX: Final = f"{DOMAIN}.online_prior"
 # The scalar shadow diff a day must stay within to count toward the #500
 # promotion gate's "30 days within tolerance". First-pass value: wider
-# than the issue's ~1e-3 aspiration because the online estimator's known,
-# documented approximations (no motion-timeout extension, tick sampling)
-# bound the expected diff well above that on real homes. Tune from the
+# than the issue's ~1e-3 aspiration because the online estimator samples
+# ticks rather than reading exact intervals, which bounds the expected diff
+# well above that on real homes. Tune from the
 # collected history before the gate is ever evaluated.
 ONLINE_PRIOR_DIFF_TOLERANCE: Final = 0.02
 # How many daily divergence summaries the store retains per area.
 ONLINE_PRIOR_DIFF_HISTORY_DAYS: Final = 90
 
 # --- Accuracy history (#499, shadow mode) ---
-# The accuracy window is in memory and restarts with Home Assistant, so a
-# daily summary is persisted to make "stable for a release cycle" checkable
-# across restarts. Same Store lifecycle as the online-prior pair above.
-ACCURACY_STORE_VERSION: Final = 1
+# The tick window is in memory and restarts with Home Assistant, so each
+# hour's ticks are folded into a per-day tally of seconds that is persisted
+# and can be pooled over a month. Same Store lifecycle as the online-prior
+# pair above. v2 (2026.11.1-pre3): tallies replace the daily rate snapshots.
+ACCURACY_STORE_VERSION: Final = 2
 ACCURACY_STORE_KEY_PREFIX: Final = f"{DOMAIN}.accuracy"
 ACCURACY_HISTORY_DAYS: Final = 90
+# Days pooled into the headline accuracy figure in diagnostics.
+ACCURACY_SUMMARY_DAYS: Final = 30
+
+# --- Live ground truth (#603): the label every learner trains against ---
+GROUND_TRUTH_STORE_VERSION: Final = 1
+GROUND_TRUTH_STORE_KEY_PREFIX: Final = f"{DOMAIN}.ground_truth"
+
+# --- Closed-door hold (#558) ---
+DOOR_HOLD_STORE_VERSION: Final = 1
+DOOR_HOLD_STORE_KEY_PREFIX: Final = f"{DOMAIN}.door_hold"
+
+# --- Shadow sensor likelihoods without the database (#603) ---
+LIKELIHOOD_SHADOW_STORE_VERSION: Final = 1
+LIKELIHOOD_SHADOW_STORE_KEY_PREFIX: Final = f"{DOMAIN}.likelihood_shadow"
+# Largest gap to the database's values (probabilities, correlations) that
+# counts as agreeing for the switch-over streak.
+LIKELIHOOD_DIFF_TOLERANCE: Final = 0.05
+
+# --- Shadow area transitions without the database (#603) ---
+TRANSITION_SHADOW_STORE_VERSION: Final = 1
+TRANSITION_SHADOW_STORE_KEY_PREFIX: Final = f"{DOMAIN}.transition_shadow"
+
+# --- Shadow presence continuity for open-plan rooms (#558) ---
+CONTINUITY_STORE_VERSION: Final = 1
+CONTINUITY_STORE_KEY_PREFIX: Final = f"{DOMAIN}.continuity"
+# --- Shadow showering decay stretch (#676) ---
+SHOWER_SHADOW_STORE_VERSION: Final = 1
+SHOWER_SHADOW_STORE_KEY_PREFIX: Final = f"{DOMAIN}.shower_shadow"
+# Largest gap in any next-room share that counts as agreeing.
+TRANSITION_DIFF_TOLERANCE: Final = 0.1
 
 # --- Away mode lowering occupancy (#584, shadow mode) ---
 AWAY_SHADOW_STORE_VERSION: Final = 1
@@ -523,6 +575,8 @@ ATTR_LAST_DOOR_TIME: Final = "last_door_time"
 ATTR_MOTION_TIMEOUT: Final = "motion_timeout"
 ATTR_WASP_MAX_DURATION: Final = "wasp_max_duration"
 ATTR_LAST_OCCUPIED_TIME: Final = "last_occupied_time"
+ATTR_OCCUPIED_SINCE: Final = "occupied_since"
+ATTR_VACANT_SINCE: Final = "vacant_since"
 ATTR_MAX_DURATION: Final = "max_duration"
 ATTR_VERIFICATION_DELAY: Final = "verification_delay"
 ATTR_VERIFICATION_PENDING: Final = "verification_pending"
@@ -669,15 +723,6 @@ def get_state_options(platform_type: str) -> PlatformStates:
     return platform_map.get(platform_type, MOTION_STATES)
 
 
-def get_friendly_state_name(platform_type: str, state: str) -> str:
-    """Get the friendly name for a state in a given platform type."""
-    states = get_state_options(platform_type)
-    for option in states["options"]:
-        if option.value == state:
-            return option.name
-    return state
-
-
 def get_state_icon(platform_type: str, state: str) -> str | None:
     """Get the icon for a state in a given platform type."""
     states = get_state_options(platform_type)
@@ -695,18 +740,19 @@ def get_default_state(platform_type: str) -> str:
 
 # Sensor type string -> InputType mapping (alphabetized).
 # Lazy-loaded to avoid circular imports with data.entity_type.
-_SENSOR_TYPE_MAPPING: dict[str, Any] | None = None
+_sensor_type_mapping: dict[str, Any] | None = None
 
 
 def get_sensor_type_mapping() -> dict[str, Any]:
     """Get sensor type mapping, building lazily to avoid circular imports."""
-    global _SENSOR_TYPE_MAPPING  # noqa: PLW0603
-    if _SENSOR_TYPE_MAPPING is None:
+    global _sensor_type_mapping  # noqa: PLW0603
+    if _sensor_type_mapping is None:
         from .data.entity_type import InputType  # noqa: PLC0415
 
-        _SENSOR_TYPE_MAPPING = {
+        _sensor_type_mapping = {
             "air_quality": InputType.AIR_QUALITY,
             "appliance": InputType.APPLIANCE,
+            "button": InputType.BUTTON,
             "co": InputType.CO,
             "co2": InputType.CO2,
             "cover": InputType.COVER,
@@ -729,7 +775,7 @@ def get_sensor_type_mapping() -> dict[str, Any]:
             "wifi_clients": InputType.WIFI_CLIENTS,
             "window": InputType.WINDOW,
         }
-    return _SENSOR_TYPE_MAPPING
+    return _sensor_type_mapping
 
 
 # Fields that use DurationSelector and need conversion.
@@ -739,4 +785,5 @@ DURATION_FIELDS: Final[set[str]] = {
     CONF_WASP_MAX_DURATION,
     CONF_WASP_MOTION_TIMEOUT,
     CONF_WASP_VERIFICATION_DELAY,
+    CONF_BUTTON_PULSE_DURATION,
 }

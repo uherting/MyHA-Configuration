@@ -3,16 +3,18 @@
 
 import logging
 from vtherm_api.log_collector import get_vtherm_logger
-from typing import Any, TYPE_CHECKING
+from typing import TYPE_CHECKING
 from datetime import datetime
 
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
+from homeassistant.helpers import entity_registry as er
 
 from .prop_algo_tpi import TpiAlgorithm
 from .auto_tpi_manager import AutoTpiManager
 from .const import *  # pylint: disable=wildcard-import, unused-wildcard-import
 from .vtherm_hvac_mode import VThermHvacMode_OFF, VThermHvacMode_HEAT, VThermHvacMode_COOL
-from .vtherm_central_api import VersatileThermostatAPI
+from .vtherm_central_api import VersatileThermostatAPI, async_update_entry_without_reload
 from .commons import write_event_log
 from .cycle_scheduler import calculate_cycle_times
 
@@ -139,16 +141,7 @@ class TPIHandler:
 
         # Initialize Auto TPI Manager from config
         heater_heating_time = entry.get(CONF_AUTO_TPI_HEATER_HEATING_TIME, 5)
-        heater_cooling_time = entry.get(CONF_AUTO_TPI_HEATER_COOLING_TIME, 5)
-        calculation_method = entry.get(CONF_AUTO_TPI_CALCULATION_METHOD, AUTO_TPI_METHOD_EMA)
-        ema_alpha = entry.get(CONF_AUTO_TPI_EMA_ALPHA, 0.2)
-        avg_initial_weight = entry.get(CONF_AUTO_TPI_AVG_INITIAL_WEIGHT, 1)
-
-        heating_rate = entry.get(CONF_AUTO_TPI_HEATING_POWER, 1.0)
-        cooling_rate = entry.get(CONF_AUTO_TPI_COOLING_POWER, 1.0)
-        aggressiveness = entry.get(CONF_AUTO_TPI_AGGRESSIVENESS, 1.0)
         continuous_kext = entry.get(CONF_AUTO_TPI_CONTINUOUS_KEXT, False)
-        continuous_kext_alpha = entry.get(CONF_AUTO_TPI_CONTINUOUS_KEXT_ALPHA, 0.04)
 
         _LOGGER.info("%s - DEBUG: TPI coefficients from entry_infos: int=%.3f, ext=%.3f",
                      t, t.tpi_coef_int, t.tpi_coef_ext)
@@ -159,23 +152,13 @@ class TPIHandler:
             t.unique_id,
             t.name,
             t.cycle_min,
-            t.tpi_threshold_low,
-            t.tpi_threshold_high,
-            t.minimal_deactivation_delay,
             coef_int=t.tpi_coef_int,
             coef_ext=t.tpi_coef_ext,
             heater_heating_time=heater_heating_time,
-            heater_cooling_time=heater_cooling_time,
-            calculation_method=calculation_method,
-            ema_alpha=ema_alpha,
-            avg_initial_weight=avg_initial_weight,
-            heating_rate=heating_rate,
-            cooling_rate=cooling_rate,
-            aggressiveness=aggressiveness,
             continuous_kext=continuous_kext,
-            continuous_kext_alpha=continuous_kext_alpha,
         )
         self._auto_tpi_manager.set_is_vtherm_stopping_callback(lambda: t.is_removed)
+        self._auto_tpi_manager.set_coefficients_written_callback(self._apply_written_coefficients)
         _LOGGER.info("%s - DEBUG: AutoTpiManager initialized with defaults: int=%.3f, ext=%.3f",
                      t, self._auto_tpi_manager._default_coef_int, self._auto_tpi_manager._default_coef_ext)
 
@@ -196,6 +179,10 @@ class TPIHandler:
                 if self._auto_tpi_manager.learning_active:
                     t.tpi_coef_int = learned_params.get(CONF_TPI_COEF_INT, t.tpi_coef_int)
                     t.tpi_coef_ext = learned_params.get(CONF_TPI_COEF_EXT, t.tpi_coef_ext)
+                    # The algorithm was built with the configured coefficients: align it
+                    # so the first demand computation uses the learned ones.
+                    if t.prop_algorithm:
+                        t.prop_algorithm.update_parameters(tpi_coef_int=t.tpi_coef_int, tpi_coef_ext=t.tpi_coef_ext)
                     _LOGGER.info("%s - Restored Auto TPI parameters: %s", t, learned_params)
                 else:
                     _LOGGER.info("%s - Auto TPI parameters found but not applied because learning is disabled", t)
@@ -243,79 +230,13 @@ class TPIHandler:
             return not api.central_boiler_manager.is_on
         return False
 
-    async def _get_tpi_data(self) -> dict[str, Any]:
-        """Calculate and return TPI cycle parameters."""
-        t = self._thermostat
-        get_feature_manager = getattr(t, "get_feature_manager", None)
-        heating_failure_manager = (
-            get_feature_manager("heating_failure_detection")
-            if callable(get_feature_manager)
-            else None
-        )
-        is_heating_failure = bool(
-            getattr(heating_failure_manager, "is_detected", False)
-        )
-
-        # Feed current temperatures to AutoTpiManager BEFORE getting params
-        if self._auto_tpi_manager:
-            await self._auto_tpi_manager.update(
-                room_temp=t.current_temperature,
-                ext_temp=t.current_outdoor_temperature,
-                target_temp=t.target_temperature,
-                hvac_mode=str(t.vtherm_hvac_mode),
-                is_overpowering_detected=t.power_manager.is_overpowering_detected,
-                is_central_boiler_off=self._is_central_boiler_off(),
-                is_heating_failure=is_heating_failure,
-            )
-
-        # Sync coefficients from AutoTpiManager before calculating
-        if self._auto_tpi_manager and self._auto_tpi_manager.learning_active:
-            new_params = await self._auto_tpi_manager.calculate()
-            if new_params:
-                new_coef_int = new_params.get(CONF_TPI_COEF_INT)
-                new_coef_ext = new_params.get(CONF_TPI_COEF_EXT)
-                if new_coef_int != t.prop_algorithm.tpi_coef_int or \
-                   new_coef_ext != t.prop_algorithm.tpi_coef_ext:
-                    t.prop_algorithm.update_parameters(tpi_coef_int=new_coef_int, tpi_coef_ext=new_coef_ext)
-                    _LOGGER.debug("%s - Synced TPI coeffs before cycle: int=%.3f, ext=%.3f",
-                                  t, new_coef_int, new_coef_ext)
-
-        # Force recalculation with potentially updated coefficients
-        t.recalculate()
-
-        # Calculate time (in seconds)
-        if t.prop_algorithm:
-            on_time_sec, off_time_sec, forced_by_timing = calculate_cycle_times(
-                t.on_percent,
-                t.cycle_min,
-                t.minimal_activation_delay,
-                t.minimal_deactivation_delay,
-            )
-
-            realized_percent = on_time_sec / (t.cycle_min * 60)
-
-            # Notify prop_algorithm if forced by timing (existing behavior)
-            if forced_by_timing:
-                if t.prop_algorithm and hasattr(t.prop_algorithm, "update_realized_power"):
-                    t.prop_algorithm.update_realized_power(realized_percent)
-        else:
-            on_time_sec = 0
-            off_time_sec = 0
-
-        return {
-            "on_time_sec": on_time_sec,
-            "off_time_sec": off_time_sec,
-            "on_percent": t.safe_on_percent,
-            "hvac_mode": str(t.vtherm_hvac_mode),
-        }
-
     async def control_heating(self, timestamp=None, force=False):
         """TPI-specific control heating logic."""
         del timestamp
         t = self._thermostat
         get_feature_manager = getattr(t, "get_feature_manager", None)
         heating_failure_manager = (
-            get_feature_manager("heating_failure_detection")
+            get_feature_manager(HEATING_FAILURE_DETECTION_STABLE_NAME)
             if callable(get_feature_manager)
             else None
         )
@@ -343,6 +264,7 @@ class TPIHandler:
                 new_coef_ext = new_params.get(CONF_TPI_COEF_EXT)
                 if new_coef_int is not None and new_coef_ext is not None:
                     if t.prop_algorithm:
+                        coefs_changed = new_coef_int != t.prop_algorithm.tpi_coef_int or new_coef_ext != t.prop_algorithm.tpi_coef_ext
                         # Update effective algo parameters
                         t.prop_algorithm.update_parameters(tpi_coef_int=new_coef_int, tpi_coef_ext=new_coef_ext)
                         # Keep thermostat attributes in sync
@@ -350,6 +272,10 @@ class TPIHandler:
                         t.tpi_coef_ext = new_coef_ext
                         _LOGGER.debug("%s - Synced PropAlgorithm with current Auto TPI coeffs: int=%.3f, ext=%.3f",
                                       t, new_coef_int, new_coef_ext)
+                        if coefs_changed:
+                            # The cached demand was computed with the previous
+                            # coefficients: refresh it before scheduling the cycle.
+                            t.recalculate()
 
         # Stop here if we are off
         if t.vtherm_hvac_mode == VThermHvacMode_OFF:
@@ -402,6 +328,25 @@ class TPIHandler:
         # Cycle management is now passive, no need to start/stop loop
         pass
 
+    def _apply_written_coefficients(self, coef_int: float | None, coef_ext: float | None) -> None:
+        """Use the coefficients written by Auto TPI (end of session, continuous Kext) in the regulation."""
+        t = self._thermostat
+        if not t.prop_algorithm:
+            return
+        t.prop_algorithm.update_parameters(tpi_coef_int=coef_int, tpi_coef_ext=coef_ext)
+        t.tpi_coef_int = t.prop_algorithm.tpi_coef_int
+        t.tpi_coef_ext = t.prop_algorithm.tpi_coef_ext
+        _LOGGER.info("%s - Auto TPI coefficients applied: Kint=%.3f, Kext=%.4f", t, t.tpi_coef_int, t.tpi_coef_ext)
+        t.recalculate()
+
+    def _resolve_diagnostic_entity_id(self) -> str | None:
+        """Return the Auto TPI learning sensor entity id, or None when Auto TPI is not enabled."""
+        t = self._thermostat
+        if not self._auto_tpi_manager or not t.entry_infos.get(CONF_AUTO_TPI_MODE, False):
+            return None
+        registry = er.async_get(t.hass)
+        return registry.async_get_entity_id(SENSOR_DOMAIN, DOMAIN, f"{t.entry_infos.get(CONF_NAME)}_auto_tpi_learning")
+
     def update_attributes(self):
         """Add TPI-specific attributes to thermostat."""
         t = self._thermostat
@@ -413,6 +358,8 @@ class TPIHandler:
                 if self._auto_tpi_manager and (self._auto_tpi_manager.learning_active or self._auto_tpi_manager._continuous_kext)
                 else {}
             ),
+            # Auto TPI learning sensor, read by dashboards as the regulation diagnostics entity
+            "regulation_diagnostics": self._resolve_diagnostic_entity_id(),
         })
 
         t._attr_extra_state_attributes["configuration"].update({
@@ -420,12 +367,18 @@ class TPIHandler:
             "minimal_deactivation_delay_sec": t.minimal_deactivation_delay,
         })
 
-    async def _async_update_tpi_config_entry(self):
-        """Update the config entry with current TPI parameters."""
+    async def _async_update_tpi_config_entry(self, extra_data: dict | None = None):
+        """Save the current TPI parameters, and extra_data, in the config entry.
+
+        The parameters are already applied to the running thermostat, so the entry
+        is not reloaded: a reload would rebuild the entity and lose its in-memory
+        state (current cycle, sensor values, Auto TPI learning windows).
+        """
         t = self._thermostat
         entry = t.hass.config_entries.async_get_entry(t.unique_id)
         if entry:
             new_data = entry.data.copy()
+            new_data.update(extra_data or {})
             new_data[CONF_TPI_COEF_INT] = t.tpi_coef_int
             new_data[CONF_TPI_COEF_EXT] = t.tpi_coef_ext
             new_data[CONF_TPI_THRESHOLD_LOW] = t.tpi_threshold_low
@@ -433,7 +386,7 @@ class TPIHandler:
             new_data[CONF_MINIMAL_ACTIVATION_DELAY] = t.minimal_activation_delay
             new_data[CONF_MINIMAL_DEACTIVATION_DELAY] = t.minimal_deactivation_delay
 
-            result = t.hass.config_entries.async_update_entry(entry, data=new_data)
+            result = async_update_entry_without_reload(t.hass, entry, new_data)
             _LOGGER.debug("%s - Config entry updated with new TPI params: %s", t, result)
 
     async def service_set_tpi_parameters(
@@ -496,19 +449,20 @@ class TPIHandler:
 
         await self._async_update_tpi_config_entry()
 
-        if t.is_removed:
-            _LOGGER.debug("%s - Entity is removed, stop service_set_tpi_parameters", t)
-            return
+        # Without a reload, Auto TPI is told the new configured coefficients
+        if self._auto_tpi_manager:
+            self._auto_tpi_manager.set_configured_coefficients(t.tpi_coef_int, t.tpi_coef_ext)
 
+        # Refresh the demand with the new parameters. The running cycle is not restarted:
+        # the new power applies from the next cycle, so Auto TPI keeps a complete cycle.
         t.recalculate()
-        await t.async_control_heating(force=True)
+        t.update_custom_attributes()
+        t.async_write_ha_state()
 
     async def service_set_auto_tpi_mode(
         self,
         auto_tpi_mode: bool,
         reinitialise: bool = True,
-        allow_kint_boost_on_stagnation: bool = False,
-        allow_kext_compensation_on_overshoot: bool = False,
     ):
         """Service handler for set_auto_tpi_mode."""
         t = self._thermostat
@@ -521,72 +475,23 @@ class TPIHandler:
         write_event_log(
             _LOGGER,
             t,
-            f"Calling SERVICE_SET_AUTO_TPI_MODE, auto_tpi_mode: {auto_tpi_mode}, "
-            f"reinitialise: {reinitialise}, "
-            f"allow_kint_boost: {allow_kint_boost_on_stagnation}, "
-            f"allow_kext_overshoot: {allow_kext_compensation_on_overshoot}",
+            f"Calling SERVICE_SET_AUTO_TPI_MODE, auto_tpi_mode: {auto_tpi_mode}, reinitialise: {reinitialise}",
         )
-        await self.async_set_auto_tpi_mode(
-            auto_tpi_mode,
-            reinitialise,
-            allow_kint_boost_on_stagnation,
-            allow_kext_compensation_on_overshoot,
-        )
-
-    async def service_auto_tpi_calibrate_capacity(
-        self,
-        save_to_config: bool,
-        min_power_threshold: int,
-        start_date: datetime | None = None,
-        end_date: datetime | None = None,
-    ):
-        """Service handler for auto_tpi_calibrate_capacity."""
-        t = self._thermostat
-
-        if t.proportional_function != PROPORTIONAL_FUNCTION_TPI:
-            raise ServiceValidationError(f"{t} - This service is only available for TPI algorithm.")
-        if not t.entry_infos.get(CONF_AUTO_TPI_MODE, False):
-            raise ServiceValidationError(f"{t} - Auto TPI is not enabled in configuration.")
-
-        write_event_log(_LOGGER, t, f"Calling SERVICE_AUTO_TPI_CALIBRATE_CAPACITY, save_to_config: {save_to_config}, start_date: {start_date}, end_date: {end_date}, min_power_threshold: {min_power_threshold}")
-
-        if not self._auto_tpi_manager:
-            raise ServiceValidationError(f"{t} - Auto TPI Manager not initialized, cannot calibrate capacity.")
-
-        result = await self._auto_tpi_manager.service_calibrate_capacity(
-            thermostat_entity_id=t.entity_id,
-            ext_temp_entity_id=t.ext_temp_sensor_entity_id,
-            save_to_config=save_to_config,
-            start_date=start_date,
-            end_date=end_date,
-            min_power_threshold=min_power_threshold / 100.0,
-        )
-
-        if result and result.get("success") and result.get("max_capacity"):
-            t.recalculate()
-
-        t.update_custom_attributes()
-        t.async_write_ha_state()
-
-        return result
+        await self.async_set_auto_tpi_mode(auto_tpi_mode, reinitialise)
 
     async def async_set_auto_tpi_mode(
         self,
         auto_tpi_mode: bool,
         reinitialise: bool = True,
-        allow_kint_boost: bool = False,
-        allow_kext_overshoot: bool = False,
     ):
         """Set the auto TPI mode."""
         t = self._thermostat
 
         _LOGGER.debug(
-            "%s - async_set_auto_tpi_mode called with auto_tpi_mode=%s, reinitialise=%s, kint_boost=%s, kext_overshoot=%s",
+            "%s - async_set_auto_tpi_mode called with auto_tpi_mode=%s, reinitialise=%s",
             t,
             auto_tpi_mode,
             reinitialise,
-            allow_kint_boost,
-            allow_kext_overshoot,
         )
         if not self._auto_tpi_manager:
             _LOGGER.warning("%s - Auto TPI Manager not initialized", t)
@@ -604,8 +509,6 @@ class TPIHandler:
                 coef_int=self._auto_tpi_manager._default_coef_int,
                 coef_ext=self._auto_tpi_manager._default_coef_ext,
                 reset_data=reinitialise,
-                allow_kint_boost=allow_kint_boost,
-                allow_kext_overshoot=allow_kext_overshoot,
             )
 
             # Sync PropAlgorithm with the configured coefficients
@@ -619,16 +522,11 @@ class TPIHandler:
             if t._entry_infos:
                 t._entry_infos[CONF_USE_TPI_CENTRAL_CONFIG] = False
 
-            # Persist the change to the config entry
+            # Persist the change to the config entry, with the TPI parameters in use so
+            # that a restart reads the same values from the thermostat's own configuration
             entry = t.hass.config_entries.async_get_entry(t.unique_id)
             if entry and entry.data.get(CONF_USE_TPI_CENTRAL_CONFIG, True):
-                new_data = entry.data.copy()
-                new_data[CONF_USE_TPI_CENTRAL_CONFIG] = False
-                t.hass.config_entries.async_update_entry(entry, data=new_data)
-
-            if t.is_removed:
-                _LOGGER.debug("%s - Entity is removed, stop async_set_auto_tpi_mode", t)
-                return
+                await self._async_update_tpi_config_entry({CONF_USE_TPI_CENTRAL_CONFIG: False})
 
             # Starting learning is sufficient, cycle processing is passive
             pass

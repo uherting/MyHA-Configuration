@@ -85,16 +85,12 @@ resources:
     type: module
 
   # notification_history
-  - url: /notification_history/notification-history-card.js?v=0.1.1
+  - url: /notification_history/notification-history-card.js
     type: module
 
-  # Advanced Area Card
+    # Advanced Area Card
   - url: /local/community/advanced-area-card/advanced-area-card.js?v=v1.0.2
     type: module
-
-  # Zigbee map card
-  # - url: /local/community/homed-zigbee-networkmap/homed-zigbee-networkmap.js
-  #   type: module
 
   # HA Appliance Card
   - url: /local/community/ha-appliance-card/ha-appliance-card.js?v=v4.22.0
@@ -115,6 +111,9 @@ resources:
   # -------------------------------------------------------------------------
   # !!! the next ones are for items probably installed but not used at all !!!
   # -------------------------------------------------------------------------
+  # Zigbee map card
+  # - url: /local/community/homed-zigbee-networkmap/homed-zigbee-networkmap.js
+  #   type: module
   # # Enhanced Shutter Card
   # - url: /local/community/enhanced-shutter-card/enhanced-shutter-card.js
   #   type: module

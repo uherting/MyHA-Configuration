@@ -1,0 +1,54 @@
+# ############################################################
+#
+#  Customised script for all TRVs
+#
+# ############################################################
+
+# --------------------------------------------------------------
+# This script switches TRVs HVAC mode to off, waits and restores its original value
+# It is used initially by the automation
+# --------------------------------------------------------------
+trv_overheat_protection:
+  alias: TRV overheat protection (single device)
+  mode: parallel
+  max: 50
+  fields:
+    trv:
+      description: Climate entity ID of the TRV
+      example: climate.living_room_trv
+  sequence:
+    # store the current hvac_mode temporarily
+    - variables:
+        original_mode: "{{ states(trv) }}"
+    # switch the TRV off
+    - action: climate.set_hvac_mode
+      target:
+        entity_id: "{{ trv }}"
+      data:
+        hvac_mode: "off"
+    # create a notification ala 'protection on'
+    - service: script.persis_notif_create
+      data:
+        msg_title: "TRV overheat protection"
+        msg_text: "The TRV overheat protection was switched on for {{ trv }}."
+        msg_text_prefix: ""
+        msg_text_suffix: ""
+    # wait until current_temperature is below 23
+    - wait_template: >
+        {{ state_attr(trv, 'current_temperature') | float(99) < 23 }}
+    # restore the stored hvac_mode
+    - action: climate.set_hvac_mode
+      target:
+        entity_id: "{{ trv }}"
+      data:
+        hvac_mode: "{{ original_mode }}"
+    # create a notification ala 'protection off'
+    - service: script.persis_notif_create
+      data:
+        msg_title: "TRV overheat protection"
+        msg_text: "The TRV overheat protection was switched off for {{ trv }}."
+        msg_text_prefix: ""
+        msg_text_suffix: ""
+# ############################################################
+#  END OF FILE
+# ############################################################

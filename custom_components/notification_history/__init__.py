@@ -11,6 +11,7 @@ from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
+    CONF_DELETED_DAYS,
     CONF_LOGBOOK,
     CONF_MAX_COUNT,
     CONF_MAX_DAYS,
@@ -58,9 +59,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         int(options.get(CONF_MAX_DAYS, DEFAULT_MAX_DAYS)),
         int(options.get(CONF_MAX_COUNT, DEFAULT_MAX_COUNT)),
+        options.get(CONF_DELETED_DAYS),
     )
     await store.async_load()
-    store.purge()
+    if store.purge():
+        store.schedule_save()
     # Commands recorded by older versions (TTS before 1.1.1) are not notifications.
     if store.drop(lambda r: is_command(r.get("message"))):
         store.schedule_save()

@@ -1,0 +1,37 @@
+# ############################################################
+#
+#  L2Kitchen
+#
+# ############################################################
+
+# ############################################################
+# L2 Kitchen ZB Plugs on as human is next to them
+# ############################################################
+- alias: L2 Kitchen ZB Plugs on as human is next to them
+  id: "01a16e67-2536-747f-bf40-c58a53b3c146"
+  mode: restart
+  initial_state: false
+  # --------------------- TRIGGER ---------------------
+  triggers:
+    - trigger: template
+      value_template: "{{
+        ((states('sensor.l2kitchen01_distance') | float(9.99)) < 2.00) and
+        ((states('sensor.l2kitchen01_distance') | float(0.00)) > 0.75)
+        }}"
+  # -------------------- CONDITIONS -------------------
+  condition: []
+  # --------------------- ACTIONS ---------------------
+  action:
+    # --------------------- ZB Plugs ON ---------------------
+    # switch all important ZB plugs on as interaction with the home appliances is expected
+    - action: switch.turn_on
+      entity_id: switch.zb_plug_l2_kitchen_coffeemachine
+    - action: switch.turn_on
+      entity_id: switch.zb_plug_l2_kitchen_kettle
+    # - action: switch.turn_on
+    #   entity_id: switch.zb_plug_l2_kitchen_microwave
+    # - action: switch.turn_on
+    #   #   entity_id: switch.zb_plug_l2_kitchen_dishwasher
+# ############################################################
+#  END OF FILE
+# ############################################################

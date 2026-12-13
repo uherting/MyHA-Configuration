@@ -1,11 +1,27 @@
 // Built by tools/build.mjs from the files of src/: edit those, not this file.
 // The card's editor, loaded by the card the first time it is edited.
-export default function defineEditor({ t, onLanguageLoaded, LANGUAGE_NAMES, localizedHass, activationOf, TH_LAYOUTS, EV_POWER_THRESHOLD, stateObj, parseValueMap, stringifyValueMap, alertsArray, entityEntries, LIST_OTHER, ENTITY_LISTS, listCandidates, defaultCardName, stripDeviceName, domainOf, INFO_MAX, autoSuggest, APPLIANCE_TYPES, STATE_DOMAINS, SCREEN_ONLY_FIELDS, PRINT_PARTS, illustrationSizeOf, illustrationBackdropOf, fontScaleOf, compactModeOf, TYPE_GROUPS, caps, detectApplianceType, SCREEN_STANDBY_W, SCREEN_LAYOUTS, SCREEN_IMAGES, screenLayoutOf, screenIsTablet, HD_HEAT_W, PLUG_THRESHOLDS, ZONE_POWER_W, PLUG_SOURCE_TYPES, plugSourceOf, DW_DRY_MIN, WASH_HEAT_W, WASH_SPIN_W, DRYER_HEAT_W, NET_LAYOUTS, SWITCH_PORTS, NET_BAYS, NET_BUSY_MBIT, NET_TEMP_ALERT, netLayoutOf, ROBOT_LAYOUTS, ROBOT_STATIONS, ROBOT_BOX_COLORS, ROBOT_FLOORS, ROBOT_SERVICES, STICK_AWAY_W, robotLayoutOf, PRINTER_STYLES, printerStyleOf, POOL_PRESSURE_ALERT, WINTER_TYPES, SOLAR_LAYOUTS, BATTERY_LAYOUTS, BATTERY_IDLE_W, DIFFUSER_LAYOUTS, illustrationTapOf, UNIT_FILTERS, fieldUnits, unitFilterAccepts, HRV_LAYOUTS, hrvLayoutOf, CAMERA_LAYOUTS, cameraLayoutOf, MAILBOX_LAYOUTS, MAILBOX_SIDES, mailboxLayoutOf, MAILBOX_COLORS_3D, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_SPOT_ROWS, lampLayoutOf, FD_COUNTS, CONSOLE_LAYOUTS, IRRIGATION_LAYOUTS, TAP_MODELS, TAP_WALLS, LITTER_LAYOUTS, DETECTOR_LAYOUTS, DETECTOR_MODELS, FINGERBOT_LAYOUTS, VALVE_LAYOUTS, RACK_LAYOUTS, FP_LAYOUTS, FP_COOK_W, VALVE_HANDLE_COLORS, VALVE_FLUIDS, FINGERBOT_COLORS, GRILL_LAYOUTS, SPEAKER_LAYOUTS, STREAMER_LAYOUTS, THS_LAYOUTS, thsLayoutOf, MOBILITY_LAYOUTS, PUMP_LAYOUTS, CIRC_MODELS, FLOOR_LAYOUTS, OPT_LINES, METER_LAYOUTS, meterLayoutOf, irrigationLayoutOf, detectorLayoutOf, TREE_PALETTES, TREE_PRESENTS, pumpLayoutOf, SPK_COLORS, CO2_WARN, CO2_ALERT, NETATMO_COLORS, COVER_LAYOUTS, COVER_COLORS, FABRIC_COLORS, coverLayoutOf, COLLECTOR_STYLES, UPS_BATTERY_LOW, HISTORY_HOURS, BODY_COLORS, esc, MOWER_STYLES, SHELTER_STYLES, SHELTER_COLORS, LAPTOP_COLORS, LAPTOP_STYLES, drawn, stateFreeSource }) {
+export default function defineEditor(deps) {
+// A page still running the card of an earlier release, the files of this one
+// on the server: its helpers are not these, so say to reload the page.
+if (!deps || deps.__v !== "5.33.0") {
+  if (!customElements.get("ha-appliance-card-editor")) customElements.define("ha-appliance-card-editor", class extends HTMLElement {
+    setConfig() {}
+    connectedCallback() {
+      const fr = /^fr/i.test(navigator.language || "");
+      this.innerHTML = `<div style="padding:16px;line-height:1.5">${fr ? "HA Appliance Card a \u00e9t\u00e9 mise \u00e0 jour : rechargez la page (Ctrl+F5 ou Cmd+Maj+R) pour modifier cette carte." : "HA Appliance Card was updated: reload the page (Ctrl+F5 or Cmd+Shift+R) to edit this card."}</div>`;
+    }
+  });
+  return;
+}
+let { t, onLanguageLoaded, LANGUAGE_NAMES, localizedHass, activationOf, TH_LAYOUTS, EV_POWER_THRESHOLD, stateObj, parseValueMap, stringifyValueMap, alertsArray, entityEntries, LIST_OTHER, ENTITY_LISTS, listCandidates, defaultCardName, stripDeviceName, domainOf, INFO_MAX, autoSuggest, APPLIANCE_TYPES, STATE_DOMAINS, SCREEN_ONLY_FIELDS, PRINT_PARTS, illustrationSizeOf, illustrationBackdropOf, fontScaleOf, compactModeOf, TYPE_GROUPS, caps, detectApplianceType, SCREEN_STANDBY_W, SCREEN_LAYOUTS, TV_LIFT_LAYOUTS, SCREEN_IMAGES, screenLayoutOf, screenIsTablet, HD_HEAT_W, PLUG_THRESHOLDS, ZONE_POWER_W, PLUG_SOURCE_TYPES, plugSourceOf, DW_DRY_MIN, WASH_HEAT_W, WASH_SPIN_W, DRYER_HEAT_W, ST_READY_C, NET_LAYOUTS, SWITCH_PORTS, NET_BAYS, NET_BUSY_MBIT, NET_TEMP_ALERT, ROUTER_STYLES, netLayoutOf, ROBOT_LAYOUTS, ROBOT_STATIONS, ROBOT_BOX_COLORS, ROBOT_FLOORS, ROBOT_SERVICES, STICK_AWAY_W, robotLayoutOf, PRINTER_STYLES, printerStyleOf, POOL_PRESSURE_ALERT, WINTER_TYPES, SOLAR_LAYOUTS, BATTERY_LAYOUTS, BATTERY_IDLE_W, DIFFUSER_LAYOUTS, illustrationTapOf, UNIT_FILTERS, fieldUnits, unitFilterAccepts, HRV_LAYOUTS, hrvLayoutOf, CAMERA_LAYOUTS, cameraLayoutOf, MAILBOX_LAYOUTS, MAILBOX_SIDES, mailboxLayoutOf, MAILBOX_COLORS_3D, SOFA_COLOR_NAMES, SHADE_COLORS, LAMP_LAYOUTS, HUE_NAMES, HUE_FINISHES, hueFinishOf, LAMP_SPOTS, LAMP_SPOT_ROWS, CURTAIN_COLORS, lampColorOf, lampLayoutOf, STAIR_MATERIAL_NAMES, FD_COUNTS, CONSOLE_LAYOUTS, IRRIGATION_LAYOUTS, TAP_MODELS, TAP_WALLS, LITTER_LAYOUTS, DETECTOR_LAYOUTS, DETECTOR_MODELS, DOOR_STYLES, gateLeavesOf, gateSideOf, PHOTO_CONTACT_SIDES, PHOTO_CORNERS, photoContactOf, photoVibrationOf, WINDOW_STYLES, FRAME_COLORS, FINGERBOT_LAYOUTS, VALVE_LAYOUTS, RACK_LAYOUTS, STRIP_LAYOUTS, STRIP_ORIENTATIONS, STRIP_MAX, FP_LAYOUTS, FP_COOK_W, GAS_LAYOUTS, GAS_COLORS, GAS_LOW, GAS_CRITICAL, gasLayoutOf, BBQ_LAYOUTS, BLANKET_LAYOUTS, BLANKET_COLORS, blanketLayoutOf, blanketDual, BP_LAYOUTS, TOOL_LAYOUTS, toolLayoutOf, WD_LAYOUTS, WD_COOL_W, WD_CARB_W, VALVE_HANDLE_COLORS, VALVE_FLUIDS, FINGERBOT_COLORS, GRILL_LAYOUTS, SPEAKER_BARS, SPEAKER_LAYOUTS, STREAMER_LAYOUTS, THS_LAYOUTS, thsLayoutOf, MOBILITY_LAYOUTS, PUMP_LAYOUTS, CIRC_MODELS, FLOOR_LAYOUTS, NT_ONLY_FIELDS, OPT_LINES, METER_LAYOUTS, meterLayoutOf, irrigationLayoutOf, fpLayoutOf, stripLayoutOf, detectorLayoutOf, doorStyleOf, speakerLayoutOf, consoleLayoutOf, mobilityLayoutOf, TREE_PALETTES, TREE_PRESENTS, pumpLayoutOf, CHARGER_TARGETS, chargerTargetOf, VEHICLE_COLOR_NAMES, CHARGER_MODES, SPK_COLORS, CO2_WARN, CO2_ALERT, NETATMO_COLORS, COVER_LAYOUTS, CURTAIN_OPENINGS, curtainOpeningOf, COVER_COLORS, FABRIC_COLORS, coverLayoutOf, PHOTO_TYPES, PHOTO_RATIOS, photoRatioOf, photoRatioValue, photoSize, photoAreaFor, photoUrlOf, photoBoxOf, PHOTO_AREAS_MAX, photoAreasOf, photoAreasValue, photoCoverCrop, photoShrink, ARC_COLORS, ARC_BUTTONS, FT_LAYOUTS, FT_LAYOUT_NAMES, FT_FLAVORS, TANK_COLORS, TOOL_PACK_COLORS, VACUUM_COLORS, COLLECTOR_STYLES, UPS_BATTERY_LOW, HISTORY_HOURS, BODY_COLORS, esc, MOWER_STYLES, MOWER_COLORS, mowerStyleOf, SHELTER_STYLES, SHELTER_COLORS, LAPTOP_COLORS, LAPTOP_STYLES, drawn, LINES_LAYOUTS, stateFreeSource } = deps;
 // ---------------------------------------------------------------------------
 // Editor
 // ---------------------------------------------------------------------------
 
 const ACTION_DOMAINS = ["button", "input_button", "switch", "script", "input_boolean"];
+// A body colour's name in the editor: the plain ones as the covers say them
+// (color_grey reads "aluminium grey", color_red "dark red").
+const colorKey = (v) => ({ white: "cov_c_white", grey: "cov_c_grey", black: "cov_c_black", red: "vlv_h_red" })[v] || `color_${v}`;
 // A control can also be a list to pick from or a number to write, which is how
 // pet feeders dispense. A power switch cannot, so this list is its own.
 const START_DOMAINS = ACTION_DOMAINS.concat(["automation", "select", "input_select", "number", "input_number"]);
@@ -27,6 +43,17 @@ const LAST_CYCLE_TYPES = CYCLE_TYPES.concat(["kettle", "iron", "toaster", "hair_
 
 // The tank and deep clean of a purifier only make sense on one that humidifies.
 const purifierHasTank = (c) => c.appliance_type !== "air_purifier" || !!c.humidifier_entity || c.purifier_layout === "ring_humidify";
+// The temperature precision. The types whose main temperature has a field of
+// its own show it under that field; every other type that shows a temperature
+// shows it with the appearance, since its room temperature may come from its
+// climate entity with no field to hang it on (HACF #205).
+const PRECISION_UNDER_FIELD = ["fridge", "kettle", "water_heater", "boiler", "heat_pump", "printer_3d"];
+const TEMP_FIELD_RE = /^(?!wash_)\w*temp\w*_entit(y|ies)$/;
+function tempPrecisionInAppearance(type) {
+  if (!type || PRECISION_UNDER_FIELD.includes(type)) return false;
+  return SECTIONS.some((s) => s.types.includes(type) && TEMP_FIELD_RE.test(s.field))
+    || (NT_ONLY_FIELDS[type] || []).some((f) => TEMP_FIELD_RE.test(f));
+}
 const SECTIONS = [
   { field: "program_entity", types: CYCLE_TYPES.filter((ty) => ty !== "printer_3d"), labelKey: "section_program", includeDomains: ["select", "sensor", "input_select"], extra: (c, hass) => c._row("program_format", "program_format", {
       type: "select",
@@ -76,10 +103,11 @@ const SECTIONS = [
   // Hood
   { field: "fan_entity", types: ["hood"], labelKey: "section_fan", includeDomains: ["fan", "select", "input_select", "sensor", "number", "input_number"] },
   { field: "boost_entity", types: ["hood"], labelKey: "section_boost", includeDomains: ["switch", "binary_sensor", "input_boolean"] },
-  { field: "filter_life_entity", types: ["hood", "pet_fountain", "hrv"], labelKey: "section_filter_life", includeDomains: ["sensor", "number", "binary_sensor"], extra: (c) =>
+  { field: "filter_life_entity", types: ["hood", "pet_fountain", "hrv", "air_purifier", "water_dispenser"], labelKey: "section_filter_life", includeDomains: ["sensor", "number", "binary_sensor"], extra: (c) =>
       c._type === "pet_fountain" ? c._row("filter_due_below", "filter_due_below", { placeholder: "3" })
         : c._type === "hrv" ? c._row("filter_life_full", "filter_life_full", { placeholder: "90" }) : "" },
-  { field: "filter_reset_entity", types: ["hood", "pet_fountain"], labelKey: "section_filter_reset", includeDomains: ACTION_DOMAINS },
+  { field: "filter2_life_entity", types: ["air_purifier"], labelKey: "section_filter2_life", includeDomains: ["sensor", "number"] },
+  { field: "filter_reset_entity", types: ["hood", "pet_fountain", "air_purifier"], labelKey: "section_filter_reset", includeDomains: ACTION_DOMAINS },
 
   // Pet fountain
   { field: "pump_clean_entity", types: ["pet_fountain"], labelKey: "section_pump_clean", includeDomains: ["sensor", "number"] },
@@ -93,9 +121,14 @@ const SECTIONS = [
   { field: "display_entity", types: ["air_purifier"], labelKey: "section_screen", includeDomains: ["sensor", "number"] },
   { field: "humidifier_entity", types: ["air_purifier"], labelKey: "section_humidifier", includeDomains: ["humidifier"] },
   { field: "deep_clean_entity", types: ["air_purifier"], labelKey: "pf_deep_clean", includeDomains: ["sensor"], when: purifierHasTank },
+  // A Google Home speaker's alarms, timers and alarm volume (#136): sensors
+  // of ha-google-home, on a device of their own, so picked by hand.
+  { field: "alarms_entity", types: ["speaker"], labelKey: "section_alarms", includeDomains: ["sensor"] },
+  { field: "timers_entity", types: ["speaker"], labelKey: "section_timers", includeDomains: ["sensor"] },
+  { field: "alarm_volume_entity", types: ["speaker"], labelKey: "section_alarm_volume", includeDomains: ["number", "input_number"] },
   // A screen: the players that show something on it, and on a computer the
   // lock of its session.
-  { field: "media_entity", types: ["screen"], labelKey: "section_media", includeDomains: ["media_player"] },
+  { field: "media_entity", types: ["screen", "speaker", "streamer"], labelKey: "section_media", includeDomains: ["media_player"] },
   { field: "media2_entity", types: ["screen"], labelKey: "section_media2", includeDomains: ["media_player"] },
   { field: "media3_entity", types: ["screen"], labelKey: "section_media3", includeDomains: ["media_player"] },
   { field: "lock_entity", types: ["screen"], labelKey: "section_lock", includeDomains: ["binary_sensor", "sensor", "lock", "input_boolean"] },
@@ -132,6 +165,9 @@ const SECTIONS = [
     when: (c) => netLayoutOf(c, null) === "router" },
   { field: "wifi_entity", types: ["network"], labelKey: "section_net_wifi", includeDomains: ["switch", "binary_sensor", "sensor"],
     when: (c) => netLayoutOf(c, null) === "router" },
+  { field: "guest_wifi_entity", types: ["network"], labelKey: "net_guest_wifi", includeDomains: ["switch", "binary_sensor", "input_boolean"],
+    when: (c) => netLayoutOf(c, null) === "router" },
+  { field: "update_entity", types: ["network"], labelKey: "net_update", includeDomains: ["update", "binary_sensor"] },
   { field: "disk1_entity", types: ["network"], labelKey: "section_net_disk1", includeDomains: ["sensor", "binary_sensor"] },
   { field: "disk2_entity", types: ["network"], labelKey: "section_net_disk2", includeDomains: ["sensor", "binary_sensor"] },
   { field: "disk3_entity", types: ["network"], labelKey: "section_net_disk3", includeDomains: ["sensor", "binary_sensor"] },
@@ -147,8 +183,17 @@ const SECTIONS = [
   { field: "air_temperature_entity", types: ["pool_pump"], labelKey: "section_air_temperature", includeDomains: ["sensor"] },
   { field: "ph_entity", types: ["pool_pump"], labelKey: "section_ph", includeDomains: ["sensor"] },
   { field: "redox_entity", types: ["pool_pump"], labelKey: "section_redox", includeDomains: ["sensor"] },
+  { field: "ph_target_entity", types: ["pool_pump"], labelKey: "section_ph_target", includeDomains: ["sensor", "number", "input_number"] },
+  { field: "redox_target_entity", types: ["pool_pump"], labelKey: "section_redox_target", includeDomains: ["sensor", "number", "input_number"] },
+  { field: "cover_entity", types: ["pool_pump"], labelKey: "section_pool_cover", includeDomains: ["cover", "binary_sensor", "sensor", "number", "input_number"] },
+  { field: "uv_entity", types: ["pool_pump"], labelKey: "section_uv", includeDomains: ["sensor", "number", "input_number"] },
+  { field: "shower_entity", types: ["pool_pump"], labelKey: "section_shower", includeDomains: ["valve", "switch", "binary_sensor", "input_boolean"] },
+  { field: "pool_heat_pump_entity", types: ["pool_pump"], labelKey: "section_pool_heat_pump", includeDomains: ["switch", "climate", "binary_sensor", "input_boolean", "light"],
+    when: (c) => c.pool_layout === "basin",
+    extra: (c, hass) => c._row("pool_hp_side", "pool_heat_pump_side", { type: "select", value: c._config.pool_heat_pump_side === "right" ? "right" : "left",
+      options: ["left", "right"].map((v) => ({ value: v, label: t(hass, `side_${v}`) })) }) },
   { field: "filtration_time_entity", types: ["pool_pump"], labelKey: "section_filtration_time", includeDomains: ["sensor"] },
-  { field: "pressure_entity", types: ["pool_pump"], labelKey: "section_pressure", includeDomains: ["sensor"], extra: (c) =>
+  { field: "pressure_entity", types: ["pool_pump"], labelKey: "section_filter_pressure", includeDomains: ["sensor"], extra: (c) =>
       c._row("pool_pressure_alert", "pressure_alert", { placeholder: String(POOL_PRESSURE_ALERT) }) },
   { field: "pool_mode_entity", types: ["pool_pump"], labelKey: "section_pool_mode", includeDomains: ["select", "input_select", "sensor"] },
   { field: "chlorine_pump_entity", types: ["pool_pump"], labelKey: "section_chlorine_pump", includeDomains: ["binary_sensor", "switch", "sensor", "input_boolean"] },
@@ -157,7 +202,7 @@ const SECTIONS = [
   { field: "backwash_entity", types: ["pool_pump"], labelKey: "section_backwash", includeDomains: ["binary_sensor", "switch", "sensor", "input_boolean"] },
   { field: "frost_entity", types: ["pool_pump"], labelKey: "section_frost", includeDomains: ["binary_sensor", "switch", "sensor", "input_boolean"] },
   { field: "winter_entity", types: WINTER_TYPES, labelKey: "section_robot_winter", includeDomains: ["input_boolean", "switch", "binary_sensor"],
-    extra: (c) => c._row("winter", "robot_winter", { type: "checkbox" }) + c._row("winter_snowfall", "winter_snowfall", { type: "checkbox", defaultOn: true }) },
+    extra: (c) => (c._config.winter_entity ? c._row("winter_invert", "winter_invert", { type: "checkbox" }) : "") + c._row("robot_winter", "winter", { type: "checkbox" }) + (c._config.pool_layout === "basin" ? c._row("winter_active", "winter_active", { type: "checkbox" }) : "") + c._row("winter_snowfall", "winter_snowfall", { type: "checkbox", defaultOn: true }) },
   { field: "pool_alert_entity", types: ["pool_pump"], labelKey: "section_pool_alert", includeDomains: ["binary_sensor", "sensor"] },
   // Solar panels: the energy of the day and an alert. A battery: what goes
   // in and out, its reserve, its charge limit and an alert.
@@ -199,19 +244,23 @@ const SECTIONS = [
   { field: "active_mode_entity", types: ["hrv"], labelKey: "section_active_mode", includeDomains: ["sensor", "select", "input_select"] },
   // A lamp's timer: a list of durations.
   { field: "timer_entity", types: ["lamp"], labelKey: "lamp_timer", includeDomains: ["select", "input_select"] },
+  // A floodlight's motion sensor (HACF #171).
+  { field: "motion_entity", types: ["lamp"], labelKey: "section_motion", includeDomains: ["binary_sensor"] },
   // A camera: what it sees, whether it records, its night vision, its
   // privacy switch and its signal.
   { field: "motion_entity", types: ["camera"], labelKey: "section_motion", includeDomains: ["binary_sensor", "sensor", "event"] },
   { field: "recording_entity", types: ["camera"], labelKey: "section_recording", includeDomains: ["binary_sensor", "switch", "sensor"] },
   { field: "night_entity", types: ["camera"], labelKey: "section_night_vision", includeDomains: ["binary_sensor", "switch", "select", "sensor", "input_boolean"] },
   { field: "privacy_entity", types: ["camera"], labelKey: "section_privacy", includeDomains: ["switch", "binary_sensor", "input_boolean"] },
-  { field: "signal_entity", types: ["camera"], labelKey: "section_signal", includeDomains: ["sensor"] },
+  { field: "signal_entity", types: ["blood_pressure", "camera", "gas_cylinder", "bbq_thermometer"], labelKey: "section_signal", includeDomains: ["sensor"] },
   { field: "person_entity", types: ["camera"], labelKey: "cam_sec_person", includeDomains: ["binary_sensor", "sensor"] },
   { field: "vehicle_detection_entity", types: ["camera"], labelKey: "cam_sec_vehicle", includeDomains: ["binary_sensor", "sensor"] },
   { field: "animal_entity", types: ["camera"], labelKey: "cam_sec_animal", includeDomains: ["binary_sensor", "sensor"] },
   { field: "spotlight_entity", types: ["camera"], labelKey: "cam_line_spotlight", includeDomains: ["light", "switch", "binary_sensor"] },
   { field: "siren_entity", types: ["camera"], labelKey: "cam_siren", includeDomains: ["siren", "switch", "binary_sensor"] },
   { field: "tracking_entity", types: ["camera"], labelKey: "cam_line_tracking", includeDomains: ["switch", "binary_sensor"] },
+  { field: "cooling_entity", types: ["floor_heating"], labelKey: "floor_cooling_entity", includeDomains: ["binary_sensor", "switch", "input_boolean", "select", "sensor"] },
+  { field: "door_release_entity", types: ["camera"], labelKey: "cam_door_release", includeDomains: ["button", "lock", "switch", "script", "input_button"] },
   { field: "pan_entity", types: ["camera"], labelKey: "cam_sec_pan", includeDomains: ["number", "sensor"], when: (c) => cameraLayoutOf(c, null) === "trackmix" },
   { field: "tilt_entity", types: ["camera"], labelKey: "cam_sec_tilt", includeDomains: ["number", "sensor"], when: (c) => cameraLayoutOf(c, null) === "trackmix" },
   { field: "ring_entity", types: ["camera"], labelKey: "section_ring", includeDomains: ["binary_sensor", "event", "input_boolean", "sensor"] },
@@ -236,15 +285,78 @@ const SECTIONS = [
     when: (c) => pumpLayoutOf(c, null) === "circulator" },
   { field: "fault_entity", types: ["water_pump"], labelKey: "heat_fault", includeDomains: ["binary_sensor", "sensor"],
     when: (c) => pumpLayoutOf(c, null) === "circulator" },
-  { field: "temperature_entity", types: ["floor_heating", "spa", "sauna", "aquarium", "filament_dryer", "pellet_grill"], labelKey: "temperature", includeDomains: ["sensor", "number", "input_number", "climate"] },
+  { field: "flame_entity", types: ["gas_fireplace"], labelKey: "gf_flame", includeDomains: ["binary_sensor", "sensor"] },
+  { field: "flame_height_entity", types: ["gas_fireplace"], labelKey: "gf_flame_height", includeDomains: ["number", "sensor", "input_number"] },
+  { field: "fan_entity", types: ["gas_fireplace"], labelKey: "section_fan", includeDomains: ["fan", "switch", "input_boolean"] },
+  { field: "light_entity", types: ["gas_fireplace"], labelKey: "section_light", includeDomains: ["light", "switch", "input_boolean"] },
+  { field: "thermostat_entity", types: ["gas_fireplace"], labelKey: "type_thermostat", includeDomains: ["climate"] },
+  { field: "pilot_entity", types: ["gas_fireplace"], labelKey: "gf_pilot", includeDomains: ["switch", "binary_sensor", "input_boolean"] },
+  { field: "error_entity", types: ["gas_fireplace"], labelKey: "section_error", includeDomains: ["binary_sensor", "sensor"] },
+  { field: "temperature_entity", types: ["floor_heating", "spa", "sauna", "aquarium", "filament_dryer", "pellet_grill", "gas_fireplace"], labelKey: "temperature", includeDomains: ["sensor", "number", "input_number", "climate"] },
   { field: "humidity_entity", types: ["filament_dryer", "climate_sensor"], labelKey: "ac_line_humidity", includeDomains: ["sensor", "number", "input_number"] },
   // A CO2 monitor (#108): its CO2, the two thresholds that turn it orange
   // then red, and its temperature when its state is the CO2.
   { field: "co2_entity", types: ["climate_sensor"], labelKey: "ths_co2", includeDomains: ["sensor", "number", "input_number"],
     extra: (c) => c._row("co2_warning", "co2_warning", { placeholder: String(CO2_WARN) }) + c._row("co2_alert", "co2_alert", { placeholder: String(CO2_ALERT) }) },
   { field: "temperature_entity", types: ["climate_sensor"], labelKey: "temperature", includeDomains: ["sensor", "number", "input_number"] },
+  // A propane cylinder (#154): the gas left in kg, its level in %, either one
+  // being its state, and the height of its liquid.
+  { field: "remaining_entity", types: ["gas_cylinder"], labelKey: "gas_remaining", includeDomains: ["sensor", "number", "input_number"] },
+  { field: "level_entity", types: ["gas_cylinder"], labelKey: "gas_level", includeDomains: ["sensor", "number", "input_number"] },
+  { field: "liquid_height_entity", types: ["gas_cylinder"], labelKey: "gas_height", includeDomains: ["sensor", "number", "input_number"] },
+  // A BBQ thermometer (#156): four probes, each with its target, an entity's
+  // or a number; the grill's temperature and the time left.
+  ...[["probe", "pg_probe", "section_probe_target"], ["probe_2", "section_probe_2", "section_probe_2_target"], ["probe_3", "section_probe_3", "section_probe_3_target"], ["probe_4", "section_probe_4", "section_probe_4_target"]].flatMap(([k, lab, tlab]) => [
+    { field: `${k}_entity`, types: ["bbq_thermometer"], labelKey: lab, includeDomains: ["sensor", "climate", "number", "input_number"], extra: (c) => c._row("bbq_target_value", `${k}_target`, { placeholder: "63" }) },
+    { field: `${k}_target_entity`, types: ["bbq_thermometer"], labelKey: tlab, includeDomains: ["number", "sensor", "input_number"] },
+  ]),
+  // A heated blanket (#157): its level, a second side heated apart and its
+  // level, its temperature and when it switches itself off.
+  { field: "heat_level_entity", types: ["heated_blanket"], labelKey: "hb_level", includeDomains: ["number", "input_number", "select", "input_select", "sensor"] },
+  { field: "zone_2_entity", types: ["heated_blanket"], labelKey: "hb_zone_2", includeDomains: ["switch", "climate", "number", "input_number", "select", "input_select", "input_boolean", "light", "sensor", "binary_sensor"], when: (c) => blanketLayoutOf(c, null) === "bed" },
+  { field: "heat_level_2_entity", types: ["heated_blanket"], labelKey: "hb_level_2", includeDomains: ["number", "input_number", "select", "input_select", "sensor"], when: (c) => blanketLayoutOf(c, null) === "bed" },
+  { field: "current_temperature_entity", types: ["heated_blanket"], labelKey: "temperature", includeDomains: ["sensor", "number"] },
+  { field: "target_temperature_entity", types: ["heated_blanket"], labelKey: "section_target_temperature", includeDomains: ["number", "sensor", "input_number"] },
+  { field: "remaining_time_entity", types: ["heated_blanket"], labelKey: "hb_auto_off", includeDomains: ["timer", "sensor", "number", "input_number", "input_datetime"] },
+  { field: "remaining_time_2_entity", types: ["heated_blanket"], labelKey: "hb_auto_off_2", includeDomains: ["timer", "sensor", "number", "input_number", "input_datetime"], when: (c) => blanketDual(c) && blanketLayoutOf(c, null) === "bed" },
+  { field: "ambient_entity", types: ["bbq_thermometer"], labelKey: "pg_grill", includeDomains: ["sensor", "climate", "number"] },
+  { field: "remaining_time_entity", types: ["bbq_thermometer"], labelKey: "section_remaining", includeDomains: ["sensor", "number", "input_number"] },
+  { field: "temperature_entity", types: ["hair_dryer"], labelKey: "temperature", includeDomains: ["sensor", "number", "input_number"], when: (c) => c.hair_dryer_layout === "straightener" },
   // The light under a pergola (#109), its LED strip drawn under the beams.
-  { field: "light_entity", types: ["cover"], labelKey: "cov_light", includeDomains: ["light", "switch", "input_boolean"], when: (c) => coverLayoutOf(c, null) === "pergola" },
+  { field: "light_entity", types: ["speaker"], labelKey: "section_light", includeDomains: ["light", "switch", "input_boolean"], when: (c) => speakerLayoutOf(c, null) === "turntable" },
+  { field: "light_entity", types: ["cover"], labelKey: "cov_light", includeDomains: ["light", "switch", "input_boolean"], when: (c) => ["pergola", "bed"].includes(coverLayoutOf(c, null)) },
+  // An adjustable bed's knee and its massage, a desk's height (HACF #264).
+  { field: "foot_entity", types: ["cover"], labelKey: "cov_foot", includeDomains: ["cover", "number", "input_number", "sensor"], when: (c) => coverLayoutOf(c, null) === "bed" },
+  { field: "massage_entity", types: ["cover"], labelKey: "cov_massage", includeDomains: ["switch", "select", "input_select", "number", "input_number", "input_boolean", "fan", "sensor", "binary_sensor"], when: (c) => coverLayoutOf(c, null) === "bed" },
+  { field: "desk_height_entity", types: ["cover"], labelKey: "cov_height", includeDomains: ["sensor", "number", "input_number"], when: (c) => coverLayoutOf(c, null) === "desk" },
+  // A blood pressure monitor (#163): its readings, and whatever else it says.
+  { field: "systolic_entity", types: ["blood_pressure"], labelKey: "bp_sys", includeDomains: ["sensor", "number", "input_number", "input_text"] },
+  { field: "diastolic_entity", types: ["blood_pressure"], labelKey: "bp_dia", includeDomains: ["sensor", "number", "input_number"] },
+  { field: "pulse_entity", types: ["blood_pressure"], labelKey: "bp_pulse", includeDomains: ["sensor", "number", "input_number"] },
+  { field: "status_entity", types: ["blood_pressure"], labelKey: "bp_status", includeDomains: ["sensor", "binary_sensor", "input_boolean", "switch", "select", "input_select"] },
+  { field: "last_measurement_entity", types: ["blood_pressure"], labelKey: "bp_time", includeDomains: ["sensor", "input_datetime"] },
+  { field: "irregular_entity", types: ["blood_pressure"], labelKey: "bp_irregular", includeDomains: ["binary_sensor", "sensor", "input_boolean"] },
+  { field: "mean_pressure_entity", types: ["blood_pressure"], labelKey: "bp_map", includeDomains: ["sensor", "number", "input_number"] },
+  { field: "pulse_pressure_entity", types: ["blood_pressure"], labelKey: "bp_pp", includeDomains: ["sensor", "number", "input_number"] },
+  { field: "user_entity", types: ["blood_pressure"], labelKey: "bp_user", includeDomains: ["sensor", "select", "input_select", "input_text"] },
+  { field: "connection_entity", types: ["blood_pressure"], labelKey: "bp_bluetooth", includeDomains: ["binary_sensor", "switch", "sensor", "device_tracker"] },
+  // A shiatsu foot massager (#158): each setting optional, from a helper, a
+  // select, a number, or a script or a button sending its IR command.
+  { field: "heat_entity", types: ["foot_massager"], labelKey: "fm_heat", includeDomains: ["switch", "input_boolean", "binary_sensor", "select", "input_select", "number", "input_number", "sensor", "script", "button", "input_button"] },
+  { field: "intensity_entity", types: ["foot_massager"], labelKey: "fm_kneading", includeDomains: ["select", "input_select", "number", "input_number", "sensor", "script", "button", "input_button"] },
+  { field: "air_entity", types: ["foot_massager"], labelKey: "fm_air", includeDomains: ["select", "input_select", "number", "input_number", "switch", "input_boolean", "sensor", "script", "button", "input_button"] },
+  { field: "duration_entity", types: ["foot_massager"], labelKey: "fm_duration", includeDomains: ["select", "input_select", "number", "input_number", "sensor", "script", "button", "input_button"] },
+  { field: "remaining_time_entity", types: ["foot_massager"], labelKey: "fm_time_left", includeDomains: ["timer", "sensor", "number", "input_number"] },
+  // A shower toilet (HACF #264): its heated seat, its lid, someone in front
+  // of it, its night light.
+  { field: "seat_heat_entity", types: ["smart_toilet"], labelKey: "wc_seat_heat", includeDomains: ["switch", "climate", "number", "input_number", "select", "input_select", "sensor", "binary_sensor", "input_boolean"] },
+  { field: "lid_entity", types: ["smart_toilet"], labelKey: "wc_lid", includeDomains: ["cover", "binary_sensor", "switch", "input_boolean", "sensor"] },
+  { field: "presence_entity", types: ["smart_toilet"], labelKey: "wc_presence", includeDomains: ["binary_sensor", "input_boolean", "sensor"] },
+  { field: "light_entity", types: ["smart_toilet"], labelKey: "wc_night_light", includeDomains: ["light", "switch", "input_boolean"] },
+  // A smart mirror's weather (HACF #264).
+  { field: "weather_entity", types: ["screen"], labelKey: "mirror_weather", includeDomains: ["weather"], when: (c) => screenLayoutOf(c, null) === "mirror" },
+  { field: "screen_entity", types: ["screen"], labelKey: "proj_screen", includeDomains: ["cover"], when: (c) => screenLayoutOf(c, null) === "projector" },
+  { field: "lift_entity", types: ["screen"], labelKey: "tv_lift", includeDomains: ["cover"], when: (c) => TV_LIFT_LAYOUTS.includes(screenLayoutOf(c, null)) },
   { field: "grill_state_entity", types: ["pellet_grill"], labelKey: "section_grill_state", includeDomains: ["sensor"] },
   { field: "pellet_level_entity", types: ["pellet_grill"], labelKey: "section_pellet_level", includeDomains: ["sensor", "number", "input_number", "binary_sensor"] },
   { field: "probe_entity", types: ["pellet_grill"], labelKey: "pg_probe", includeDomains: ["climate", "sensor"] },
@@ -264,6 +376,12 @@ const SECTIONS = [
   { field: "tariff_entity", types: ["meter"], labelKey: "section_tariff", includeDomains: ["sensor", "select", "input_select"] },
   { field: "today_entity", types: ["meter"], labelKey: "section_today_use", includeDomains: ["sensor", "input_number"] },
   { field: "total_entity", types: ["meter"], labelKey: "section_meter_index", includeDomains: ["sensor", "input_number"] },
+  // A second and a third current clamp in the panel, and the name of each
+  // (HACF #249). More than three take a second card.
+  { field: "clamp_2_entity", types: ["meter"], labelKey: "clamp_2", includeDomains: ["sensor"], when: (c) => meterLayoutOf(c, null) === "clamp",
+    extra: (c) => c._row("clamp_1_name", "clamp_1_name", { placeholder: "" }) + c._row("clamp_2_name", "clamp_2_name", { placeholder: "" }) },
+  { field: "clamp_3_entity", types: ["meter"], labelKey: "clamp_3", includeDomains: ["sensor"], when: (c) => meterLayoutOf(c, null) === "clamp",
+    extra: (c) => c._row("clamp_3_name", "clamp_3_name", { placeholder: "" }) },
   { field: "export_total_entity", types: ["meter"], labelKey: "meter_export_index", includeDomains: ["sensor", "input_number"],
     when: (c) => ["linky", "box", "dome"].includes(meterLayoutOf(c, null)) },
   { field: "remaining_time_entity", types: ["robot"], labelKey: "section_remaining", includeDomains: ["sensor", "input_number"],
@@ -337,15 +455,18 @@ const SECTIONS = [
   { field: "plug_entity", types: ["fingerbot"], labelKey: "section_plug", includeDomains: ["switch", "input_boolean", "binary_sensor"] },
   { field: "charging_entity", types: ["fingerbot"], labelKey: "section_tab_charging", includeDomains: ["binary_sensor", "sensor", "switch", "input_boolean"] },
   { field: "tamper_entity", types: ["detector"], labelKey: "det_sec_tamper", includeDomains: ["binary_sensor", "sensor"] },
+  { field: "vibration_entity", types: ["detector"], labelKey: "layout_det_vibration", includeDomains: ["binary_sensor"] },
+  { field: "glass_break_entity", types: ["detector"], labelKey: "layout_det_glass", includeDomains: ["binary_sensor"] },
   { field: "test_entity", types: ["detector"], labelKey: "sec_test", includeDomains: ["button", "input_button", "script", "switch"] },
   // Optional readings on the older types.
   ...Object.entries(OPT_LINES).flatMap(([ty, list]) => list.flatMap((o) => [{ field: o.field, types: [ty], labelKey: o.label, includeDomains: o.domains }]
     .concat(o.target ? [{ field: o.target, types: [ty], labelKey: o.targetLabel, includeDomains: ["sensor", "number", "input_number"] }] : []))),
   { field: "mail_count_entity", types: ["mailbox"], labelKey: "section_mail_count", includeDomains: ["sensor", "counter", "input_number", "number"] },
+  { field: "parcel_count_entity", types: ["mailbox"], labelKey: "section_parcel_count", includeDomains: ["sensor", "counter", "input_number", "number"] },
   { field: "mail_present_entity", types: ["mailbox"], labelKey: "section_mail_present", includeDomains: ["input_boolean", "binary_sensor", "switch", "sensor"] },
   { field: "front_door_entity", types: ["mailbox"], labelKey: "mb_front_door", includeDomains: ["binary_sensor", "sensor", "input_boolean", "switch"] },
   { field: "back_door_entity", types: ["mailbox"], labelKey: "mb_back_door", includeDomains: ["binary_sensor", "sensor", "input_boolean", "switch"] },
-  { field: "battery_entity", types: ["robot", "home_battery", "ups", "camera", "screen", "mobility", "detector", "climate_sensor", "fingerbot", "valve", "drying_rack"], labelKey: "section_battery", includeDomains: ["sensor", "binary_sensor"],
+  { field: "battery_entity", types: ["blood_pressure", "robot", "home_battery", "ups", "camera", "screen", "mobility", "detector", "climate_sensor", "gas_cylinder", "bbq_thermometer", "fingerbot", "valve", "drying_rack"], labelKey: "section_battery", includeDomains: ["sensor", "binary_sensor"],
     when: (c) => !(c.appliance_type === "screen" || SCREEN_ONLY_FIELDS.some((f) => c[f])) || screenIsTablet(c) || screenLayoutOf(c) === "laptop", extra: (c) =>
       (caps(c._currentType()).ups ? c._row("ups_battery_low", "battery_low", { placeholder: String(UPS_BATTERY_LOW) }) : "") },
   // A UPS: the time left on its battery, its load and the mains voltage.
@@ -375,6 +496,19 @@ const SECTIONS = [
   // Oven + hood
   { field: "light_entity", types: ["oven", "hood", "printer_3d", "fan", "pool_pump", "diffuser", "spa"], labelKey: "section_light", includeDomains: ["light", "switch", "input_boolean", "binary_sensor"] },
   { field: "camera_entity", types: ["printer_3d", "robot", "pet_feeder"], labelKey: "type_camera", includeDomains: ["camera", "image"] },
+  { field: "usb_entity", types: ["power_strip"], labelKey: "strip_usb", includeDomains: ["switch", "input_boolean"] },
+  { field: "temperature_entity", types: ["water_dispenser"], labelKey: "temperature", includeDomains: ["sensor", "number", "input_number"] },
+  { field: "dispensing_entity", types: ["water_dispenser"], labelKey: "wd_dispensing_entity", includeDomains: ["binary_sensor", "sensor", "switch", "input_boolean"] },
+  { field: "dispense_mode_entity", types: ["water_dispenser"], labelKey: "wd_mode_entity", includeDomains: ["select", "input_select", "sensor"] },
+  { field: "refill_entity", types: ["water_dispenser"], labelKey: "wd_refill_entity", includeDomains: ["binary_sensor", "sensor", "switch"] },
+  { field: "water_total_entity", types: ["water_dispenser"], labelKey: "wd_dispensed", includeDomains: ["sensor", "counter", "number"] },
+  // A compressor's tank pressure and a CNC's progress (HACF #260).
+  { field: "tool_pressure_entity", types: ["workshop_tool"], labelKey: "section_pressure", includeDomains: ["sensor", "number", "input_number"], when: (c) => toolLayoutOf(c, null) === "compressor" },
+  { field: "tool_progress_entity", types: ["workshop_tool"], labelKey: "tool_progress", includeDomains: ["sensor", "number", "input_number"], when: (c) => toolLayoutOf(c, null) === "cnc" },
+  { field: "co2_cylinder_entity", types: ["water_dispenser"], labelKey: "wd_co2", includeDomains: ["sensor", "binary_sensor", "number"] },
+  { field: "maintenance_entity", types: ["water_dispenser"], labelKey: "wd_maintenance", includeDomains: ["binary_sensor", "sensor"] },
+  { field: "system_entity", types: ["console"], labelKey: "con_system", includeDomains: ["sensor", "input_text", "select"] },
+  { field: "image_entity", types: ["console"], labelKey: "con_game_image", includeDomains: ["image", "camera", "sensor"] },
 
   // Cooktop
   { field: "child_lock_entity", types: ["cooktop"], labelKey: "section_child_lock", includeDomains: ["binary_sensor", "switch", "lock"] },
@@ -589,6 +723,7 @@ const SECTIONS = [
         : "";
       // What a plug alone tells of a washer's steps and a hob's zones.
       const plugRows = c._type === "food_processor" ? c._row("step_heat_threshold", "heat_threshold", { placeholder: String(FP_COOK_W) })
+        : c._type === "water_dispenser" ? c._row("cooling_threshold", "cooling_threshold", { placeholder: String(WD_COOL_W) }) + c._row("carbonation_threshold", "carbonation_threshold", { placeholder: String(WD_CARB_W) })
         : ["washer", "dishwasher", "dryer"].includes(c._type)
         ? c._row("step_heat_threshold", "heat_threshold", { placeholder: String(c._type === "dryer" ? DRYER_HEAT_W : WASH_HEAT_W) })
           + (c._type === "washer" ? c._row("step_spin_threshold", "spin_threshold", { placeholder: String(WASH_SPIN_W) }) : "")
@@ -709,26 +844,36 @@ class ApplianceCardEditor extends HTMLElement {
     // card beside its drawing, a plug's thresholds, custom fan speeds, a
     // model's own options. Without this the row only appears once the editor
     // is closed and opened again.
-    const form = [compactModeOf(this._config.compact), this._plug(), !!this._config.speed_power_custom,
+    // A new card, with no entity and no type yet, opens on its entity, then
+    // the type the card guesses from it, to keep or change. Choosing a type
+    // ends it.
+    if (this._wizard === undefined) this._wizard = !config.appliance_type && !config.state_entity && Object.keys(config).every((k) => k === "type" || k === "state_entity");
+    if (this._wizard && this._config.appliance_type && this._config.appliance_type !== "auto") this._wizard = false;
+    const form = [this._wizard, !!this._config.state_entity, this._wizOther, this._wizSkip, compactModeOf(this._config.compact), this._plug(), !!this._config.speed_power_custom, photoUrlOf(this._config.illustration_image), photoRatioOf(this._config.illustration_image_ratio), photoUrlOf(this._config.illustration_image_open), this._config.door_style || "", this._config.gate_leaves || "",
       ...Object.keys(this._config).filter((k) => /_layout$/.test(k)).sort().map((k) => `${k}=${this._config[k]}`)].join("|");
     if (this._form !== form) {
       this._form = form;
       this._needsBuild = true;
     }
     this._open = newOpen;
+    if (!this._tab) this._tab = "device";
     if (!this._panelOpen) {
       this._panelOpen = {
         general: true,
         info: (this._config.info_entities || []).length > 0,
         alerts: alertsArray(this._config.alerts_entities).length > 0,
         corners: alertsArray(this._config.corner_entities).length > 0,
-        order: (this._config.lines_order || []).length > 0,
+        order: true,
         zones: (this._config.zones || []).length > 0,
+        outlets: Array.isArray(this._config.outlets) && this._config.outlets.length > 0,
       };
     }
     if (this._infoCount === undefined) {
       const existing = (this._config.info_entities || []).length;
-      this._infoCount = Math.min(INFO_MAX, existing || 3);
+      this._infoCount = Math.min(INFO_MAX, existing);
+    }
+    if (this._outletCount === undefined) {
+      this._outletCount = Math.max(1, Math.min(STRIP_MAX, (Array.isArray(this._config.outlets) ? this._config.outlets.length : 0) || 4));
     }
     if (this._zoneCount === undefined) {
       this._zoneCount = Math.min(6, (this._config.zones || []).length || 4);
@@ -843,6 +988,49 @@ class ApplianceCardEditor extends HTMLElement {
     return (this._config.zones || []).map((z) => ({ ...z }));
   }
 
+  // A power strip's sockets: a switch, its power and its name each.
+  _outletsList() {
+    return (Array.isArray(this._config.outlets) ? this._config.outlets : []).map((o) => (typeof o === "string" ? { entity: o } : { ...o }));
+  }
+
+  _updateOutlet(index, patch) {
+    const next = this._outletsList();
+    while (next.length <= index) next.push({});
+    next[index] = { ...next[index], ...patch };
+    for (const k of Object.keys(next[index])) if (next[index][k] === undefined || next[index][k] === "") delete next[index][k];
+    this._config = { ...this._config, outlets: next };
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config } }));
+  }
+
+  _mountOutletPicker(slotEl, index, field, labelKey, includeDomains) {
+    if (!slotEl) return;
+    const hass = this._hass;
+    const current = this._outletsList()[index] || {};
+    const picker = document.createElement("ha-entity-picker");
+    picker.hass = hass;
+    picker.value = current[field] || "";
+    picker.label = `${t(this._l10n, labelKey)} ${index + 1}`;
+    const kept = domainOf(current[field] || "");
+    picker.includeDomains = kept && !includeDomains.includes(kept) ? includeDomains.concat(kept) : includeDomains;
+    if (field === "power_entity") picker.entityFilter = (st) => !!st && (st.entity_id === current[field] || unitFilterAccepts("power", st));
+    picker.addEventListener("value-changed", (ev) => {
+      const held = (this._outletsList()[index] || {})[field];
+      if (!this._acceptsPick(held, ev.detail.value)) return;
+      this._updateOutlet(index, { [field]: ev.detail.value || undefined });
+    });
+    slotEl.appendChild(picker);
+  }
+
+  _mountOutletName(slotEl, index) {
+    if (!slotEl) return;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.placeholder = t(this._l10n, "outlet_name");
+    input.value = (this._outletsList()[index] || {}).name || "";
+    input.addEventListener("change", (ev) => this._updateOutlet(index, { name: ev.target.value.trim() || undefined }));
+    slotEl.appendChild(input);
+  }
+
   _updateZone(index, patch) {
     const next = this._zonesList();
     while (next.length <= index) next.push({});
@@ -933,6 +1121,7 @@ class ApplianceCardEditor extends HTMLElement {
     if (Object.keys(patch).length > 0) {
       this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config } }));
     }
+    return Object.keys(patch).length;
   }
 
   _row(labelKey, field, opts) {
@@ -943,6 +1132,25 @@ class ApplianceCardEditor extends HTMLElement {
       return `
         <div class="row row-inline">
           <label><input type="checkbox" data-field="${field}" data-type="checkbox" ${(opts.defaultOn ? this._config[field] !== false : this._config[field]) ? "checked" : ""} /> ${t(hass, labelKey)}</label>
+        </div>`;
+    }
+    // A colour picked from a swatch (a lamp's light).
+    if (opts.type === "color") {
+      const c = lampColorOf(this._config[field]);
+      const hex = c ? `#${c.map((n) => n.toString(16).padStart(2, "0")).join("")}` : opts.default;
+      return `
+        <div class="row">
+          <label>${t(hass, labelKey)}</label>
+          <input type="color" data-field="${field}" value="${esc(hex)}" style="width: 64px; height: 32px; padding: 0" />
+        </div>`;
+    }
+    // Several boxes ticked into one list (a charger's mode lights).
+    if (opts.type === "checks") {
+      const on = Array.isArray(this._config[field]) ? this._config[field] : [];
+      return `
+        <div class="row">
+          <label>${t(hass, labelKey)}</label>
+          <div class="row-inline checks">${opts.options.map((o) => `<label><input type="checkbox" data-check="${field}" data-value="${esc(o.value)}" ${on.includes(o.value) ? "checked" : ""} /> ${esc(o.label)}</label>`).join("")}</div>
         </div>`;
     }
     if (opts.type === "range") {
@@ -970,6 +1178,215 @@ class ApplianceCardEditor extends HTMLElement {
       </div>`;
   }
 
+  // Your own photo in place of the drawing (HACF #167): sent to Home
+  // Assistant's picture store, or a path, then framed by hand. The photo moves
+  // and zooms under the box of the drawing (illustration_image_crop), and the
+  // dashed frame goes over the window, where the cover comes down
+  // (illustration_area). Nothing is cut from the file, so it can be framed
+  // again later.
+  _mountPhoto(slot) {
+    if (!slot) return;
+    const hass = this._l10n, cfg = this._config, href = photoUrlOf(cfg.illustration_image);
+    slot.innerHTML = `
+      <label>${esc(t(hass, "photo_label"))}</label>
+      <div class="ph-bar">
+        <input type="text" class="ph-url" value="${esc(typeof cfg.illustration_image === "string" ? cfg.illustration_image : href)}" placeholder="/local/photo.jpg" />
+        <button type="button" class="ph-btn ph-up" title="${esc(t(hass, "photo_upload"))}"><ha-icon icon="mdi:image-plus"></ha-icon><span>${esc(t(hass, "photo_upload"))}</span></button>
+        ${href ? `<button type="button" class="ph-btn ph-del" title="${esc(t(hass, "photo_remove"))}"><ha-icon icon="mdi:delete-outline"></ha-icon></button>` : ""}
+        <input type="file" accept="image/*" class="ph-file" hidden />
+      </div>
+      <div class="ph-msg"></div>
+      ${href ? `<div class="ph-hint">${esc(t(hass, this._type === "cover" && photoUrlOf(cfg.illustration_image_open) ? "photo_hint_cover_two" : { detector: "photo_hint_door", washer: "photo_hint_laundry", dryer: "photo_hint_laundry", screen: "photo_hint_screen" }[this._type] || "photo_hint"))}</div>
+      <div class="ph-frame"><img class="ph-img" alt="" draggable="false" src="${esc(href)}" /></div>
+      <div class="ph-tools"><ha-icon icon="mdi:magnify-minus-outline"></ha-icon><input type="range" class="ph-zoom" min="1" max="4" step="0.01" value="1" /><ha-icon icon="mdi:magnify-plus-outline"></ha-icon>
+        ${this._type === "cover" ? `<button type="button" class="ph-btn ph-add" title="${esc(t(hass, "photo_add_area"))}"><ha-icon icon="mdi:selection-ellipse-arrow-inside"></ha-icon><span>${esc(t(hass, "photo_add_area"))}</span></button>` : ""}
+        <button type="button" class="ph-btn ph-reset" title="${esc(t(hass, "photo_reset"))}"><ha-icon icon="mdi:restore"></ha-icon></button></div>
+      <label>${esc(t(hass, "photo_shape"))}</label>
+      <select class="ph-shape"></select>${this._type === "detector" || (this._type === "cover" && ["shutter", "blind"].includes(coverLayoutOf(cfg, stateObj(this._hass, cfg.state_entity)))) ? `
+      <label>${esc(t(hass, "photo_open"))}</label>
+      <div class="ph-bar">
+        <input type="text" class="ph-url2" value="${esc(typeof cfg.illustration_image_open === "string" ? cfg.illustration_image_open : photoUrlOf(cfg.illustration_image_open))}" placeholder="/local/photo.jpg" />
+        <button type="button" class="ph-btn ph-up2" title="${esc(t(hass, "photo_upload"))}"><ha-icon icon="mdi:image-plus"></ha-icon><span>${esc(t(hass, "photo_upload"))}</span></button>
+        ${photoUrlOf(cfg.illustration_image_open) ? `<button type="button" class="ph-btn ph-del2" title="${esc(t(hass, "photo_remove"))}"><ha-icon icon="mdi:delete-outline"></ha-icon></button>` : ""}
+        <input type="file" accept="image/*" class="ph-file2" hidden />
+      </div>
+      <div class="ph-hint">${esc(t(hass, this._type === "cover" ? "photo_open_hint_cover" : "photo_open_hint"))}</div>` : ""}` : ""}`;
+    const $ = (s) => slot.querySelector(s), msg = $(".ph-msg");
+    const commit = (patch) => {
+      const next = { ...this._config, ...patch };
+      for (const k of Object.keys(patch)) if (patch[k] === undefined) delete next[k];
+      this._config = next;
+      this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config } }));
+    };
+    $(".ph-url").addEventListener("change", (ev) => {
+      const v = ev.target.value.trim();
+      commit({ illustration_image: v || undefined, illustration_image_crop: undefined, ...(v ? {} : { illustration_area: undefined }) });
+    });
+    $(".ph-up").addEventListener("click", () => $(".ph-file").click());
+    const send = async (ev, done) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      msg.textContent = t(hass, "photo_uploading");
+      try {
+        const small = await photoShrink(file);
+        const fd = new FormData();
+        fd.append("file", small);
+        const resp = await this._hass.fetchWithAuth("/api/image/upload", { method: "POST", body: fd });
+        if (resp.status !== 200) throw new Error(String(resp.status));
+        const img = await resp.json();
+        msg.textContent = "";
+        done(`/api/image/serve/${img.id}/original`, await photoSize(small));
+      } catch (e) {
+        msg.textContent = `${t(hass, "photo_error")} (${e && e.message ? e.message : e})`;
+      }
+    };
+    // A photo taken across keeps its own shape (HACF #268).
+    $(".ph-file").addEventListener("change", (ev) => send(ev, (url, size) => commit({ illustration_image: url, illustration_image_crop: undefined, illustration_image_ratio: size ? photoRatioValue(size[0] / size[1]) : undefined })));
+    if (!href) return;
+    $(".ph-del").addEventListener("click", () => commit({ illustration_image: undefined, illustration_image_crop: undefined, illustration_image_ratio: undefined, illustration_image_open: undefined, illustration_area: undefined }));
+    if ($(".ph-url2")) {
+      $(".ph-url2").addEventListener("change", (ev) => commit({ illustration_image_open: ev.target.value.trim() || undefined }));
+      $(".ph-up2").addEventListener("click", () => $(".ph-file2").click());
+      $(".ph-file2").addEventListener("change", (ev) => send(ev, (url) => commit({ illustration_image_open: url })));
+      if ($(".ph-del2")) $(".ph-del2").addEventListener("click", () => commit({ illustration_image_open: undefined }));
+    }
+    const frame = $(".ph-frame"), img = $(".ph-img"), zoom = $(".ph-zoom");
+    const areas0 = photoAreasOf(cfg.illustration_area);
+    const st = { crop: photoBoxOf(cfg.illustration_image_crop), areas: areas0.length ? areas0 : [photoAreaFor(this._type)], base: null };
+    const r1 = (n) => Math.round(n * 10) / 10;
+    // The shape of the box: the drawing's, a few others, the photo's own.
+    const aspect = photoRatioOf(cfg.illustration_image_ratio), shape = $(".ph-shape");
+    frame.style.aspectRatio = String(aspect);
+    const fillShape = (own) => {
+      const list = PHOTO_RATIOS.map((v) => [v, v.replace("/", ":"), photoRatioOf(v)]);
+      if (own && !list.some((x) => Math.abs(x[2] - photoRatioOf(own)) < .03)) list.push([String(own), `Photo (${own})`, photoRatioOf(own)]);
+      if (!list.some((x) => Math.abs(x[2] - aspect) < .03)) list.push([String(cfg.illustration_image_ratio), String(cfg.illustration_image_ratio), aspect]);
+      shape.innerHTML = list.map(([v, l, r]) => `<option value="${esc(v)}"${Math.abs(r - aspect) < .03 ? " selected" : ""}>${esc(l)}</option>`).join("");
+    };
+    fillShape();
+    shape.addEventListener("change", () => commit({ illustration_image_ratio: shape.value === PHOTO_RATIOS[0] ? undefined : shape.value, illustration_image_crop: undefined }));
+    // One dashed frame per area, its corners to resize it and, when there is
+    // more than one, a cross to take it away.
+    const drawAreas = () => {
+      frame.querySelectorAll(".ph-area").forEach((el) => el.remove());
+      st.areas.forEach((_, i) => {
+        const el = document.createElement("div");
+        el.className = `ph-area${["washer", "dryer", "lamp"].includes(this._type) ? " ph-round" : ""}`;
+        el.setAttribute("data-i", String(i));
+        el.innerHTML = `<i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i>${st.areas.length > 1 ? `<b data-del="${i}" title="${esc(t(hass, "photo_remove_area"))}">\u00d7</b>` : ""}`;
+        frame.appendChild(el);
+      });
+      const add = $(".ph-add");
+      if (add) add.disabled = st.areas.length >= PHOTO_AREAS_MAX;
+    };
+    const paint = () => {
+      if (st.base) {
+        const [cx, cy, cw, ch] = st.crop || st.base;
+        Object.assign(img.style, { width: `${10000 / cw}%`, height: `${10000 / ch}%`, left: `${-cx / cw * 100}%`, top: `${-cy / ch * 100}%` });
+        zoom.value = String(st.base[2] / cw);
+      }
+      frame.querySelectorAll(".ph-area").forEach((el) => {
+        const [x, y, w, h] = st.areas[Number(el.getAttribute("data-i"))];
+        Object.assign(el.style, { left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` });
+      });
+    };
+    const save = () => commit({ illustration_image_crop: st.crop ? st.crop.map(r1) : undefined, illustration_area: photoAreasValue(st.areas.map((a) => a.map(r1))) });
+    // The crop at a zoom, kept around its middle and inside the photo.
+    const setZoom = (z) => {
+      const [, , bw, bh] = st.base, [cx, cy, cw, ch] = st.crop || st.base;
+      z = Math.max(1, Math.min(4, z));
+      const nw = bw / z, nh = bh / z, mx = cx + cw / 2, my = cy + ch / 2;
+      st.crop = z === 1 && !st.crop ? null : [Math.max(0, Math.min(100 - nw, mx - nw / 2)), Math.max(0, Math.min(100 - nh, my - nh / 2)), nw, nh];
+    };
+    img.addEventListener("load", () => {
+      st.base = photoCoverCrop(img.naturalWidth, img.naturalHeight, aspect);
+      fillShape(photoRatioValue(img.naturalWidth / img.naturalHeight));
+      // A crop saved for another photo, or another shape, is put back in.
+      if (st.crop) setZoom(st.base[2] / st.crop[2]);
+      paint();
+    });
+    img.addEventListener("error", () => { msg.textContent = t(hass, "photo_error"); });
+    drawAreas();
+    paint();
+    zoom.addEventListener("input", () => { if (st.base) { setZoom(Number(zoom.value)); paint(); } });
+    zoom.addEventListener("change", save);
+    $(".ph-reset").addEventListener("click", () => { st.crop = null; st.areas = [photoAreaFor(this._type)]; drawAreas(); paint(); save(); });
+    // A new area beside the last one: the second pane of a window.
+    if ($(".ph-add")) $(".ph-add").addEventListener("click", () => {
+      if (st.areas.length >= PHOTO_AREAS_MAX) return;
+      const [x, y, w, h] = st.areas[st.areas.length - 1];
+      if (st.areas.length === 1 && w > 30) {
+        st.areas = [[x, y, w / 2 - 2, h], [x + w / 2 + 2, y, w / 2 - 2, h]];
+      } else {
+        const nw = Math.min(w, 40), nx = x + w + 2 + nw <= 100 ? x + w + 2 : Math.max(0, 100 - nw);
+        st.areas = [...st.areas, [nx, y, nw, h]];
+      }
+      drawAreas();
+      paint();
+      save();
+    });
+    frame.addEventListener("wheel", (ev) => {
+      if (!st.base) return;
+      ev.preventDefault();
+      setZoom(Number(zoom.value) * Math.pow(1.1, -ev.deltaY / 100));
+      paint();
+      clearTimeout(this._phWheel);
+      this._phWheel = setTimeout(save, 400);
+    }, { passive: false });
+    // A drag in a frame moves that area, a corner resizes it, the rest moves
+    // the photo under the box.
+    let drag = null;
+    frame.addEventListener("pointerdown", (ev) => {
+      if (!st.base) return;
+      const t0 = ev.target;
+      const del = t0.getAttribute && t0.getAttribute("data-del");
+      if (del !== null && del !== undefined) {
+        st.areas.splice(Number(del), 1);
+        drawAreas();
+        paint();
+        save();
+        ev.preventDefault();
+        return;
+      }
+      const areaEl = t0.closest ? t0.closest(".ph-area") : null;
+      const i = areaEl ? Number(areaEl.getAttribute("data-i")) : -1;
+      const h = t0.getAttribute && t0.getAttribute("data-h");
+      drag = { mode: i < 0 ? "pan" : h || "move", i, x: ev.clientX, y: ev.clientY, area: i < 0 ? null : st.areas[i].slice(), crop: (st.crop || st.base).slice() };
+      frame.setPointerCapture(ev.pointerId);
+      frame.classList.add("dragging");
+      ev.preventDefault();
+    });
+    frame.addEventListener("pointermove", (ev) => {
+      if (!drag) return;
+      const box = frame.getBoundingClientRect(), dx = (ev.clientX - drag.x) / box.width * 100, dy = (ev.clientY - drag.y) / box.height * 100;
+      if (drag.mode === "pan") {
+        const [cx, cy, cw, ch] = drag.crop;
+        st.crop = [Math.max(0, Math.min(100 - cw, cx - dx * cw / 100)), Math.max(0, Math.min(100 - ch, cy - dy * ch / 100)), cw, ch];
+      } else {
+        const [x, y, w, h] = drag.area;
+        if (drag.mode === "move") {
+          st.areas[drag.i] = [Math.max(0, Math.min(100 - w, x + dx)), Math.max(0, Math.min(100 - h, y + dy)), w, h];
+        } else {
+          let x0 = x, y0 = y, x1 = x + w, y1 = y + h;
+          if (drag.mode.includes("w")) x0 = Math.max(0, Math.min(x1 - 4, x0 + dx));
+          if (drag.mode.includes("e")) x1 = Math.min(100, Math.max(x0 + 4, x1 + dx));
+          if (drag.mode.includes("n")) y0 = Math.max(0, Math.min(y1 - 4, y0 + dy));
+          if (drag.mode.includes("s")) y1 = Math.min(100, Math.max(y0 + 4, y1 + dy));
+          st.areas[drag.i] = [x0, y0, x1 - x0, y1 - y0];
+        }
+      }
+      paint();
+    });
+    const end = () => {
+      if (!drag) return;
+      drag = null;
+      frame.classList.remove("dragging");
+      save();
+    };
+    frame.addEventListener("pointerup", end);
+    frame.addEventListener("pointercancel", end);
+  }
+
   _mountPicker(slotEl, field, opts) {
     opts = opts || {};
     const hass = this._hass;
@@ -977,7 +1394,13 @@ class ApplianceCardEditor extends HTMLElement {
     picker.hass = hass;
     picker.value = this._config[field] || "";
     picker.label = opts.label || t(this._l10n, "entity");
-    if (opts.includeDomains) picker.includeDomains = opts.includeDomains;
+    // The entity already chosen stays in the list whatever its domain: one
+    // written in YAML, or a plug's switch on a fridge, is not an unknown
+    // entity to flag in red.
+    if (opts.includeDomains) {
+      const kept = domainOf(this._config[field] || "");
+      picker.includeDomains = kept && !opts.includeDomains.includes(kept) ? opts.includeDomains.concat(kept) : opts.includeDomains;
+    }
     // A power field lists sensors in W, an energy field sensors in kWh (#76),
     // so one cannot end up in the other; the entity already chosen stays.
     // The other fields keep to the unit their name says (a temperature, a
@@ -1215,6 +1638,99 @@ class ApplianceCardEditor extends HTMLElement {
     });
   }
 
+  // A new card's first screen: its entity, then the type it suggests.
+  _buildWizard(hass) {
+    const id = this._config.state_entity;
+    const st = id ? stateObj(this._hass, id) : null;
+    const guess = id ? detectApplianceType({ ...this._config, appliance_type: undefined }, st) : null;
+    const typeRow = this._row("wiz_pick_type", "appliance_type", {
+      type: "select",
+      options: [{ value: "", label: "" }],
+      groups: TYPE_GROUPS.map(([g, types]) => ({
+        label: t(hass, `group_${g}`),
+        options: types.map((v) => ({ value: v, label: t(hass, `type_${v}`) })).sort((a, b) => a.label.localeCompare(b.label, hass.language || undefined)),
+      })),
+    });
+    this._root.innerHTML = `
+      <style>
+        :host { font-size: 16px; }
+        .wiz { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; }
+        .wiz-title { font-size: 1.15em; font-weight: 500; color: var(--primary-text-color, #1c1c1c); }
+        .wiz-hint { font-size: 0.95em; color: var(--secondary-text-color, #767676); line-height: 1.4; }
+        .wiz-guess { border: 1px solid var(--primary-color, #03a9f4); border-radius: 10px; padding: 12px 14px; }
+        .wiz-label { font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--secondary-text-color, #767676); }
+        .wiz-type { font-size: 1.2em; font-weight: 500; margin: 4px 0 10px; color: var(--primary-text-color, #1c1c1c); }
+        .wiz-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+        .wiz button { font: inherit; font-size: 0.95em; padding: 7px 14px; border-radius: 18px; cursor: pointer; border: 1px solid var(--primary-color, #03a9f4); background: none; color: var(--primary-color, #03a9f4); }
+        .wiz button.wiz-ok { background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
+        .wiz button.wiz-link { border: none; padding: 0; align-self: flex-start; text-decoration: underline; color: var(--secondary-text-color, #767676); }
+        .row { display: flex; flex-direction: column; margin: 4px 0; }
+        .row label { font-size: 0.95em; color: var(--secondary-text-color, #767676); margin-bottom: 4px; }
+        .row select { padding: 8px 10px; border-radius: 4px; border: 1px solid var(--divider-color, #ccc); background: var(--card-background-color, white); color: var(--primary-text-color, #1c1c1c); font: inherit; }
+      </style>
+      <div class="wiz">
+        <div class="wiz-title">${t(hass, "wiz_title")}</div>
+        <div class="wiz-hint">${t(hass, "wiz_hint")}</div>
+        <div class="picker-slot" data-slot="state_entity"></div>
+        ${guess && !this._wizOther ? `
+        <div class="wiz-guess">
+          <div class="wiz-label">${t(hass, "wiz_proposed")}</div>
+          <div class="wiz-type">${esc(t(hass, `type_${guess}`))}</div>
+          <div class="wiz-btns">
+            <button type="button" class="wiz-ok" data-wiz="ok">${t(hass, "wiz_validate")}</button>
+            <button type="button" data-wiz="other">${t(hass, "wiz_other")}</button>
+          </div>
+        </div>` : ""}
+        ${this._wizOther || (!id && this._wizSkip) ? typeRow : ""}
+        ${!id && !this._wizSkip ? `<button type="button" class="wiz-link" data-wiz="skip">${t(hass, "wiz_no_entity")}</button>` : ""}
+      </div>`;
+    this._mountPicker(this._root.querySelector('[data-slot="state_entity"]'), "state_entity", {
+      label: t(hass, "state_entity"),
+      includeDomains: [...new Set(["sensor", "binary_sensor"].concat(...Object.values(STATE_DOMAINS)))],
+    });
+    const choose = (type) => {
+      if (!type) return;
+      this._config = { ...this._config, appliance_type: type };
+      this._wizard = false;
+      this._needsBuild = true;
+      // The device's other entities, found as for a card opened with its
+      // entity already set: they show ticked in the Entities tab.
+      this._autoSuggested = true;
+      if (!this._config.state_entity || !this._applySuggestions()) {
+        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config } }));
+        this._maybeBuild();
+      }
+    };
+    const again = () => { this._needsBuild = true; this._maybeBuild(); };
+    this._root.querySelectorAll("[data-wiz]").forEach((el) => el.addEventListener("click", () => {
+      const what = el.getAttribute("data-wiz");
+      if (what === "ok") choose(guess);
+      else if (what === "other") { this._wizOther = true; again(); }
+      else if (what === "skip") { this._wizSkip = true; again(); }
+    }));
+    const sel = this._root.querySelector('select[data-field="appliance_type"]');
+    if (sel) sel.addEventListener("change", (ev) => choose(ev.target.value));
+  }
+
+  // The entity sections in use, each with its picker, then the others as
+  // one line of chips to add: a long list of unticked boxes made the panel
+  // long for little (HACF #214).
+  _sectionsHtml() {
+    const hass = this._l10n;
+    const all = this._sections();
+    const off = all.filter((sec) => !this._open.has(sec.field));
+    // An extra info line is added the same way, one per tap.
+    const info = this._infoCount < INFO_MAX ? `<span class="chip" role="button" tabindex="0" data-add-info="1">${t(hass, "chip_info")}</span>` : "";
+    return all.filter((sec) => this._open.has(sec.field)).map((sec) => this._sectionHtml(sec)).join("")
+      + (off.length || info ? `
+      <div class="section adds"><span class="adds-label">${t(hass, "add_entity")}</span>${off.map((sec) =>
+        `<label class="chip"><input type="checkbox" data-toggle="${sec.field}" /> ${t(hass, this._sectionLabelKey(sec))}</label>`).join("")}${info}</div>` : "");
+  }
+
+  _sectionLabelKey(section) {
+    return typeof section.labelKey === "function" ? section.labelKey(this._type) : section.labelKey;
+  }
+
   _sectionHtml(section) {
     const hass = this._l10n;
     const open = this._open.has(section.field);
@@ -1248,6 +1764,10 @@ class ApplianceCardEditor extends HTMLElement {
       this._root = this.shadowRoot;
     }
 
+    if (this._wizard) {
+      this._buildWizard(hass);
+      return;
+    }
     this._root.innerHTML = `
       <style>
         :host { font-size: 16px; }
@@ -1260,8 +1780,53 @@ class ApplianceCardEditor extends HTMLElement {
           background: var(--card-background-color, white); color: var(--primary-text-color, #1c1c1c);
           font-size: 1em; font-family: inherit;
         }
+        .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--divider-color, #ddd); margin: 4px 0 10px; overflow-x: auto; }
+        .tab { flex: 1 1 auto; min-width: 0; background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 4px; font: inherit; font-size: 0.9em; color: var(--secondary-text-color, #767676); cursor: pointer; white-space: nowrap; }
+        .tab.on { color: var(--primary-color, #03a9f4); border-bottom-color: var(--primary-color, #03a9f4); font-weight: 500; }
+        .tabpane:not(.on) { display: none; }
+        details.group.solo > summary { display: none; }
+        details.group.solo { border: none; padding: 0; margin: 0; background: none; }
+        .section h4.sub { grid-column: 1 / -1; margin: 4px 0 2px; font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--secondary-text-color, #767676); }
+        .lines-hint { font-size: 0.85em; color: var(--secondary-text-color, #767676); margin: 2px 0 6px; }
+        .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); column-gap: 14px; align-items: end; }
+        .grid2 > :not(.row), .grid2 > .row:has(input[type="range"]), .grid2 > .row:has(textarea), .grid2 > .row:has(.checks), .grid2 > .row:has(input[type="text"]) { grid-column: 1 / -1; }
+        .row.row-inline { flex-direction: row; justify-content: flex-start; margin: 4px 0; }
+        .grid2 > .row.row-inline { order: 3; align-self: start; }
+        .grid2 > .brk { order: 2; height: 0; }
+        .adds { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .adds-label { font-size: 0.95em; color: var(--secondary-text-color, #767676); margin-right: 2px; }
+        .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 1px solid var(--divider-color, #ccc); border-radius: 14px; cursor: pointer; font-size: 0.9em; color: var(--primary-text-color, #1c1c1c); }
+        .chip:hover { border-color: var(--primary-color, #03a9f4); }
+        .chip input { display: none; }
+        .chip::before { content: "+"; font-weight: 600; color: var(--primary-color, #03a9f4); }
         .row-inline { display: flex; align-items: center; gap: 8px; font-size: 1.05em; color: var(--primary-text-color, #1c1c1c); cursor: pointer; }
         .row-inline input { width: auto; }
+        .row-inline.checks { flex-wrap: wrap; gap: 4px 14px; }
+        .row-inline.checks label { display: flex; align-items: center; gap: 4px; }
+        .ph-bar { display: flex; gap: 6px; align-items: center; }
+        .ph-bar .ph-url { flex: 1; min-width: 0; }
+        .ph-btn { display: inline-flex; align-items: center; gap: 4px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--divider-color, #ccc);
+          background: var(--card-background-color, white); color: var(--primary-text-color, #1c1c1c); font: inherit; font-size: .95em; cursor: pointer; white-space: nowrap; }
+        .ph-btn ha-icon { --mdc-icon-size: 18px; }
+        .ph-msg:empty { display: none; }
+        .ph-msg { font-size: .9em; color: var(--secondary-text-color, #767676); margin: 4px 0; }
+        .ph-shape { width: 100%; padding: 8px 10px; margin-bottom: 8px; border-radius: 4px; border: 1px solid var(--divider-color, #ccc); background: var(--card-background-color, white); color: var(--primary-text-color, #1c1c1c); font: inherit; }
+        .ph-hint { font-size: .9em; color: var(--secondary-text-color, #767676); margin: 8px 0 4px; }
+        .ph-frame { position: relative; width: min(100%, 300px); aspect-ratio: 120 / 135; margin: 6px auto; overflow: hidden; border-radius: 10px;
+          background: repeating-conic-gradient(#8882 0% 25%, transparent 0% 50%) 0 0 / 16px 16px; touch-action: none; cursor: grab; user-select: none; }
+        .ph-frame.dragging { cursor: grabbing; }
+        .ph-frame .ph-img { position: absolute; max-width: none; pointer-events: none; }
+        .ph-area { position: absolute; box-sizing: border-box; border: 2px dashed #fff; outline: 1px solid rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55);
+          background: rgba(33, 150, 243, .12); cursor: move; }
+        .ph-area i { position: absolute; width: 16px; height: 16px; margin: -9px; border-radius: 50%; background: #fff; border: 1px solid rgba(0, 0, 0, .55); box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
+        .ph-area i[data-h="nw"] { left: 0; top: 0; cursor: nwse-resize; } .ph-area i[data-h="se"] { right: 0; bottom: 0; cursor: nwse-resize; }
+        .ph-area i[data-h="ne"] { right: 0; top: 0; cursor: nesw-resize; } .ph-area i[data-h="sw"] { left: 0; bottom: 0; cursor: nesw-resize; }
+        .ph-tools { display: flex; align-items: center; gap: 8px; width: min(100%, 300px); margin: 0 auto; color: var(--secondary-text-color, #767676); }
+        .ph-tools .ph-zoom { flex: 1; min-width: 60px; }
+        .ph-btn:disabled { opacity: .45; cursor: default; }
+        .ph-area.ph-round { border-radius: 50%; }
+        .ph-area b { position: absolute; right: 4px; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: rgba(0, 0, 0, .6); color: #fff;
+          font: 700 14px/18px sans-serif; text-align: center; cursor: pointer; }
         .picker-slot { margin: 6px 0; }
         .picker-slot input[type="text"], .picker-slot textarea {
           width: 100%; padding: 8px 10px; border-radius: 4px; box-sizing: border-box;
@@ -1309,7 +1874,11 @@ class ApplianceCardEditor extends HTMLElement {
         details.group[open] summary::before { content: "\u25be "; }
         details.group .section:last-child { padding-bottom: 10px; }
       </style>
-      <div class="section" style="border-bottom:none;">
+      <div class="tabs" role="tablist">${["device", "entities", "display", "actions", "advanced"].map((k) =>
+        `<button type="button" role="tab" class="tab${this._tab === k ? " on" : ""}" data-tab="${k}">${t(hass, { device: "tab_device", entities: "group_entities", display: "tab_display", actions: "tab_actions", advanced: "tab_advanced" }[k])}</button>`).join("")}</div>
+      <div class="tabpane${this._tab === "device" ? " on" : ""}" data-pane="device">
+      <div class="section grid2" style="border-bottom:none;"><div class="brk"></div>
+        <div class="picker-slot" data-slot="state_entity"></div>
         ${this._row("name", "name")}
         ${this._row("appliance_type", "appliance_type", {
           type: "select",
@@ -1370,6 +1939,10 @@ class ApplianceCardEditor extends HTMLElement {
           options: [
             { value: "fan", label: t(hass, "layout_fan_heater") },
             { value: "oil", label: t(hass, "layout_oil_radiator") },
+            { value: "convector", label: t(hass, "layout_convector") },
+            { value: "radiant", label: t(hass, "layout_radiant") },
+            { value: "inertia", label: t(hass, "layout_inertia") },
+            { value: "vertical", label: t(hass, "layout_vertical_heater") },
           ],
         }) : ""}
         ${this._type === "thermostat" ? this._row("section_thermostat_layout", "thermostat_layout", {
@@ -1415,8 +1988,10 @@ class ApplianceCardEditor extends HTMLElement {
           options: [
             { value: "pistol", label: t(hass, "layout_hd_pistol") },
             { value: "ring", label: t(hass, "layout_hd_ring") },
+            { value: "straightener", label: t(hass, "layout_hd_straightener") },
           ],
-        }) + this._row("hd_heat_threshold", "heat_threshold", { placeholder: String(HD_HEAT_W) }) : ""}
+        }) + (this._config.hair_dryer_layout === "straightener" ? this._row("straightener_ready_temperature", "straightener_ready_temperature", { placeholder: String(ST_READY_C) })
+          : this._row("hd_heat_threshold", "heat_threshold", { placeholder: String(HD_HEAT_W) })) : ""}
         ${this._type === "network" ? (() => {
           const layout = netLayoutOf(this._config, stateObj(hass, this._config.state_entity));
           return this._row("section_screen_layout", "network_layout", {
@@ -1425,6 +2000,9 @@ class ApplianceCardEditor extends HTMLElement {
           }) + (layout === "switch" ? this._row("net_ports_count", "switch_ports", {
             type: "select",
             options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(SWITCH_PORTS.map((v) => ({ value: String(v), label: String(v) }))),
+          }) : "") + (layout === "router" ? this._row("router_style", "router_style", {
+            type: "select",
+            options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(ROUTER_STYLES.map((v) => ({ value: v, label: t(hass, `router_style_${v}`) }))),
           }) : "") + (layout === "nas" ? this._row("net_bays", "bays", {
             type: "select",
             options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(NET_BAYS.map((v) => ({ value: String(v), label: String(v) }))),
@@ -1455,6 +2033,11 @@ class ApplianceCardEditor extends HTMLElement {
           type: "select",
           options: MAILBOX_COLORS_3D.map((v) => ({ value: v, label: t(hass, `mb_color_${v}`) })),
         }) : "") : ""}
+        ${this._type === "pool_pump" ? this._row("section_screen_layout", "pool_layout", { type: "select", value: this._config.pool_layout || "pump",
+          options: [{ value: "pump", label: t(hass, "layout_pool_pump") }, { value: "basin", label: t(hass, "layout_pool_basin") }] })
+          + (this._config.pool_layout === "basin" ? this._row("pool_spots", "spot_count", { type: "range", min: 1, max: 6, step: 1, default: 3 })
+            + this._row("pool_spots_random", "spot_random", { type: "checkbox" })
+            + this._row("pool_cover_submerged", "cover_submerged", { type: "checkbox" }) : "") : ""}
         ${this._type === "water_pump" ? this._row("section_screen_layout", "pump_layout", {
           type: "select",
           options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(PUMP_LAYOUTS.map((v) => ({ value: v, label: t(hass, `layout_pump_${v}`) }))),
@@ -1462,15 +2045,56 @@ class ApplianceCardEditor extends HTMLElement {
           type: "select",
           options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(CIRC_MODELS.map((v) => ({ value: v, label: v === "generic" ? t(hass, "circ_model_generic") : v === "dab" ? "DAB" : v[0].toUpperCase() + v.slice(1) }))),
         }) : "") : ""}
-        ${[["irrigation", "irrigation_layout", IRRIGATION_LAYOUTS, "irr"], ["litter_box", "litter_layout", LITTER_LAYOUTS, "lit"], ["detector", "detector_layout", DETECTOR_LAYOUTS, "det"], ["pellet_grill", "grill_layout", GRILL_LAYOUTS, "pg"], ["speaker", "speaker_layout", SPEAKER_LAYOUTS, "spk"], ["console", "console_layout", CONSOLE_LAYOUTS, "con"], ["streamer", "streamer_layout", STREAMER_LAYOUTS, "str"], ["climate_sensor", "climate_sensor_layout", THS_LAYOUTS, "ths"], ["cover", "cover_layout", COVER_LAYOUTS, "cov"], ["fingerbot", "fingerbot_layout", FINGERBOT_LAYOUTS, "fb"], ["valve", "valve_layout", VALVE_LAYOUTS, "vlv"], ["drying_rack", "rack_layout", RACK_LAYOUTS, "rack"], ["food_processor", "food_layout", FP_LAYOUTS, "fp"]]
+        ${[["blood_pressure", "bp_layout", BP_LAYOUTS, "bp"], ["heated_blanket", "blanket_layout", BLANKET_LAYOUTS, "hb"], ["gas_cylinder", "gas_layout", GAS_LAYOUTS, "gas"], ["bbq_thermometer", "bbq_layout", BBQ_LAYOUTS, "bbq"], ["frozen_treat", "frozen_layout", FT_LAYOUTS, "ft"], ["irrigation", "irrigation_layout", IRRIGATION_LAYOUTS, "irr"], ["litter_box", "litter_layout", LITTER_LAYOUTS, "lit"], ["detector", "detector_layout", DETECTOR_LAYOUTS, "det"], ["pellet_grill", "grill_layout", GRILL_LAYOUTS, "pg"], ["speaker", "speaker_layout", SPEAKER_LAYOUTS, "spk"], ["console", "console_layout", CONSOLE_LAYOUTS, "con"], ["streamer", "streamer_layout", STREAMER_LAYOUTS, "str"], ["climate_sensor", "climate_sensor_layout", THS_LAYOUTS, "ths"], ["cover", "cover_layout", COVER_LAYOUTS, "cov"], ["fingerbot", "fingerbot_layout", FINGERBOT_LAYOUTS, "fb"], ["valve", "valve_layout", VALVE_LAYOUTS, "vlv"], ["drying_rack", "rack_layout", RACK_LAYOUTS, "rack"], ["power_strip", "strip_layout", STRIP_LAYOUTS, "strip"], ["water_dispenser", "water_dispenser_layout", WD_LAYOUTS, "wd"], ["food_processor", "food_layout", FP_LAYOUTS, "fp"], ["workshop_tool", "tool_layout", TOOL_LAYOUTS, "tool"]]
           .filter(([ty]) => this._type === ty).map(([, f, list, p]) => this._row("section_screen_layout", f, { type: "select",
-            options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(list.map((v) => ({ value: v, label: t(hass, `layout_${p}_${v}`) }))) })).join("")}
+            options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(list.map((v) => ({ value: v, label: p === "ft" ? FT_LAYOUT_NAMES[v] : t(hass, `layout_${p}_${v}`) }))) })).join("")}
+        ${this._type === "bbq_thermometer" ? this._row("bbq_controls", "bbq_controls", { type: "checkbox", defaultOn: true }) : ""}
+        ${this._type === "foot_massager" ? this._row("fm_duration_fixed", "massage_duration", { placeholder: "15" }) : ""}
+        ${this._type === "heated_blanket" ? this._row("hb_color", "blanket_color", {
+          type: "select",
+          options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(Object.keys(BLANKET_COLORS).map((v) => ({ value: v, label: t(hass, `hb_c_${v}`) }))),
+        }) + this._row("hb_controls", "blanket_controls", { type: "checkbox", defaultOn: true }) : ""}
+        ${this._type === "gas_cylinder" ? this._row("gas_color", "gas_color", {
+          type: "select",
+          options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(Object.keys(GAS_COLORS).map((v) => ({ value: v, label: t(hass, `gas_c_${v}`) }))),
+        }) + this._row("gas_capacity", "gas_capacity", { placeholder: String(parseFloat(gasLayoutOf(this._config, stateObj(hass, this._config.state_entity)))) })
+          + this._row("gas_low", "gas_low", { placeholder: String(GAS_LOW) }) + this._row("gas_critical", "gas_critical", { placeholder: String(GAS_CRITICAL) }) : ""}
+        ${this._type === "frozen_treat" ? this._row("ft_flavor", "frozen_flavor", { type: "select", value: this._config.frozen_flavor || "vanilla", options: Object.keys(FT_FLAVORS).map((v) => ({ value: v, label: t(hass, `ft_fl_${v}`) })) }) : ""}
         ${this._type === "detector" && DETECTOR_MODELS[detectorLayoutOf(this._config, stateObj(hass, this._config.state_entity))] ? this._row("det_model", "detector_model", {
           type: "select",
           value: this._config.detector_model || "auto",
           options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(DETECTOR_MODELS[detectorLayoutOf(this._config, stateObj(hass, this._config.state_entity))]
-            .map((v) => ({ value: v, label: { sonoff: "Sonoff", aqara: "Aqara", hue: "Philips Hue", tuya: "Tuya", ring: "Ring", ajax: "Ajax" }[v] }))),
+            .map((v) => ({ value: v, label: { sonoff: "Sonoff", aqara: "Aqara", hue: "Philips Hue", thirdreality: "Third Reality", ikea: "IKEA", tuya: "Tuya", ring: "Ring", ajax: "Ajax" }[v] }))),
         }) : ""}
+        ${this._type === "detector" && detectorLayoutOf(this._config, stateObj(hass, this._config.state_entity)) === "door" ? this._row("det_door_style", "door_style", {
+          type: "select",
+          value: this._config.door_style || "wood",
+          options: DOOR_STYLES.map((v) => ({ value: v, label: t(hass, `door_style_${v}`) })),
+        }) + (["gate", "sliding_gate"].includes(doorStyleOf(this._config)) ? (doorStyleOf(this._config) === "gate" ? this._row("det_gate_leaves", "gate_leaves", {
+          type: "select",
+          value: String(gateLeavesOf(this._config)),
+          options: [{ value: "1", label: t(hass, "gate_leaves_1") }, { value: "2", label: t(hass, "gate_leaves_2") }],
+        }) : "") + this._row("det_gate_side", "gate_side", {
+          type: "select",
+          value: gateSideOf(this._config),
+          options: [{ value: "left", label: t(hass, "gate_side_left") }, { value: "right", label: t(hass, "gate_side_right") }],
+        }) : "") + this._row("det_window_style", "window_style", {
+          type: "select",
+          value: this._config.window_style || "auto",
+          options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(WINDOW_STYLES.map((v) => ({ value: v, label: t(hass, `window_style_${v}`) }))),
+        }) + this._row("det_frame_color", "frame_color", {
+          type: "select",
+          value: this._config.frame_color || "auto",
+          options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(FRAME_COLORS.map((v) => ({ value: v, label: t(hass, `frame_${v}`) }))),
+        }) + (photoUrlOf(this._config.illustration_image) ? this._row("det_photo_contact", "photo_contact", {
+          type: "select",
+          value: photoContactOf(this._config) || "none",
+          options: ["none", ...PHOTO_CONTACT_SIDES].map((v) => ({ value: v, label: t(hass, `photo_pos_${v}`) })),
+        }) + (this._config.vibration_entity ? this._row("det_photo_vibration", "photo_vibration", {
+          type: "select",
+          value: photoVibrationOf(this._config) || "none",
+          options: ["none", ...PHOTO_CORNERS].map((v) => ({ value: v, label: t(hass, `photo_pos_${v}`) })),
+        }) : "") : "") : ""}
         ${this._type === "irrigation" && irrigationLayoutOf(this._config, stateObj(hass, this._config.state_entity)) === "tap" ? this._row("irr_model", "tap_model", {
           type: "select",
           options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(TAP_MODELS.map((v) => ({ value: v, label: t(hass, `irr_model_${v}`) }))),
@@ -1494,25 +2118,66 @@ class ApplianceCardEditor extends HTMLElement {
           type: "select",
           options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(VALVE_HANDLE_COLORS.map((v) => ({ value: v, label: t(hass, `vlv_h_${v}`) }))),
         }) : ""}
+        ${this._type === "power_strip" && stripLayoutOf(this._config, stateObj(hass, this._config.state_entity)) !== "plug" ? this._row("strip_orientation", "strip_orientation", {
+          type: "select",
+          value: STRIP_ORIENTATIONS.includes(this._config.strip_orientation) ? this._config.strip_orientation : "vertical",
+          options: STRIP_ORIENTATIONS.map((v) => ({ value: v, label: t(hass, `strip_or_${v}`) })),
+        }) : ""}
         ${this._type === "cover" ? this._row("cover_color", "cover_color", {
           type: "select",
           options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(Object.keys(COVER_COLORS).map((v) => ({ value: v, label: t(hass, `cov_c_${v}`) }))),
-        }) + (["blind", "awning"].includes(coverLayoutOf(this._config, stateObj(this._hass, this._config.state_entity))) ? this._row("fabric_color", "fabric_color", {
+        }) + (coverLayoutOf(this._config, stateObj(this._hass, this._config.state_entity)) === "curtain" ? this._row("curtain_opening", "curtain_opening", {
+          type: "select",
+          value: curtainOpeningOf(this._config),
+          options: CURTAIN_OPENINGS.map((v) => ({ value: v, label: t(hass, `curtain_${v}`) })),
+        }) : "") + (["blind", "awning", "curtain", "bed", "recliner"].includes(coverLayoutOf(this._config, stateObj(this._hass, this._config.state_entity))) ? this._row("fabric_color", "fabric_color", {
           type: "select",
           options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(Object.keys(FABRIC_COLORS).map((v) => ({ value: v, label: t(hass, `cov_f_${v}`) }))),
-        }) : "") + (coverLayoutOf(this._config, stateObj(this._hass, this._config.state_entity)) === "awning" ? this._row("fabric_stripes", "fabric_stripes", { type: "checkbox", defaultOn: true }) : "") : ""}
+        }) : "") + (coverLayoutOf(this._config, stateObj(this._hass, this._config.state_entity)) === "awning" ? this._row("fabric_stripes", "fabric_stripes", { type: "checkbox", defaultOn: true }) : "") + this._row("cover_wall", "cover_wall", { type: "checkbox", defaultOn: true }) + (coverLayoutOf(this._config, stateObj(this._hass, this._config.state_entity)) !== "pergola" ? this._row("cover_drag", "cover_drag", { type: "checkbox", defaultOn: true }) : "") : ""}
         ${this._type === "climate_sensor" && /^co2_netatmo/.test(thsLayoutOf(this._config, stateObj(this._hass, this._config.state_entity))) ? this._row("netatmo_color", "netatmo_color", {
           type: "select",
           options: Object.keys(NETATMO_COLORS).map((v) => ({ value: v, label: t(hass, `ntm_${v}`) })),
         }) : ""}
+        ${this._type === "console" && /^(arcade_|pincab$)/.test(consoleLayoutOf(this._config, stateObj(hass, this._config.state_entity))) ? [["arcade_color", Object.keys(ARC_COLORS)], ["arcade_p1_color", Object.keys(ARC_BUTTONS)], ["arcade_p2_color", Object.keys(ARC_BUTTONS)]].slice(0, consoleLayoutOf(this._config, stateObj(hass, this._config.state_entity)) === "pincab" ? 1 : 3).map(([f, list]) => this._row(f, f, {
+          type: "select",
+          options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(list.map((v) => ({ value: v, label: t(hass, `color_${v}`) }))),
+        })).join("") : ""}
         ${this._type === "speaker" ? this._row("speaker_color", "speaker_color", {
           type: "select",
           options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(SPK_COLORS.map((v) => ({ value: v, label: t(hass, `color_${v}`) }))),
+        }) + (SPEAKER_BARS.includes(speakerLayoutOf(this._config, stateObj(hass, this._config.state_entity))) ? this._row("soundbar_tv", "soundbar_tv", { type: "checkbox", defaultOn: true }) + this._row("soundbar_sub", "soundbar_sub", { type: "checkbox" }) : "") : ""}
+        ${this._type === "workshop_tool" && toolLayoutOf(this._config, stateObj(hass, this._config.state_entity)) === "compressor" ? this._row("tank_color", "tank_color", {
+          type: "select",
+          value: TANK_COLORS[this._config.tank_color] ? this._config.tank_color : "red",
+          options: Object.keys(TANK_COLORS).map((v) => ({ value: v, label: t(hass, colorKey(v)) })),
+        }) : ""}
+        ${this._type === "canister_vacuum" ? this._row("vacuum_color", "vacuum_color", {
+          type: "select",
+          value: VACUUM_COLORS[this._config.vacuum_color] ? this._config.vacuum_color : "red",
+          options: Object.keys(VACUUM_COLORS).map((v) => ({ value: v, label: t(hass, colorKey(v)) })),
+        }) : ""}
+        ${this._type === "food_processor" && fpLayoutOf(this._config, stateObj(hass, this._config.state_entity)) === "tm6" ? this._row("thermomix_color", "thermomix_color", {
+          type: "select",
+          value: this._config.thermomix_color === "black" ? "black" : "white",
+          options: ["white", "black"].map((v) => ({ value: v, label: t(hass, colorKey(v)) })),
         }) : ""}
         ${this._type === "mobility" ? this._row("section_screen_layout", "mobility_layout", {
           type: "select",
           options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(MOBILITY_LAYOUTS.map((v) => ({ value: v, label: t(hass, `layout_mob_${v}`) }))),
         }) : ""}
+        ${this._type === "mobility" && mobilityLayoutOf(this._config, (hass && hass.states ? stateObj(hass, this._config.state_entity) : null)) === "charger" ? this._row("charger_target", "charger_target", {
+          type: "select",
+          value: chargerTargetOf(this._config, (hass && hass.states ? stateObj(hass, this._config.state_entity) : null)),
+          options: CHARGER_TARGETS.map((v) => ({ value: v, label: t(hass, `chg_target_${v}`) })),
+        }) + (chargerTargetOf(this._config, (hass && hass.states ? stateObj(hass, this._config.state_entity) : null)) === "tool" ? this._row("battery_color", "battery_color", {
+          type: "select",
+          value: TOOL_PACK_COLORS[this._config.battery_color] ? this._config.battery_color : "teal",
+          options: Object.keys(TOOL_PACK_COLORS).map((v) => ({ value: v, label: t(hass, colorKey(v)) })),
+        }) : "") + (["motorcycle", "car", "van"].includes(chargerTargetOf(this._config, (hass && hass.states ? stateObj(hass, this._config.state_entity) : null))) ? this._row("vehicle_color", "vehicle_color", {
+          type: "select",
+          value: VEHICLE_COLOR_NAMES.includes(this._config.vehicle_color) ? this._config.vehicle_color : "auto",
+          options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(VEHICLE_COLOR_NAMES.map((v) => ({ value: v, label: t(hass, v === "red" ? "vlv_h_red" : `color_${v}`) }))),
+        }) : "") + (chargerTargetOf(this._config, (hass && hass.states ? stateObj(hass, this._config.state_entity) : null)) === "tool" ? "" : this._row("charger_modes", "charger_modes", { type: "checks", options: CHARGER_MODES.map((v) => ({ value: v, label: t(hass, `chg_mode_${v}`) })) })) : ""}
         ${this._type === "floor_heating" ? this._row("section_screen_layout", "floor_layout", {
           type: "select",
           options: FLOOR_LAYOUTS.map((v) => ({ value: v, label: t(hass, `layout_floor_${v}`) })),
@@ -1543,11 +2208,29 @@ class ApplianceCardEditor extends HTMLElement {
           + this._row("wood_scale", "temperature_scale", { placeholder: "1" }) : ""}
         ${this._type === "lamp" ? this._row("section_screen_layout", "lamp_layout", {
           type: "select",
-          options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(LAMP_LAYOUTS.map((v) => ({ value: v, label: t(hass, `layout_lamp_${v}`) }))),
+          options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(LAMP_LAYOUTS.map((v) => ({ value: v, label: HUE_NAMES[v] || t(hass, `layout_lamp_${v}`) }))),
         }) + (LAMP_SPOT_ROWS.includes(lampLayoutOf(this._config, stateObj(hass, this._config.state_entity))) ? this._row("lamp_spots", "spots", {
           type: "select",
           options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(LAMP_SPOTS.map((v) => ({ value: String(v), label: String(v) }))),
-        }) : "") + this._row("show_toggle", "show_toggle", { type: "checkbox", defaultOn: true }) : ""}
+        }) : "") + (["stair", "stair_under"].includes(lampLayoutOf(this._config, stateObj(hass, this._config.state_entity))) ? this._row("stair_material", "stair_material", {
+          type: "select",
+          options: STAIR_MATERIAL_NAMES.map((v) => ({ value: v, label: t(hass, `stair_mat_${v}`) })),
+        }) + this._row("stair_wall", "stair_wall", { type: "checkbox", defaultOn: true }) : "") + (lampLayoutOf(this._config, stateObj(hass, this._config.state_entity)) === "strip_sofa" ? this._row("sofa_color", "sofa_color", {
+          type: "select",
+          value: SOFA_COLOR_NAMES.includes(this._config.sofa_color) ? this._config.sofa_color : "grey",
+          options: SOFA_COLOR_NAMES.map((v) => ({ value: v, label: t(hass, `cov_c_${v}`) })),
+        }) : "") + (lampLayoutOf(this._config, stateObj(hass, this._config.state_entity)) === "pendant" ? this._row("shade_color", "shade_color", {
+          type: "select",
+          value: SHADE_COLORS[this._config.shade_color] ? this._config.shade_color : "green",
+          options: Object.keys(SHADE_COLORS).map((v) => ({ value: v, label: t(hass, colorKey(v)) })),
+        }) : "") + (HUE_FINISHES[lampLayoutOf(this._config, stateObj(hass, this._config.state_entity))] ? this._row("fingerbot_color", "shade_color", {
+          type: "select",
+          value: hueFinishOf(lampLayoutOf(this._config, stateObj(hass, this._config.state_entity)), this._config.shade_color),
+          options: HUE_FINISHES[lampLayoutOf(this._config, stateObj(hass, this._config.state_entity))].map((v) => ({ value: v, label: t(hass, colorKey(v)) })),
+        }) : "") + (lampLayoutOf(this._config, stateObj(hass, this._config.state_entity)) === "barrel_bar" ? this._row("curtain_color", "curtain_color", {
+          type: "select",
+          options: CURTAIN_COLORS.map((v) => ({ value: v, label: t(hass, `color_${v}`) })),
+        }) : "") + this._row("light_color", "light_color", { type: "color", default: "#ffc878" }) + this._row("show_toggle", "show_toggle", { type: "checkbox", defaultOn: true }) : ""}
         ${this._type === "robot" ? (() => {
           const layout = robotLayoutOf(this._config, stateObj(hass, this._config.state_entity));
           return this._row("section_screen_layout", "robot_layout", {
@@ -1556,7 +2239,10 @@ class ApplianceCardEditor extends HTMLElement {
           }) + (layout === "pool" ? this._row("robot_winter", "robot_winter", { type: "checkbox" }) : "") + (layout === "mower" ? this._row("mower_style", "mower_style", {
                 type: "select",
                 options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(MOWER_STYLES.map((v) => ({ value: v, label: t(hass, `mower_${v}`) }))),
-              }) + this._row("robot_winter", "robot_winter", { type: "checkbox" }) + this._row("robot_shelter", "robot_shelter", { type: "checkbox" })
+              }) + (mowerStyleOf(this._config, stateObj(hass, this._config.state_entity)) === "classic" ? this._row("mower_color", "mower_color", {
+                type: "select",
+                options: [{ value: "auto", label: t(hass, "unit_auto") }].concat(Object.keys(MOWER_COLORS).map((v) => ({ value: v, label: t(hass, colorKey(v)) }))),
+              }) : "") + this._row("robot_winter", "robot_winter", { type: "checkbox" }) + this._row("robot_shelter", "robot_shelter", { type: "checkbox" })
               + (this._config.robot_shelter ? this._row("robot_shelter_style", "robot_shelter_style", {
                 type: "select",
                 options: SHELTER_STYLES.map((v) => ({ value: v, label: t(hass, `shelter_${v}`) })),
@@ -1595,6 +2281,8 @@ class ApplianceCardEditor extends HTMLElement {
             { value: "ring", label: t(hass, "layout_purifier_ring") },
             { value: "ring_heat", label: t(hass, "layout_purifier_ring_heat") },
             { value: "ring_humidify", label: t(hass, "layout_purifier_ring_humidify") },
+            { value: "cone", label: t(hass, "layout_purifier_cone") },
+            { value: "dome", label: t(hass, "layout_purifier_dome") },
             { value: "ring_desk", label: t(hass, "layout_purifier_ring_desk") },
             { value: "ring_heater", label: t(hass, "layout_purifier_ring_heater") },
             { value: "ring_tower", label: t(hass, "layout_purifier_ring_tower") },
@@ -1647,85 +2335,23 @@ class ApplianceCardEditor extends HTMLElement {
           options: ["random", ...PRINT_PARTS].map((v) => ({ value: v, label: t(hass, v === "random" ? "img_random" : `part_${v}`) })),
         }) : ""}
       </div>
-      <details class="group" data-panel="general" ${this._panelOpen.general ? "open" : ""}>
-        <summary>${t(hass, "group_general")}</summary>
-        <div class="section">
-          ${this._row("language", "language", {
-            type: "select",
-            options: [{ value: "auto", label: t(hass, "language_auto") }].concat(
-              Object.keys(LANGUAGE_NAMES).map((code) => ({ value: code, label: LANGUAGE_NAMES[code] }))
-            ),
-          })}
-          ${CYCLE_TYPES.includes(this._type) ? this._row("done_alert", "done_alert", { type: "checkbox" }) : ""}
-          ${this._row("state_show_raw", "state_show_raw", { type: "checkbox" })}
-          ${caps(this._type).readOnly && !this._config.toggle_entity ? "" : this._row("controls_activation", "controls_activation", {
-            type: "select",
-            value: activationOf(this._config.controls_activation),
-            options: ["tap", "confirm", "hold", "off"].map((v) => ({ value: v, label: t(hass, `activation_${v}`) })),
-          })}
-          ${caps(this._type).cycle ? this._row("controls_always", "controls_always", { type: "checkbox" }) : ""}
-          ${caps(this._type).light && this._config.light_entity ? this._row("show_light_button", "show_light_button", { type: "checkbox", defaultOn: true }) : ""}
-          ${this._row("illustration_tap_action", "illustration_tap_action", {
-            type: "select",
-            value: (illustrationTapOf(this._config) || {}).action || "default",
-            options: [["default", "pic_tap_default"], ["toggle", "pic_tap_toggle"], ["more-info", "pic_tap_more"], ["none", "pic_tap_none"]].map(([v, k]) => ({ value: v, label: t(hass, k) })),
-          })}
-          ${caps(this._type).readOnly && !this._config.toggle_entity ? "" : this._row("show_unavailable_controls", "show_unavailable_controls", { type: "checkbox" })}
-          ${LAST_CYCLE_TYPES.includes(this._type) ? this._row("show_last_cycle", "show_last_cycle", { type: "checkbox" }) : ""}
-          ${LAST_CYCLE_TYPES.includes(this._type) ? this._row("show_elapsed", "show_elapsed", { type: "checkbox" }) : ""}
-          ${["solar", "home_battery"].includes(this._type) ? "" : this._row("show_today", "show_today", { type: "checkbox" })}
-          ${this._row("show_history", "show_history", { type: "checkbox" })}
-        </div>
-        <div class="section">
-          <div class="picker-slot" data-slot="state_entity"></div>
-          ${this._plug() ? "" : `<div class="picker-slot" data-slot="__state_map"></div>`}
-        </div>
-        ${this._sections().map((s) => this._sectionHtml(s)).join("")}
+      </div>
+      <div class="tabpane${this._tab === "entities" ? " on" : ""}" data-pane="entities">
+      <details class="group solo" data-panel="general" open>
+        <summary>${t(hass, "group_entities")}</summary>
+        ${this._sectionsHtml()}
       </details>
-      <details class="group" data-panel="appearance" ${this._panelOpen.appearance ? "open" : ""}>
-        <summary>${t(hass, "group_appearance")}</summary>
-        <div class="section">
-          ${this._row("illustration_color", "illustration_color", {
-            type: "select",
-            options: [{ value: "auto", label: t(hass, "color_auto") }].concat(
-              Object.keys(BODY_COLORS).map((k) => ({ value: k, label: t(hass, `color_${k}`) }))
-            ),
-          })}
-          ${this._row("compact_mode", "compact", {
-            type: "select",
-            value: compactModeOf(this._config.compact) || "off",
-            options: [
-              { value: "off", label: t(hass, "compact_off") },
-              { value: "hide", label: t(hass, "compact_hide") },
-              { value: "side", label: t(hass, "compact_side") },
-            ],
-          })}
-          ${compactModeOf(this._config.compact) === "side" ? this._row("compact_lines", "compact_lines", {
-            type: "select",
-            value: ["beside", "toggle"].includes(this._config.compact_lines) ? this._config.compact_lines : "below",
-            options: ["below", "beside", "toggle"].map((v) => ({ value: v, label: t(hass, `lines_${v}`) })),
-          }) : ""}
-          ${this._row("illustration_size", "illustration_size", {
-            type: "range", min: 0.3, max: 1.6, step: 0.05, default: 1,
-            value: this._config.illustration_size === undefined ? "" : illustrationSizeOf(this._config.illustration_size),
-          })}
-          ${this._row("illustration_backdrop", "illustration_backdrop", {
-            type: "select",
-            value: illustrationBackdropOf(this._config.illustration_backdrop) || "none",
-            options: ["none", "neutral", "state"].map((v) => ({ value: v, label: t(hass, `backdrop_${v}`) })),
-          })}
-          ${this._row("font_scale", "font_scale", {
-            type: "range", min: 0.7, max: 1.4, step: 0.05, default: 1,
-            value: this._config.font_scale === undefined ? "" : fontScaleOf(this._config.font_scale),
-          })}
-          ${this._row("show_name", "show_name", { type: "checkbox", defaultOn: true })}
-          ${this._row("show_state", "show_state", { type: "checkbox", defaultOn: true })}
-          ${this._row("transparent", "transparent", { type: "checkbox" })}
-          ${this._row("values_right", "values_right", { type: "checkbox" })}
-          ${this._row("fill_height", "fill_height", { type: "checkbox" })}
-          ${this._row("illustration_frame", "illustration_frame", { type: "checkbox" })}
-        </div>
-      </details>
+      ${drawn.length ? `
+      <details class="group" data-panel="order" ${this._panelOpen.order ? "open" : ""}>
+        <summary>${t(hass, "section_lines_shown")}</summary>
+        <div class="lines-hint">${t(hass, "lines_shown_hint")}</div>
+        ${drawn.map((l, i) => `
+          <div class="section info-row" draggable="true" data-line-index="${i}">
+            <div class="info-row-handle" title="${t(hass, "info_drag")}">\u283f</div>
+            <div class="info-row-fields"><div class="order-line${l.hidden ? " off" : ""}">${esc(l.label)}</div></div>
+            <div class="line-eye" role="button" tabindex="0" data-line-hide="${esc(l.key)}" title="${esc(t(hass, l.hidden ? "line_show" : "line_hide"))}" aria-pressed="${!l.hidden}"><ha-icon icon="${l.hidden ? "mdi:eye-off-outline" : "mdi:eye-outline"}"></ha-icon></div>
+          </div>`).join("")}
+      </details>` : ""}
       ${caps(this._type).zones && !this._plug() ? `
       <details class="group" data-panel="zones" ${this._panelOpen.zones ? "open" : ""}>
         <summary>${t(hass, "section_zones")}</summary>
@@ -1745,6 +2371,26 @@ class ApplianceCardEditor extends HTMLElement {
             <div class="picker-slot" data-slot="__zone_name_${i}"></div>
           </div>`).join("")}
       </details>` : ""}
+      ${this._type === "power_strip" ? `
+      <details class="group" data-panel="outlets" ${this._panelOpen.outlets ? "open" : ""}>
+        <summary>${t(hass, "section_outlets")}</summary>
+        <div class="section">
+          <div class="row">
+            <label>${t(hass, "outlets_count")}</label>
+            <select data-role="outlet-count-select">
+              ${Array.from({ length: STRIP_MAX }, (_, n) => n + 1).map((n) => `<option value="${n}" ${n === this._outletCount ? "selected" : ""}>${n}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        ${Array.from({ length: this._outletCount }, (_, i) => `
+          <div class="section">
+            <h4>${t(hass, "outlet")} ${i + 1}</h4>
+            <div class="picker-slot" data-slot="__outlet_entity_${i}"></div>
+            <div class="picker-slot" data-slot="__outlet_power_${i}"></div>
+            <div class="picker-slot" data-slot="__outlet_name_${i}"></div>
+          </div>`).join("")}
+      </details>` : ""}
+      ${this._infoCount ? `
       <details class="group" data-panel="info" ${this._panelOpen.info ? "open" : ""}>
         <summary>${t(hass, "section_info")}</summary>
         <div class="section">
@@ -1767,21 +2413,120 @@ class ApplianceCardEditor extends HTMLElement {
             </div>
           </div>`).join("")}
       </details>
-      ${ENTITY_LISTS.filter((list) => (!this._plug() || list.panel !== "alerts") && (!list.types || list.types.includes(this._type)) && (!list.when || list.when(this._config))).map((list) => this._listPanel(list)).join("")}
-      ${drawn.length > 1 ? `
-      <details class="group" data-panel="order" ${this._panelOpen.order ? "open" : ""}>
-        <summary>${t(hass, "section_lines_order")}</summary>
-        ${drawn.map((l, i) => `
-          <div class="section info-row" draggable="true" data-line-index="${i}">
-            <div class="info-row-handle" title="${t(hass, "info_drag")}">\u283f</div>
-            <div class="info-row-fields"><div class="order-line${l.hidden ? " off" : ""}">${esc(l.label)}</div></div>
-            <div class="line-eye" role="button" tabindex="0" data-line-hide="${esc(l.key)}" title="${esc(t(hass, l.hidden ? "line_show" : "line_hide"))}" aria-pressed="${!l.hidden}"><ha-icon icon="${l.hidden ? "mdi:eye-off-outline" : "mdi:eye-outline"}"></ha-icon></div>
-          </div>`).join("")}
-      </details>` : ""}
+      ` : ""}
+      ${ENTITY_LISTS.filter((list) => list.panel !== "corners" && (!this._plug() || list.panel !== "alerts") && (!list.types || list.types.includes(this._type)) && (!list.when || list.when(this._config))).map((list) => this._listPanel(list)).join("")}
+      </div>
+      <div class="tabpane${this._tab === "display" ? " on" : ""}" data-pane="display">
+      <details class="group solo" data-panel="appearance" open>
+        <summary>${t(hass, "group_appearance")}</summary>
+        <div class="section grid2"><div class="brk"></div>
+          <h4 class="sub">${t(hass, "sub_drawing")}</h4>
+          ${this._row("illustration_color", "illustration_color", {
+            type: "select",
+            options: [{ value: "auto", label: t(hass, "color_auto") }].concat(
+              Object.keys(BODY_COLORS).map((k) => ({ value: k, label: t(hass, `color_${k}`) }))
+            ),
+          })}
+          ${this._row("illustration_backdrop", "illustration_backdrop", {
+            type: "select",
+            value: illustrationBackdropOf(this._config.illustration_backdrop) || "none",
+            options: ["none", "neutral", "state"].map((v) => ({ value: v, label: t(hass, `backdrop_${v}`) })),
+          })}
+          ${this._row("illustration_size", "illustration_size", {
+            type: "range", min: 0.3, max: 1.6, step: 0.05, default: 1,
+            value: this._config.illustration_size === undefined ? "" : illustrationSizeOf(this._config.illustration_size),
+          })}
+          ${this._row("animations", "animations", { type: "checkbox", defaultOn: true })}
+          ${PHOTO_TYPES.includes(this._type) ? `<div class="picker-slot ph-slot" data-slot="__photo"></div>` : ""}
+        </div>
+        <div class="section grid2"><div class="brk"></div>
+          <h4 class="sub">${t(hass, "sub_text")}</h4>
+          ${this._row("font_scale", "font_scale", {
+            type: "range", min: 0.7, max: 1.4, step: 0.05, default: 1,
+            value: this._config.font_scale === undefined ? "" : fontScaleOf(this._config.font_scale),
+          })}
+          ${tempPrecisionInAppearance(this._type) ? this._row("temperature_decimals", "temperature_decimals", {
+            type: "select",
+            options: [
+              { value: "0", label: t(hass, "precision_0") },
+              { value: "1", label: t(hass, "precision_1") },
+              { value: "auto", label: t(hass, "precision_auto") },
+            ],
+          }) : ""}
+          ${this._row("show_name", "show_name", { type: "checkbox", defaultOn: true })}
+          ${this._row("show_state", "show_state", { type: "checkbox", defaultOn: true })}
+          ${this._row("show_lines", "show_lines", { type: "checkbox", defaultOn: true })}
+          ${this._row("show_state_duration", "show_state_duration", { type: "checkbox" })}
+          ${this._row("values_right", "values_right", { type: "checkbox" })}
+          ${this._row("lines_layout", "lines_layout", {
+            type: "select",
+            value: LINES_LAYOUTS.includes(this._config.lines_layout) ? this._config.lines_layout : "list",
+            options: LINES_LAYOUTS.map((v) => ({ value: v, label: t(hass, `lines_${v}`) })),
+          })}
+          ${["solar", "home_battery"].includes(this._type) ? "" : this._row("show_today", "show_today", { type: "checkbox" })}
+          ${this._row("show_history", "show_history", { type: "checkbox" })}
+          ${LAST_CYCLE_TYPES.includes(this._type) ? this._row("show_last_cycle", "show_last_cycle", { type: "checkbox" }) : ""}
+          ${LAST_CYCLE_TYPES.includes(this._type) ? this._row("show_elapsed", "show_elapsed", { type: "checkbox" }) : ""}
+          ${CYCLE_TYPES.includes(this._type) ? this._row("done_alert", "done_alert", { type: "checkbox" }) : ""}
+        </div>
+        <div class="section grid2"><div class="brk"></div>
+          <h4 class="sub">${t(hass, "sub_layout")}</h4>
+          ${this._row("compact_mode", "compact", {
+            type: "select",
+            value: compactModeOf(this._config.compact) || "off",
+            options: [
+              { value: "off", label: t(hass, "compact_off") },
+              { value: "hide", label: t(hass, "compact_hide") },
+              { value: "side", label: t(hass, "compact_side") },
+            ],
+          })}
+          ${compactModeOf(this._config.compact) === "side" ? this._row("compact_lines", "compact_lines", {
+            type: "select",
+            value: ["beside", "toggle"].includes(this._config.compact_lines) ? this._config.compact_lines : "below",
+            options: ["below", "beside", "toggle"].map((v) => ({ value: v, label: t(hass, `lines_${v}`) })),
+          }) : ""}
+          ${this._row("transparent", "transparent", { type: "checkbox" })}
+          ${this._row("fill_height", "fill_height", { type: "checkbox" })}
+          ${this._row("illustration_frame", "illustration_frame", { type: "checkbox" })}
+        </div>
+      </details>
+      </div>
+      <div class="tabpane${this._tab === "actions" ? " on" : ""}" data-pane="actions">
+        <div class="section grid2"><div class="brk"></div>
+          ${this._row("show_controls", "show_controls", { type: "checkbox", defaultOn: true })}
+          ${caps(this._type).readOnly && !this._config.toggle_entity ? "" : this._row("controls_activation", "controls_activation", {
+            type: "select",
+            value: activationOf(this._config.controls_activation),
+            options: ["tap", "confirm", "hold", "off"].map((v) => ({ value: v, label: t(hass, `activation_${v}`) })),
+          })}
+          ${this._row("illustration_tap_action", "illustration_tap_action", {
+            type: "select",
+            value: (illustrationTapOf(this._config) || {}).action || "default",
+            options: [["default", "pic_tap_default"], ["toggle", "pic_tap_toggle"], ["more-info", "pic_tap_more"], ["none", "pic_tap_none"]].map(([v, k]) => ({ value: v, label: t(hass, k) })),
+          })}
+          ${caps(this._type).cycle ? this._row("controls_always", "controls_always", { type: "checkbox" }) : ""}
+          ${caps(this._type).light && this._config.light_entity ? this._row("show_light_button", "show_light_button", { type: "checkbox", defaultOn: true }) : ""}
+          ${caps(this._type).readOnly && !this._config.toggle_entity ? "" : this._row("show_unavailable_controls", "show_unavailable_controls", { type: "checkbox" })}
+        </div>
+      ${ENTITY_LISTS.filter((list) => list.panel === "corners" && (!this._plug() || list.panel !== "alerts") && (!list.types || list.types.includes(this._type)) && (!list.when || list.when(this._config))).map((list) => this._listPanel(list)).join("")}
+      </div>
+      <div class="tabpane${this._tab === "advanced" ? " on" : ""}" data-pane="advanced">
+        <div class="section grid2"><div class="brk"></div>
+          ${this._row("language", "language", {
+            type: "select",
+            options: [{ value: "auto", label: t(hass, "language_auto") }].concat(
+              Object.keys(LANGUAGE_NAMES).map((code) => ({ value: code, label: LANGUAGE_NAMES[code] }))
+            ),
+          })}
+          ${this._row("state_show_raw", "state_show_raw", { type: "checkbox" })}
+        </div>
+        ${this._plug() ? "" : `<div class="section"><div class="picker-slot" data-slot="__state_map"></div></div>`}
+      </div>
     `;
 
     this._wireTouchTracking();
     if (!this._plug()) this._mountStateMap(this._root.querySelector('[data-slot="__state_map"]'));
+    if (PHOTO_TYPES.includes(this._type)) this._mountPhoto(this._root.querySelector('[data-slot="__photo"]'));
     if (this._plug()) this._mountPicker(this._root.querySelector('[data-slot="state_entity"]'), "state_entity", {
       label: t(hass, "plug_switch"), includeDomains: ["switch", "input_boolean"],
     });
@@ -1813,6 +2558,23 @@ class ApplianceCardEditor extends HTMLElement {
           const count = parseInt(ev.target.value, 10);
           this._zoneCount = count;
           this._config = { ...this._config, zones: this._zonesList().slice(0, count) };
+          this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config } }));
+          this._build();
+        });
+      }
+    }
+    if (this._type === "power_strip") {
+      for (let i = 0; i < this._outletCount; i++) {
+        this._mountOutletPicker(this._root.querySelector(`[data-slot="__outlet_entity_${i}"]`), i, "entity", "outlet", ["switch", "input_boolean", "light"]);
+        this._mountOutletPicker(this._root.querySelector(`[data-slot="__outlet_power_${i}"]`), i, "power_entity", "outlet_power", ["sensor"]);
+        this._mountOutletName(this._root.querySelector(`[data-slot="__outlet_name_${i}"]`), i);
+      }
+      const outletCountSelect = this._root.querySelector('[data-role="outlet-count-select"]');
+      if (outletCountSelect) {
+        outletCountSelect.addEventListener("change", (ev) => {
+          const count = parseInt(ev.target.value, 10);
+          this._outletCount = count;
+          this._config = { ...this._config, outlets: this._outletsList().slice(0, count) };
           this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config } }));
           this._build();
         });
@@ -1851,6 +2613,15 @@ class ApplianceCardEditor extends HTMLElement {
       });
     }
 
+    this._root.querySelectorAll("[data-add-info]").forEach((el) => {
+      const add = () => {
+        this._infoCount = Math.min(INFO_MAX, (this._infoCount || 0) + 1);
+        this._panelOpen.info = true;
+        this._build();
+      };
+      el.addEventListener("click", add);
+      el.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); add(); } });
+    });
     const infoCountSelect = this._root.querySelector('[data-role="info-count-select"]');
     if (infoCountSelect) {
       infoCountSelect.addEventListener("change", (ev) => {
@@ -1863,6 +2634,14 @@ class ApplianceCardEditor extends HTMLElement {
       });
     }
 
+    // The tabs only show one pane: the others stay built, their pickers too.
+    this._root.querySelectorAll("[data-tab]").forEach((el) => {
+      el.addEventListener("click", () => {
+        this._tab = el.getAttribute("data-tab");
+        this._root.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.getAttribute("data-tab") === this._tab));
+        this._root.querySelectorAll("[data-pane]").forEach((p) => p.classList.toggle("on", p.getAttribute("data-pane") === this._tab));
+      });
+    });
     this._root.querySelectorAll("details.group").forEach((el) => {
       el.addEventListener("toggle", () => {
         this._panelOpen[el.getAttribute("data-panel")] = el.open;
@@ -1876,6 +2655,15 @@ class ApplianceCardEditor extends HTMLElement {
       });
     });
 
+    this._root.querySelectorAll("input[data-check]").forEach((el) => {
+      el.addEventListener("change", () => {
+        const field = el.getAttribute("data-check");
+        const list = Array.from(this._root.querySelectorAll(`input[data-check="${field}"]`)).filter((n) => n.checked).map((n) => n.getAttribute("data-value"));
+        this._config = { ...this._config, [field]: list };
+        if (!list.length) delete this._config[field];
+        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config } }));
+      });
+    });
     this._root.querySelectorAll("[data-field]").forEach((el) => {
       el.addEventListener("change", (ev) => {
         const field = ev.target.getAttribute("data-field");
@@ -1899,12 +2687,30 @@ class ApplianceCardEditor extends HTMLElement {
           delete this._config.speed_power_3;
         }
         // Shown is the default and is not written: only false is.
-        if (["show_name", "show_state", "show_toggle", "show_light_button", "large_temperature", "winter_snowfall"].includes(field) && value) delete this._config[field];
+        if (["animations", "show_name", "show_state", "show_lines", "show_controls", "show_toggle", "show_light_button", "large_temperature", "winter_snowfall", "stair_wall", "cover_wall", "cover_drag", "soundbar_tv", "bbq_controls", "blanket_controls"].includes(field) && value) delete this._config[field];
         // Compact is written the way it always was: true for the card without
         // its drawing, nothing at all when it is off.
         if (field === "detector_model" && value === "auto") delete this._config.detector_model;
+        // The wooden door is the default and is not written.
+        if (field === "door_style" && value === "wood") delete this._config.door_style;
+        if (field === "gate_leaves") { if (value === "1") delete this._config.gate_leaves; else this._config.gate_leaves = 2; }
+        if (field === "gate_side" && value === "left") delete this._config.gate_side;
+        if (["photo_contact", "photo_vibration"].includes(field) && value === "none") delete this._config[field];
+        if (["window_style", "frame_color", "arcade_color", "arcade_p1_color", "arcade_p2_color", "mower_color"].includes(field) && value === "auto") delete this._config[field];
         // No background is the default and is not written.
         if (field === "illustration_backdrop" && !illustrationBackdropOf(value)) delete this._config.illustration_backdrop;
+        if (field === "lines_layout" && (value === "list" || !LINES_LAYOUTS.includes(value))) delete this._config.lines_layout;
+        // The whole degree is the default and is not written.
+        if (field === "temperature_decimals" && value === "0") delete this._config.temperature_decimals;
+        if (field === "strip_orientation" && value === "vertical") delete this._config.strip_orientation;
+        if (field === "sofa_color" && value === "grey") delete this._config.sofa_color;
+        if ((field === "tank_color" && value === "red") || (field === "vacuum_color" && value === "red") || (field === "thermomix_color" && value === "white") || (field === "shade_color" && value === "green")) delete this._config[field];
+        if (field === "pool_heat_pump_side" && value === "left") delete this._config.pool_heat_pump_side;
+        if (field === "vehicle_color" && value === "auto") delete this._config.vehicle_color;
+        // What a charger charges is left to its name while it says the same.
+        if (field === "charger_target" && value === chargerTargetOf({ ...this._config, charger_target: undefined }, (this._hass && this._hass.states ? stateObj(this._hass, this._config.state_entity) : null))) delete this._config.charger_target;
+        // A tool's pack only: another target forgets its colour.
+        if (field === "charger_target" && value !== "tool") delete this._config.battery_color;
         if (field === "compact") {
           if (value === "side") this._config.compact = "side";
           else if (value === "hide") this._config.compact = true;

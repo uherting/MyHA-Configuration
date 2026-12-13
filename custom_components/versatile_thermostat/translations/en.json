@@ -28,15 +28,13 @@
                     "power": "Power management",
                     "presence": "Presence detection",
                     "advanced": "Advanced parameters",
-                    "auto_start_stop": "Auto start and stop",
+                    "auto_start_stop": "Auto start and stop (deprecated)",
                     "valve_regulation": "Valve regulation configuration",
                     "sync_device_internal_temp": "Synchronize device temperature",
                     "humidity": "Humidity",
                     "lock": "Lock",
-                    "heating_failure_detection": "Heating failure detection",
+                    "heating_failure_detection": "Heating failure detection (deprecated)",
                     "auto_tpi_configuration": "Auto TPI - Configuration",
-                    "auto_tpi_avg_settings": "Auto TPI - Weighted Average",
-                    "auto_tpi_ema_settings": "Auto TPI - EWMA",
                     "finalize": "All done",
                     "configuration_not_complete": "Configuration not complete"
                 }
@@ -97,6 +95,10 @@
                     "use_central_boiler_feature": "Use a central boiler. Check to add a control to your central boiler. You will have to configure the VTherm which will have a control of the central boiler after selecting this checkbox to take effect. If one VTherm requires heating, the boiler will be turned on. If no VTherm requires heating, the boiler will be turned off. Commands for turning on/off the central boiler are given in the related configuration page",
                     "use_auto_start_stop_feature": "Use the auto start and stop feature",
                     "use_heating_failure_detection_feature": "Use heating failure detection"
+                },
+                "data_description": {
+                    "use_auto_start_stop_feature": "Deprecated: replaced by the {auto_start_stop_plugin_link} plugin. The core configuration keeps working, but new installations should use the plugin.",
+                    "use_heating_failure_detection_feature": "Deprecated: replaced by the {heating_failure_detection_plugin_link} plugin. The core configuration keeps working, but new installations should use the plugin."
                 }
             },
             "type": {
@@ -310,48 +312,12 @@
                 "title": "Auto TPI - Configuration",
                 "description": "General settings for Auto TPI learning.",
                 "data": {
-                    "auto_tpi_learning_type": "Learning Type",
                     "heater_heating_time": "Heating time (min)",
-                    "heater_cooling_time": "Cooling time (min)",
-                    "auto_tpi_heating_rate": "Heating Rate ({unit}/h)",
-                    "auto_tpi_cooling_rate": "Cooling Rate ({unit}/h)",
-                    "auto_tpi_aggressiveness": "Aggressiveness",
-                    "auto_tpi_enable_advanced_settings": "Enable Advanced Parameters",
                     "auto_tpi_continuous_kext": "Continuous Kext Learning"
                 },
                 "data_description": {
-                    "auto_tpi_learning_type": "Choose 'Discovery' for initial startup (Weighted Average, weight 1) or 'Fine Tuning' for continuous adjustments (EWMA, Alpha 0.08).",
-                    "heater_heating_time": "Time to reach full power (minutes)",
-                    "heater_cooling_time": "Time to cool down after stop (minutes)\n\n| Type | Heating time | Cooling time |\n| :--- | :--- | :--- |\n| Electric radiator | 5mn | 7mn |\n| Water radiator | 15mn | 20mn |\n| Underfloor heating | 30mn | 45mn |",
-                    "auto_tpi_heating_rate": "Radiator temperature rise capacity ({unit} per hour). Leave at 0 for automatic learning (bootstrap).",
-                    "auto_tpi_cooling_rate": "Radiator temperature cooling capacity ({unit} per hour). Leave at 0 for automatic learning (bootstrap).",
-                    "auto_tpi_aggressiveness": "Reduction factor for learned coefficients (50-100%). Lower values result in more conservative coefficients and reduce overshoot risk.",
-                    "auto_tpi_enable_advanced_settings": "Check to access parameter fine-tuning (Alpha, Decay, Weight).",
+                    "heater_heating_time": "Time for the heater to reach full power after it is switched on (minutes). Auto TPI uses it to set the target response speed of the regulation.\n\n| Type | Heating time |\n| :--- | :--- |\n| Electric radiator | 5mn |\n| Water radiator | 15mn |\n| Underfloor heating | 30mn |",
                     "auto_tpi_continuous_kext": "Check to enable continuous learning of the external coefficient (Kext) outside of AutoTPI sessions."
-                }
-            },
-            "auto_tpi_avg_settings": {
-                "title": "Auto TPI - Weighted Average",
-                "description": "Parameters for Weighted Average method.",
-                "data": {
-                    "auto_tpi_avg_initial_weight": "Initial Weight"
-                },
-                "data_description": {
-                    "auto_tpi_avg_initial_weight": "Weight of the initial/previous value in the average calculation"
-                }
-            },
-            "auto_tpi_ema_settings": {
-                "title": "Auto TPI - EWMA",
-                "description": "Parameters for EWMA method.\n\nRecommendations:\n| Situation | Alpha (ema_alpha) | Decay Rate (ema_decay_rate) |\n| :--- | :--- | :--- |\n| Initial Learning | 0.15 | 0.08 |\n| Fine Learning | 0.08 | 0.12 |\n| Continuous Learning | 0.05 | 0.02 |",
-                "data": {
-                    "auto_tpi_ema_alpha": "Alpha",
-                    "auto_tpi_ema_decay_rate": "Decay Rate",
-                    "auto_tpi_continuous_kext_alpha": "Continuous Kext Alpha"
-                },
-                "data_description": {
-                    "auto_tpi_ema_alpha": "Smoothing factor (0-1). Higher = faster adaptation",
-                    "auto_tpi_ema_decay_rate": "Rate at which Alpha decreases over time (stabilization)",
-                    "auto_tpi_continuous_kext_alpha": "Smoothing factor for continuous Kext learning (Alpha). Default 0.04 (approx 3-5 days adaptation)."
                 }
             },
             "sync_device_internal_temp": {
@@ -380,7 +346,7 @@
             },
             "heating_failure_detection": {
                 "title": "Heating failure detection",
-                "description": "Configure the heating failure detection feature. This detects anomalies when heating is expected but temperature doesn't increase, or when heating is off but temperature keeps rising.",
+                "description": "Configure the heating failure detection feature. This detects anomalies when heating is expected but temperature doesn't increase, or when heating is off but temperature keeps rising. Deprecated feature, replaced by the {heating_failure_detection_plugin_link} plugin. The core configuration keeps working, but new installations should use the plugin.",
                 "data": {
                     "use_heating_failure_detection_feature": "Enable heating failure detection",
                     "use_heating_failure_detection_central_config": "Use central heating failure detection configuration",
@@ -398,6 +364,13 @@
                     "heating_failure_detection_delay": "Time in minutes to wait before checking if temperature has changed as expected",
                     "temperature_change_tolerance": "Minimum temperature change in degrees to consider significant. Smaller changes are ignored to filter sensor noise (default: 0.5°C)",
                     "failure_detection_enable_template": "An optional Jinja2 template that must return True to enable detection. Useful to temporarily disable detection when an external heat source is active (e.g., `is_state('binary_sensor.wood_stove', 'off')` in double curly braces). If empty, detection is always enabled."
+                }
+            },
+            "auto_start_stop": {
+                "title": "Auto start and stop",
+                "description": "Deprecated feature, replaced by the {auto_start_stop_plugin_link} plugin. The core configuration keeps working, but new installations should use the plugin. The detection level below is still applied by the core while the feature stays enabled.",
+                "data": {
+                    "auto_start_stop_level": "Detection level"
                 }
             }
         },
@@ -447,12 +420,12 @@
                     "power": "Power management",
                     "presence": "Presence detection",
                     "advanced": "Advanced parameters",
-                    "auto_start_stop": "Auto start and stop",
+                    "auto_start_stop": "Auto start and stop (deprecated)",
                     "valve_regulation": "Valve regulation configuration",
                     "sync_device_internal_temp": "Synchronize device temperature",
                     "humidity": "Humidity",
                     "lock": "Lock",
-                    "heating_failure_detection": "Heating failure detection",
+                    "heating_failure_detection": "Heating failure detection (deprecated)",
                     "finalize": "All done",
                     "configuration_not_complete": "Configuration not complete"
                 }
@@ -511,6 +484,10 @@
                     "use_central_boiler_feature": "Use a central boiler. Check to add a control to your central boiler. You will have to configure the VTherm which will have a control of the central boiler after selecting this checkbox to take effect. If one VTherm requires heating, the boiler will be turned on. If no VTherm requires heating, the boiler will be turned off. Commands for turning on/off the central boiler are given in the related configuration page",
                     "use_auto_start_stop_feature": "Use the auto start and stop feature",
                     "use_heating_failure_detection_feature": "Use heating failure detection"
+                },
+                "data_description": {
+                    "use_auto_start_stop_feature": "Deprecated: replaced by the {auto_start_stop_plugin_link} plugin. The core configuration keeps working, but new installations should use the plugin.",
+                    "use_heating_failure_detection_feature": "Deprecated: replaced by the {heating_failure_detection_plugin_link} plugin. The core configuration keeps working, but new installations should use the plugin."
                 }
             },
             "type": {
@@ -750,53 +727,17 @@
                 "title": "Auto TPI - Configuration - {name}",
                 "description": "General settings for Auto TPI learning.",
                 "data": {
-                    "auto_tpi_learning_type": "Learning Type",
-                    "auto_tpi_heating_rate": "Heating Rate ({unit}/h)",
-                    "auto_tpi_cooling_rate": "Cooling Rate ({unit}/h)",
                     "heater_heating_time": "Heating time (min)",
-                    "heater_cooling_time": "Cooling time (min)",
-                    "auto_tpi_aggressiveness": "Aggressiveness",
-                    "auto_tpi_enable_advanced_settings": "Enable Advanced Parameters",
                     "auto_tpi_continuous_kext": "Continuous Kext Learning"
                 },
                 "data_description": {
-                    "auto_tpi_learning_type": "Choose 'Discovery' for initial startup (Weighted Average, weight 1) or 'Fine Tuning' for continuous adjustments (EWMA, Alpha 0.08).",
-                    "auto_tpi_heating_rate": "Radiator temperature rise capacity ({unit} per hour). Leave at 0 for automatic learning (bootstrap).",
-                    "auto_tpi_cooling_rate": "Radiator temperature cooling capacity ({unit} per hour). Leave at 0 for automatic learning (bootstrap).",
-                    "heater_heating_time": "Time to reach full power (minutes)",
-                    "heater_cooling_time": "Time to cool down after stop (minutes)\n\n| Type | Heating time | Cooling time |\n| :--- | :--- | :--- |\n| Electric radiator | 5mn | 7mn |\n| Water radiator | 15mn | 20mn |\n| Underfloor heating | 30mn | 45mn |",
-                    "auto_tpi_aggressiveness": "Reduction factor for learned coefficients (50-100%). Lower values result in more conservative coefficients and reduce overshoot risk.",
-                    "auto_tpi_enable_advanced_settings": "Check to modify the parameters of the chosen algorithm.",
+                    "heater_heating_time": "Time for the heater to reach full power after it is switched on (minutes). Auto TPI uses it to set the target response speed of the regulation.\n\n| Type | Heating time |\n| :--- | :--- |\n| Electric radiator | 5mn |\n| Water radiator | 15mn |\n| Underfloor heating | 30mn |",
                     "auto_tpi_continuous_kext": "Check to enable continuous learning of the external coefficient (Kext) outside of AutoTPI sessions."
-                }
-            },
-            "auto_tpi_avg_settings": {
-                "title": "Auto TPI - Weighted Average - {name}",
-                "description": "Parameters for Weighted Average method.",
-                "data": {
-                    "auto_tpi_avg_initial_weight": "Initial Weight"
-                },
-                "data_description": {
-                    "auto_tpi_avg_initial_weight": "Initial weight of existing coefficients in the average calculation (1-50 is typical). Higher weight means slower and more stable learning."
-                }
-            },
-            "auto_tpi_ema_settings": {
-                "title": "Auto TPI - EWMA - {name}",
-                "description": "Parameters for EWMA method.\n\nRecommendations:\n| Situation | Alpha (ema_alpha) | Decay Rate (ema_decay_rate) |\n| :--- | :--- | :--- |\n| Strong adjustments | 0.15 | 0.08 |\n| Fine tuning | 0.08 | 0.12 |",
-                "data": {
-                    "auto_tpi_ema_alpha": "Alpha",
-                    "auto_tpi_ema_decay_rate": "Decay Rate",
-                    "auto_tpi_continuous_kext_alpha": "Continuous Kext Alpha"
-                },
-                "data_description": {
-                    "auto_tpi_ema_alpha": "Smoothing factor (0-1). Higher = faster adaptation",
-                    "auto_tpi_ema_decay_rate": "Rate at which Alpha decreases over time (stabilization)",
-                    "auto_tpi_continuous_kext_alpha": "Smoothing factor for continuous Kext learning (Alpha). Default 0.04 (approx 3-5 days adaptation)."
                 }
             },
             "heating_failure_detection": {
                 "title": "Heating failure detection - {name}",
-                "description": "Configure the heating failure detection feature. This detects anomalies when heating is expected but temperature doesn't increase, or when heating is off but temperature keeps rising.",
+                "description": "Configure the heating failure detection feature. This detects anomalies when heating is expected but temperature doesn't increase, or when heating is off but temperature keeps rising. Deprecated feature, replaced by the {heating_failure_detection_plugin_link} plugin. The core configuration keeps working, but new installations should use the plugin.",
                 "data": {
                     "use_heating_failure_detection_feature": "Enable heating failure detection",
                     "use_heating_failure_detection_central_config": "Use central heating failure detection configuration",
@@ -814,6 +755,13 @@
                     "heating_failure_detection_delay": "Time in minutes to wait before checking if temperature has changed as expected",
                     "temperature_change_tolerance": "Minimum temperature change in degrees to consider significant. Smaller changes are ignored to filter sensor noise (default: 0.5°C)",
                     "failure_detection_enable_template": "An optional Jinja2 template that must return True to enable detection. Useful to temporarily disable detection when an external heat source is active (e.g., `is_state('binary_sensor.wood_stove', 'off')` in double curly braces). If empty, detection is always enabled."
+                }
+            },
+            "auto_start_stop": {
+                "title": "Auto start and stop - {name}",
+                "description": "Deprecated feature, replaced by the {auto_start_stop_plugin_link} plugin. The core configuration keeps working, but new installations should use the plugin. The detection level below is still applied by the core while the feature stays enabled.",
+                "data": {
+                    "auto_start_stop_level": "Detection level"
                 }
             }
         },
@@ -889,18 +837,6 @@
                 "auto_start_stop_fast": "Fast detection"
             }
         },
-        "auto_tpi_calculation_method": {
-            "options": {
-                "average": "Average",
-                "ema": "Exponential Moving Average (EMA)"
-            }
-        },
-        "auto_tpi_learning_type": {
-            "options": {
-                "discovery": "Discovery",
-                "fine_tuning": "Fine Tuning"
-            }
-        },
         "power_unit": {
             "options": {
                 "w": "Watts (W)",
@@ -970,7 +906,6 @@
                 "name": "Auto TPI Learning State",
                 "state": {
                     "disabled": "Disabled",
-                    "bootstrap": "Bootstrap",
                     "active": "Active",
                     "off": "Off"
                 }
@@ -1083,36 +1018,6 @@
                 }
             }
         },
-        "reset_auto_tpi_capacities": {
-            "name": "Reset Auto TPI Capacities",
-            "description": "Reset the learned maximum heating and cooling capacities to 1.0 °C/h. Learned coefficients are NOT reset."
-        },
-        "auto_tpi_calibrate_capacity": {
-            "name": "Auto Tpi Calibrate Capacity",
-            "description": "Calibrate the heating/cooling capacity (in °C/hour) using linear regression on the entity's history data. Learned coefficients are NOT updated.",
-            "fields": {
-                "start_date": {
-                    "name": "History from date",
-                    "description": "Date from which to retrieve history (default is 30 days ago)"
-                },
-                "end_date": {
-                    "name": "History to date",
-                    "description": "Date until which to retrieve history (default is now)"
-                },
-                "hvac_mode": {
-                    "name": "HVAC Mode",
-                    "description": "Which mode to calibrate (heat or cool)."
-                },
-                "save_to_config": {
-                    "name": "Save to Config",
-                    "description": "Apply the calculated capacity to the Auto TPI configuration."
-                },
-                "min_power_threshold": {
-                    "name": "Minimum Power Threshold",
-                    "description": "Minimum power percentage to consider a cycle as saturated (default 95%). Lower values will include more cycles but may be less accurate."
-                }
-            }
-        },
         "set_tpi_parameters": {
             "name": "Set TPI parameters",
             "description": "Change the TPI parameters",
@@ -1174,9 +1079,11 @@
             }
         }
     },
-    "exceptions": {
-        "auto_tpi_learning_stopped": {
-            "message": "Auto TPI learning for {name} has been stopped due to 3 consecutive failures. Reason: {reason}. Please check your configuration."
+    "exceptions": {},
+    "issues": {
+        "auto_tpi_relearn": {
+            "title": "Auto TPI: learn the coefficients of {name} again",
+            "description": "The Auto TPI learning of {name} has been improved. The coefficients learned before (Kint {kint}, Kext {kext}) may be wrong, Kint often far too low. Start a new learning session from the Auto TPI card, the Equinox dashboard or the `versatile_thermostat.set_auto_tpi_mode` action. The session starts again from Kint 0.6. This message disappears when it starts."
         }
     }
 }

@@ -122,6 +122,7 @@ const _WD_TRIGGERS = [
   { key: 'phase_started', name: 'Phase started', only: _TRIGGER_MATCHING_TYPES },
   { key: 'finishing_soon', name: 'Finishing soon', only: _TRIGGER_MATCHING_TYPES, options: { minutes: 10 } },
   { key: 'cycle_overrun', name: 'Cycle running long', only: _TRIGGER_MATCHING_TYPES, options: { percent: 20 } },
+  { key: 'program_mismatch', name: 'Running program differs from the selected one', only: _TRIGGER_MATCHING_TYPES },
   { key: 'cycle_paused', name: 'Cycle paused', options: { include_detected: false } },
   { key: 'cycle_resumed', name: 'Cycle resumed', options: { include_detected: false } },
   { key: 'cycle_stalled', name: 'Cycle stalled' },
@@ -177,6 +178,9 @@ const _AXIS_HANDLE_GRAB = 22;
 // Minutes of recorder history the cycle dialog can draw either side of a cycle
 // (item 513, discussion #463). Same list ws_set_user_prefs accepts; 0 = off.
 const _CYCLE_CONTEXT_CHOICES = [0, 5, 10, 30, 60];
+// How far Trim may move a cycle's end past its stored trace (#536); the backend's
+// ws_api._CYCLE_EXTEND_MAX_S, which clamps the request anyway.
+const _TRIM_EXTEND_MAX_S = 4 * 3600;
 const _CYCLE_CONTEXT_DEFAULT_MIN = 10;
 
 // Floor for the measured panel height (_syncPanelHeight), so a bad measurement in a
@@ -233,9 +237,9 @@ const _SETTINGS_SECTIONS = [
   ] },
   { id: 'detection', label: 'Detection', intro: 'How a cycle is detected as starting, running and finishing.', groups: [
     { sub: 'Thresholds & Gap', fields: [
-      { key: 'start_threshold_w', label: 'Start Threshold', unit: 'W', type: 'number', step: 1, min: 0,
+      { key: 'start_threshold_w', label: 'Start Threshold', unit: 'W', type: 'number', step: 1, min: 0, clearable: true,
         doc: 'Power must rise above this to start a cycle. Too low: standby power causes false starts. Too high: slow-starting programs (cold fill) are missed.' },
-      { key: 'stop_threshold_w', label: 'Stop Threshold', unit: 'W', type: 'number', step: 0.1, min: 0,
+      { key: 'stop_threshold_w', label: 'Stop Threshold', unit: 'W', type: 'number', step: 0.1, min: 0, clearable: true,
         doc: 'Power must fall below this before the off delay starts counting. Keep it below the Start Threshold. Too high, and low-power phases (rinse holds, anti-crease) start the end countdown by mistake.' },
       { key: 'min_off_gap', label: 'Min Off Gap', unit: 's', type: 'number', min: 0,
         doc: 'An off period shorter than this does not split a cycle, so soak pauses stay in one wash. Keep it shorter than the gap between back-to-back loads, or those merge into one cycle.' },
@@ -344,10 +348,10 @@ const _SETTINGS_SECTIONS = [
     { sub: 'Door & Pause', fields: [
       { key: 'door_sensor_entity', label: 'Door Sensor Entity', basic: true, type: 'entity', domain: 'binary_sensor',
         doc: 'Optional door sensor. Shows when the appliance was opened to unload after a cycle.' },
-      { key: 'door_opens_at_end', label: 'Door Opens Automatically At End', type: 'checkbox',
-        doc: 'For dishwashers that open the door at the end to dry (e.g. AirDry). A door left open for the dwell time below ends the cycle instead of pausing it; a brief open is ignored. Needs a Door Sensor Entity.' },
+      { key: 'door_opens_at_end', label: 'Opening the Door Ends the Cycle', type: 'checkbox',
+        doc: 'With a Door Sensor Entity, a door held open for the dwell time below while the power is low ends the cycle instead of pausing it. In a paused cycle this happens only once the recognised program is nearly finished, so a pause mid-program stays a pause.' },
       { key: 'door_end_dwell_seconds', label: 'Door-Open End Dwell', unit: 's', type: 'number', min: 1, def: 60,
-        doc: 'With "Door Opens Automatically At End" on: how long the door must stay open before the cycle ends. Long enough to ignore adding a dish (default 60 s).' },
+        doc: 'With "Opening the Door Ends the Cycle" on: how long the door must stay open before the cycle ends. Long enough to ignore adding a dish (default 60 s).' },
       { key: 'pause_cuts_power', label: 'Pause Also Cuts Power (via switch)', type: 'checkbox',
         doc: 'When a cycle is paused, also switch off the Switch Entity below. Only for appliances that can safely lose power mid-cycle.' },
       { key: 'switch_entity', label: 'Switch Entity', type: 'entity', domain: 'switch',
@@ -406,7 +410,7 @@ const _SETTINGS_SECTIONS = [
       { key: 'notify_icon_color', label: 'Notification Colour', type: 'color', def: '', placeholder: '#03A9F4',
         doc: 'Accent colour for this appliance\'s notifications, so washer, dryer and dishwasher are easy to tell apart. On iOS it fills the circle behind the icon and colours the Live Activity bar. Many Android phones (Samsung especially) ignore it. Use hex, e.g. #03A9F4. Blank: platform default.' },
       { key: 'notify_start_message', label: 'Start Message', type: 'textarea', def: '{device} started.',
-        doc: 'Body sent when a cycle starts. Template variables: {device}, {program}. Any other variable falls back to the default text.' },
+        doc: "Body sent when a cycle starts. Template variables: {device}, {program}, {finish_time} (estimated finish, e.g. 14:30; ~14:30 is the device's typical run, used while no program is known). Any other variable falls back to the default text." },
       { key: 'notify_finish_message', label: 'Finish Message', type: 'textarea', def: '{device} finished. Duration: {duration} min.', basic: true,
         doc: 'Body sent when a cycle finishes. Variables: {device}, {program}, {duration} (minutes), {duration_hm} (1 h 05 min), {energy_kwh}, {cost}, {time_finished}, {vs_typical}, {cycle_count}, {status} (completed or force_stopped; interrupted cycles send nothing). Any other variable falls back to the default text.' },
       { key: 'notify_pre_complete_message', label: 'Live Update Message', type: 'textarea', def: '{device}: Less than {minutes} minutes remaining.',
@@ -574,15 +578,6 @@ const _SETTING_CONFLICTS = [
     }),
   },
   {
-    // min_power <= stop_threshold_w (noise gate must sit below the stop floor)
-    keys: ['min_power', 'stop_threshold_w'],
-    check: v => v.min_power != null && v.stop_threshold_w != null && v.min_power > v.stop_threshold_w,
-    fieldErrors: v => ({
-      min_power:        { msgKey: 'conflict.min_power.min_power', msgVars: {stop: v.stop_threshold_w}, msgFb: `Must be at or below Stop Threshold (${v.stop_threshold_w} W)`, fixVal: +(v.stop_threshold_w * 0.8).toFixed(1) },
-      stop_threshold_w: { msgKey: 'conflict.min_power.stop',      msgVars: {min: v.min_power},  msgFb: `Must be at or above Min Power (${v.min_power} W)`, fixVal: +(v.min_power * 1.25).toFixed(1) },
-    }),
-  },
-  {
     // power_off_threshold_w < stop_threshold_w when > 0 (else feature silently ignored)
     keys: ['power_off_threshold_w', 'stop_threshold_w'],
     check: v => v.power_off_threshold_w != null && v.power_off_threshold_w > 0 && v.stop_threshold_w != null && v.power_off_threshold_w >= v.stop_threshold_w,
@@ -678,24 +673,10 @@ const _SETTING_CONFLICTS = [
       profile_match_max_duration_ratio: { msgKey: 'conflict.duration_ratio.max', msgVars: {min: v.profile_match_min_duration_ratio}, msgFb: `Must be greater than Min Duration Ratio (${v.profile_match_min_duration_ratio})`, fixVal: +(v.profile_match_min_duration_ratio * 2.0).toFixed(2) },
     }),
   },
-  {
-    // end_energy_threshold >= stop_threshold_w * off_delay / 3600  (#376)
-    // The energy gate is evaluated over an off_delay-long window, so it implies a
-    // wattage. Below this it forbids what stop_threshold_w (the power gate) allows,
-    // and the cycle can only close through a fallback path (smart termination,
-    // watchdog force-end) — surfacing only as an unexplained late completion.
-    keys: ['end_energy_threshold', 'stop_threshold_w', 'off_delay'],
-    check: v => v.end_energy_threshold != null && v.stop_threshold_w != null && v.off_delay != null
-      && v.off_delay > 0 && v.end_energy_threshold < v.stop_threshold_w * v.off_delay / 3600,
-    fieldErrors: v => ({
-      end_energy_threshold: { msgKey: 'conflict.end_energy.energy', msgVars: {w: v.stop_threshold_w, d: v.off_delay},
-        msgFb: `Too strict for Stop Threshold (${v.stop_threshold_w} W) over Off Delay (${v.off_delay} s); the cycle can only end through a fallback path`,
-        fixVal: Math.ceil(v.stop_threshold_w * v.off_delay / 3600 * 1000) / 1000 },
-      stop_threshold_w: { msgKey: 'conflict.end_energy.stop', msgVars: {e: v.end_energy_threshold, d: v.off_delay, p: +(v.end_energy_threshold * 3600 / v.off_delay).toFixed(2)},
-        msgFb: `End Energy Threshold (${v.end_energy_threshold} Wh over ${v.off_delay} s) only permits ${+(v.end_energy_threshold * 3600 / v.off_delay).toFixed(2)} W`,
-        fixVal: Math.floor(v.end_energy_threshold * 3600 / v.off_delay * 10) / 10 },
-    }),
-  },
+  // (The #376 rule end_energy_threshold >= stop_threshold_w * off_delay / 3600 is
+  // gone: under that floor is what holds a dishwasher's sub-stop drying together
+  // on an unmatched run, and its one-tap raise split 3 of 7 cycles in a replay. It
+  // also fired on stock dishwasher defaults. Register items 633, 636.)
 ];
 
 // ─── Styles ──────────────────────────────────────────────────────────────────
@@ -2445,6 +2426,21 @@ class HaWashdataPanel extends HTMLElement {
     this._constants = { stateColors: {}, deviceTypes: [], mlLabEnabled: false, mlTrainingAvailable: false, storeOnlineAvailable: false, storeOnlineEnabled: false, storeWebOrigin: '', storePrefs: {}, pgMatchDefaults: {}, version: '', iconUrl: '' };
     this._constantsLoaded = false;
     this._devices = [];
+    // get_devices requests issued / the newest one applied: a slower reply to an
+    // older request (a poll sent before a program change) must not replace a
+    // newer list, or it re-shows what the change cleared (#530 mismatch badge).
+    this._devicesReqSeq = 0;
+    this._devicesAppliedSeq = 0;
+    // The live chart's history reads, ordered by their own request (PR #529 review).
+    this._powerReqSeq = 0;
+    this._powerAppliedSeq = 0;
+    // Likewise the match-debug and recording-state reads (_fetchMatchDebug /
+    // _fetchRecState), so a slow history read before them cannot stop them.
+    this._matchDebugReqSeq = 0;
+    this._matchDebugAppliedSeq = 0;
+    this._recStateReqSeq = 0;
+    this._recStateAppliedSeq = 0;
+    this._recStatePending = new Map();  // eid -> seq: a transition's read not yet landed
     this._cycles = [];
     this._refCycles = [];  // imported store recordings (shown alongside real cycles)
     this._shareableCycles = [];  // get_shareable_cycles result for the share-device tree
@@ -2497,7 +2493,10 @@ class HaWashdataPanel extends HTMLElement {
     this._powerHistory = [];   // [[elapsedSeconds, watts], ...]
     this._powerT0 = null;
     this._statusEnv = null;    // matched profile envelope (expected curve overlay)
-    this._statusEnvName = null;
+    this._statusEnvName = null;   // the program _statusEnv belongs to
+    this._statusEnvEid = null;    // and the appliance (entry id)
+    this._statusEnvSeq = 0;       // envelope requests issued: only the newest applies
+    this._statusEnvWant = null;   // the appliance and program a request is in flight for
     this._powerData = { live: [], raw: [], cycle_active: false, cycle_elapsed_s: 0 };
     this._stagedSuggestions = false;   // a suggestion was applied to a field this session
     this._pendingSettings = {};        // unsaved edits accumulated across section switches
@@ -2562,6 +2561,8 @@ class HaWashdataPanel extends HTMLElement {
     // D1: matched-profile phases for the Status-tab phase timeline
     this._statusPhases = [];
     this._statusPhasesName = null;
+    this._statusPhasesEid = null;   // the appliance the phases belong to
+    this._statusPhasesSeq = 0;      // the newest claim; only its answer writes
     // D3: cycle-list pagination. Imported (reference + backfill) cycles page on
     // their own cursor, outside the real-cycle offset/total (register item 129a).
     this._cycleOffset = 0;
@@ -2948,7 +2949,19 @@ class HaWashdataPanel extends HTMLElement {
   // Kick off a detached task command, show a header pill via the registry, and run
   // onDone(result, state) when it settles. Falls back to polling if the task
   // subscription isn't active. Errors surface as a toast.
-  async _kickAndTrack(msg, busyKey, onDone) {
+  // Why an extended trim was refused (#536), or null for any other error.
+  _trimErrorText(code) {
+    const texts = {
+      extend_no_history: ['msg.extend_no_history', 'Home Assistant has no readings of this plug after the cycle.'],
+      extend_overlaps: ['msg.extend_overlaps', 'The end cannot move past the start of the next cycle.'],
+      extend_too_far: ['msg.extend_too_far', 'The end can move at most 4 h past the recorded cycle.'],
+      extend_not_live: ['msg.extend_not_live', 'Only a cycle this device recorded can be extended.'],
+    };
+    const t = texts[code];
+    return t ? this._tText(t[0], {}, t[1]) : null;
+  }
+
+  async _kickAndTrack(msg, busyKey, onDone, errorText) {
     if (this._busy.has(busyKey)) return;  // single-flight: ignore a double click
     this._busy.add(busyKey);
     this._render();
@@ -2973,7 +2986,8 @@ class HaWashdataPanel extends HTMLElement {
     this._taskCallbacks[tid] = async (t) => {
       this._busy.delete(busyKey);
       if (t.state === 'error') {
-        this._showToast(this._tText('msg.toast_error', {error: t.error || ''}, 'Error: ' + (t.error || '')), 'error');
+        const worded = errorText ? errorText(t.error) : null;
+        this._showToast(worded || this._tText('msg.toast_error', {error: t.error || ''}, 'Error: ' + (t.error || '')), 'error');
         this._render();
         return;
       }
@@ -3269,6 +3283,23 @@ class HaWashdataPanel extends HTMLElement {
         const m = /\(([-\d.]+) W\)[^(]*\(([-\d.]+) W\)/.exec(String(e.message || ''));
         e.message = this._tText('msg.invalid_threshold_pair',
           { stop: m ? m[1] : '?', start: m ? m[2] : '?' }, e.message);
+      } else if (e && e.code === 'end_gate_check_failed') {
+        e.message = this._tText('msg.end_gate_check_failed', {}, e.message);
+      } else if (e && e.code === 'analysis_superseded') {
+        // A manual analysis superseded on every run (options saved, data replaced).
+        e.message = this._tText('msg.analysis_superseded', {},
+          'Settings or cycle data changed during the analysis. Run it again.');
+      } else if (e && e.code === 'analysis_check_failed') {
+        // The manual analysis's joint timing check could not run (PR #529
+        // review). Unlike end_gate_check_failed, earlier passes may have stored
+        // suggestions, so this does not say nothing was saved.
+        e.message = this._tText('msg.analysis_check_failed', {},
+          'The suggested timing settings could not be checked against this appliance\'s pauses. Run it again.');
+      } else if (e && e.code === 'cycles_changed') {
+        // Apply refused after it had cleared the suggestions (PR #529 review): the
+        // next Apply finds none, so the user has to analyse again.
+        e.message = this._tText('msg.apply_cycles_changed', {},
+          'A cycle was saved while the suggestions were being applied. No setting was changed and the suggestions were cleared. Run the suggestion analysis again.');
       }
       throw e;
     }
@@ -3278,6 +3309,12 @@ class HaWashdataPanel extends HTMLElement {
     if (!this._hass) return;
     const firstLoad = this._loading;
     let painted = false;   // first load only: the early Status paint already ran
+    // This call's get_devices request. Once a newer one's list is in, this call is
+    // superseded: its error is no news and the newer call does the finishing paint.
+    let seq = null;
+    let stale = false;
+    let liveApplied = false;   // this call's chart history, match debug or recording state landed
+    const superseded = () => seq !== null && seq < this._devicesAppliedSeq;
     try {
       if (!this._constantsLoaded) {
         // Independent of each other, so one round trip instead of two (audit UI-19).
@@ -3297,7 +3334,10 @@ class HaWashdataPanel extends HTMLElement {
         this._constantsLoaded = true;
       }
 
+      seq = ++this._devicesReqSeq;
       const res = await this._ws({ type: `${_DOMAIN}/get_devices` });
+      if (superseded()) { stale = true; return; }   // a newer list is in
+      this._devicesAppliedSeq = seq;
       this._lastFetchErr = null;   // recovered: report the next failure even if identical
       this._fetchFailed = false;
       this._devices = res.devices || [];
@@ -3326,13 +3366,28 @@ class HaWashdataPanel extends HTMLElement {
       const dev = this._devices[this._selIdx];
       // The live chart and the matched program's overlay are independent reads, so
       // they go out together rather than one after the other (audit UI-19).
+      // Each read below lands only while the same appliance is shown. With raw power
+      // on, the washer's history can wait on the recorder while the user switches to
+      // the dryer. The live reads are ordered by their own requests, not by the
+      // device list: a history read slower than the poll would otherwise stop them
+      // on every poll. The row they read is the newest list's.
+      const shownRow = () => {
+        const cur = this._devices[this._selIdx];
+        return dev && cur && cur.entry_id === dev.entry_id ? cur : null;
+      };
       const statusData = async () => {
         // Live chart is served from the integration so it survives a refresh:
         // fetch it whenever the Status tab is visible.
         if (dev && this._tab === 'status') {
-          try { this._powerData = await this._ws({ type: `${_DOMAIN}/get_power_history`, entry_id: dev.entry_id, with_raw: this._pref('show_raw_active', false) }); } catch (_) { /* keep previous */ }
-          if (this._pref('show_debug', false)) {
-            try { this._matchDebug = await this._ws({ type: `${_DOMAIN}/get_match_debug`, entry_id: dev.entry_id }); } catch (_) { /* keep previous */ }
+          try {
+            // Ordered against the newest history that landed, not the newest device
+            // list: a read slower than the poll would otherwise be dropped on every
+            // poll and the chart never move. Still only for the appliance shown.
+            if (await this._fetchPowerHistory(dev.entry_id)) liveApplied = true;
+          } catch (_) { /* keep previous */ }
+          if (!shownRow()) return;
+          if (this._pref('show_debug', false) && await this._fetchMatchDebug(dev.entry_id)) {
+            liveApplied = true;
           }
           // Keep the Manual Recording widget's live duration / sample count fresh
           // while a recording is running (the backend reports them live; without
@@ -3341,29 +3396,59 @@ class HaWashdataPanel extends HTMLElement {
           // _recState, which is null on first load and would otherwise never be
           // populated -- leaving the widget showing "Start Recording" during an
           // active recording (#313).
-          if (this._canEdit() && dev.recording) {
-            try { this._recState = await this._ws({ type: `${_DOMAIN}/get_recording_state`, entry_id: dev.entry_id }); } catch (_) { /* keep previous */ }
+          // A Start/Stop/Discard/Process whose own read failed is read again too.
+          const row = shownRow();
+          const recPending = this._recStatePending.has(dev.entry_id);
+          if (this._canEdit() && row && (row.recording || recPending) && await this._fetchRecState(dev.entry_id)) {
+            liveApplied = true;
           }
           // The Overview's waiting review question, in the background so it never
           // holds the first paint (audit UI-19); refetched only when the count moves.
-          this._refreshReviewQuestion(dev);
+          const cur = shownRow();
+          if (cur) this._refreshReviewQuestion(cur);
         }
       };
       const overlayData = async () => {
         // When a program is matched, keep its expected envelope for the status overlay.
         if (dev && dev.current_program) {
-          if (this._statusEnvName !== dev.current_program) {
-            this._statusEnvName = dev.current_program;
+          const eid = dev.entry_id, prog = dev.current_program;
+          // Keyed by appliance AND program: two appliances can run programs of the
+          // same name, and the selected one can change without a device switch
+          // (a ?device= link, an entry removed from the list).
+          const want = `${eid}\n${prog}`;
+          const have = this._statusEnvEid === eid && this._statusEnvName === prog;
+          if (!have && this._statusEnvWant !== want) {
+            // The envelope and the program it belongs to are set together, and only
+            // by the newest request while its device and program are still the ones
+            // shown: a slower answer for the previous program would otherwise show
+            // under the new one, and its name would stop every later fetch.
+            const tok = ++this._statusEnvSeq;
+            this._statusEnvWant = want;
+            this._statusEnv = null; this._statusEnvName = null; this._statusEnvEid = null;
+            let env = null, answered = false;
             try {
-              const r = await this._ws({ type: `${_DOMAIN}/get_profile_envelope`, entry_id: dev.entry_id, profile_name: dev.current_program });
-              this._statusEnv = r.envelope || null;
-            } catch (_) { this._statusEnv = null; }
+              const r = await this._ws({ type: `${_DOMAIN}/get_profile_envelope`, entry_id: eid, profile_name: prog });
+              env = r.envelope || null;
+              answered = true;
+            } catch (_) { env = null; }
+            if (tok === this._statusEnvSeq) {
+              this._statusEnvWant = null;
+              const cur = this._devices[this._selIdx];
+              // A failed request caches nothing, so the next poll asks again; an
+              // answer without an envelope is cached like one with it.
+              if (answered && cur && cur.entry_id === eid && cur.current_program === prog) {
+                this._statusEnv = env; this._statusEnvName = prog; this._statusEnvEid = eid;
+              }
+            }
           }
-          // D1: keep the matched profile's phase ranges for the Status timeline.
-          await this._ensureStatusPhases(dev.entry_id, dev.current_program);
+          // D1: keep the matched profile's phase ranges for the Status timeline,
+          // unless the appliance or program shown changed while the envelope was
+          // awaited: the call would claim the phase slot for the old pair.
+          if (this._isShownProgram(eid, prog)) await this._ensureStatusPhases(eid, prog);
         } else {
-          this._statusEnv = null; this._statusEnvName = null;
-          this._statusPhases = []; this._statusPhasesName = null;
+          this._statusEnvSeq++; this._statusEnvWant = null;
+          this._statusEnv = null; this._statusEnvName = null; this._statusEnvEid = null;
+          this._statusPhases = []; this._statusPhasesName = null; this._statusPhasesEid = null;
         }
       };
       await Promise.all([statusData(), overlayData()]);
@@ -3409,6 +3494,8 @@ class HaWashdataPanel extends HTMLElement {
         this._fetchLogs().then(() => this._refreshLogDrawer()).catch(() => {});
       }
     } catch (err) {
+      // A newer list came in after this request: its failure is no lost connection.
+      if (superseded()) { stale = true; return; }
       // Collapse repeats: a poll failure is usually transient and identical on
       // every poll, and six copies of the same line buries whatever else is in the console.
       const text = _wsErrText(err);
@@ -3420,28 +3507,40 @@ class HaWashdataPanel extends HTMLElement {
       // "No devices configured yet", and a lost connection kept "Running 45%".
       this._fetchFailed = true;
     } finally {
-      this._loading = false;
-      this._refreshStaleChip();
-      // The poll must never clobber editing on another tab or inside a modal.
-      const sr = this.shadowRoot;
-      const ae = sr && sr.activeElement;
-      const interacting = !!(ae && ['SELECT', 'INPUT', 'TEXTAREA', 'OPTION'].includes(ae.tagName));
-      if (firstLoad && !painted) {
-        this._render();
-      } else if (firstLoad && !this._modal && !interacting) {
-        // The primed data landed after the early paint: render it in, unless the
-        // user is already inside a field or a modal (handled like a poll below).
-        this._render();
-      } else if (this._tab === 'status' && !this._modal && !interacting) {
-        this._render();
-      } else if (this._tab === 'status' && !this._modal && interacting) {
-        // Don't rebuild the DOM under an open dropdown / focused field; keep the
-        // live curve and device bar fresh instead so nothing is lost.
-        this._drawStatusCurve();
-        this._refreshDeviceBar();
-      } else {
-        this._refreshDeviceBar();
-      }
+      // Superseded, at its list or while its reads were in flight: the newer call
+      // clears the spinner and paints once its own data is in. Painting here showed
+      // the screen before it had.
+      // A superseded call whose own live reads landed paints them: the newer one may
+      // still be waiting on its history read.
+      if (!stale && (!superseded() || liveApplied)) this._finishFetch(firstLoad, painted);
+    }
+  }
+
+  // The end of a _fetchAll that is still the newest (or failed as the newest).
+  _finishFetch(firstLoad, painted) {
+    this._loading = false;
+    this._refreshStaleChip();
+    // The poll must never clobber editing on another tab or inside a modal.
+    const sr = this.shadowRoot;
+    const ae = sr && sr.activeElement;
+    const interacting = !!(ae && ['SELECT', 'INPUT', 'TEXTAREA', 'OPTION'].includes(ae.tagName));
+    if (firstLoad && !painted) {
+      this._render();
+    } else if (firstLoad && !this._modal && !interacting) {
+      // The primed data landed after the early paint: render it in, unless the
+      // user is already inside a field or a modal (handled like a poll below).
+      this._render();
+    } else if (this._tab === 'status' && !this._modal && !interacting) {
+      this._render();
+    } else if (this._tab === 'status' && !this._modal && interacting) {
+      // Don't rebuild the DOM under an open dropdown / focused field; keep the
+      // live curve, the device bar and the mismatch badge fresh instead so
+      // nothing is lost.
+      this._drawStatusCurve();
+      this._refreshDeviceBar();
+      this._refreshProgramMismatch();
+    } else {
+      this._refreshDeviceBar();
     }
   }
 
@@ -3495,15 +3594,30 @@ class HaWashdataPanel extends HTMLElement {
   }
 
   // D1: cache the matched profile's phase ranges (start/end in seconds) for the
-  // Status-tab phase timeline. Cheap + cached per program name.
+  // Status-tab phase timeline. Cheap + cached per appliance and program, and only
+  // the newest request, while its pair is still the one wanted, writes: a slower
+  // answer for a superseded program kept its phases on screen.
   async _ensureStatusPhases(entryId, program) {
-    if (!program) { this._statusPhases = []; this._statusPhasesName = null; return; }
-    if (this._statusPhasesName === program) return;
-    this._statusPhasesName = program;
+    if (!program) { this._statusPhases = []; this._statusPhasesName = null; this._statusPhasesEid = null; return; }
+    if (this._statusPhasesName === program && this._statusPhasesEid === entryId) return;
+    // A new pair shows no ranges until its own arrive (PR #529 review): a device
+    // list that put another appliance on the same program at the selected index
+    // kept the previous one's, and a poll while the read was out drew them.
+    const tok = ++this._statusPhasesSeq;
+    this._statusPhases = [];
+    this._statusPhasesName = program; this._statusPhasesEid = entryId;
+    const current = () => tok === this._statusPhasesSeq
+      && this._statusPhasesName === program && this._statusPhasesEid === entryId;
     try {
       const r = await this._ws({ type: `${_DOMAIN}/get_profile_phases`, entry_id: entryId, profile_name: program });
+      if (!current()) return;
       this._statusPhases = (r.phases || []).map(p => ({ name: p.name, start: p.start, end: p.end }));
-    } catch (_) { this._statusPhases = []; }
+    } catch (_) {
+      // A failed read (an entry reload) caches nothing, so the next refresh asks
+      // again (PR #529 review: the kept pair stopped every later read). An answer
+      // with no phases is cached like one with them.
+      if (current()) { this._statusPhases = []; this._statusPhasesName = null; this._statusPhasesEid = null; }
+    }
   }
 
   // D7: fetch the per-setting changelog (most-recent-first) and index it by key
@@ -3574,6 +3688,12 @@ class HaWashdataPanel extends HTMLElement {
   _isActiveEntry(eid) {
     const cur = this._devices[this._selIdx];
     return !!cur && cur.entry_id === eid;
+  }
+
+  // The appliance and the program the Status card shows now (the phase slot's key).
+  _isShownProgram(eid, program) {
+    const cur = this._devices[this._selIdx];
+    return !!cur && cur.entry_id === eid && cur.current_program === program;
   }
 
   // Fire all pending real deletes now (unload / device switch / timeout catch-up).
@@ -3800,6 +3920,18 @@ class HaWashdataPanel extends HTMLElement {
     } catch (_) { /* overlay is optional */ }
   }
 
+  // The live chart's history: every read goes through here, so a slower reply to
+  // an older request (a poll) never replaces a newer one (the tab load, a raw
+  // toggle), and none lands under another appliance (PR #529 review). True when
+  // this read's history was applied.
+  async _fetchPowerHistory(entryId) {
+    const hseq = ++this._powerReqSeq;
+    const pd = await this._ws({ type: `${_DOMAIN}/get_power_history`, entry_id: entryId, with_raw: this._pref('show_raw_active', false) });
+    if (!this._isActiveEntry(entryId) || hseq <= this._powerAppliedSeq) return false;
+    this._powerData = pd; this._powerAppliedSeq = hseq;
+    return true;
+  }
+
   async _fetchSuggestions(entryId) {
     this._suggestionsError = false;
     try {
@@ -3981,7 +4113,8 @@ class HaWashdataPanel extends HTMLElement {
     // ML comparison / cycle-ML index / settings comparison / profile envelopes.
     this._mlComparison = null; this._mlById = {}; this._profileEnvCache = {};
     this._powerHistory = []; this._powerT0 = null; this._statusEnv = null; this._statusEnvName = null;
-    this._statusPhases = []; this._statusPhasesName = null;
+    this._statusEnvEid = null; this._statusEnvSeq++; this._statusEnvWant = null;
+    this._statusPhases = []; this._statusPhasesName = null; this._statusPhasesEid = null;
     this._cycleOffset = 0; this._cyclesTotal = 0; this._cyclesHasMore = false;
     this._importedOffset = 0; this._importedHasMore = false;
     this._settingsChangelog = null; this._settingsChangeByKey = {};
@@ -4104,20 +4237,22 @@ class HaWashdataPanel extends HTMLElement {
     this._render();
     try {
       if (this._tab === 'status') {
-        this._powerData = await this._ws({ type: `${_DOMAIN}/get_power_history`, entry_id: eid, with_raw: this._pref('show_raw_active', false) });
+        await this._fetchPowerHistory(eid);
         if (!this._profiles.length) await this._fetchProfiles(eid);
         // F1 onboarding: the getting-started card needs the real cycle count.
         // Load it only when there are no profiles yet (the sole state where the
         // card can appear) and it hasn't been loaded for this device, so the
         // count is correct right after a device switch resets it.
         if (!this._profiles.length && !this._cycles.length) await this._fetchCycles(eid);
-        // D1: matched-profile phases for the compact Status phase timeline.
-        await this._ensureStatusPhases(eid, dev.current_program);
-        this._refreshReviewQuestion(dev);
-        if (this._pref('show_debug', false)) {
-          try { this._matchDebug = await this._ws({ type: `${_DOMAIN}/get_match_debug`, entry_id: eid }); } catch (_) { /* keep */ }
+        // D1: matched-profile phases for the compact Status phase timeline, unless
+        // the appliance or program shown changed during the awaits above, as in the
+        // overlay refresh: the call would claim the phase slot for the old pair.
+        if (this._isShownProgram(eid, dev.current_program)) {
+          await this._ensureStatusPhases(eid, dev.current_program);
         }
-        if (this._canEdit()) { try { this._recState = await this._ws({ type: `${_DOMAIN}/get_recording_state`, entry_id: eid }); } catch (_) {} }
+        this._refreshReviewQuestion(dev);
+        if (this._pref('show_debug', false)) await this._fetchMatchDebug(eid);
+        if (this._canEdit()) await this._fetchRecState(eid);
         // Fetch setup guidance phase (always, not just when profileCount === 0)
         try {
           this._setupStatus = await this._ws({
@@ -4376,8 +4511,37 @@ class HaWashdataPanel extends HTMLElement {
     });
   }
 
-  async _fetchRecState(eid) {
-    try { this._recState = await this._ws({ type: `${_DOMAIN}/get_recording_state`, entry_id: eid }); } catch (_) {}
+  // The Manual Recording widget's live detail and the Live Match Debug card, each
+  // ordered by its own requests: a slower answer to an older read (a poll's, sent
+  // before Stop) never replaces a newer one, and none lands under another
+  // appliance. True when this answer was applied; a failed read keeps the last.
+  // `transition` is the read after Start, Stop, Discard or Process: until a read
+  // sent at or after it lands, the poll retries it whatever dev.recording says
+  // (PR #529 review). Without that, a failed read after Stop kept offering Stop
+  // (the poll reads only while recording) and one after Discard kept Process.
+  // One mark per appliance: another appliance's late Stop must not replace the
+  // shown one's (its read is not applied there, and the mark it replaced is gone).
+  async _fetchRecState(eid, transition = false) {
+    const seq = ++this._recStateReqSeq;
+    if (transition) this._recStatePending.set(eid, seq);
+    try {
+      const rs = await this._ws({ type: `${_DOMAIN}/get_recording_state`, entry_id: eid });
+      if (!this._isActiveEntry(eid) || seq < this._recStateAppliedSeq) return false;
+      this._recState = rs; this._recStateAppliedSeq = seq;
+      const p = this._recStatePending.get(eid);
+      if (p !== undefined && seq >= p) this._recStatePending.delete(eid);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  async _fetchMatchDebug(eid) {
+    const seq = ++this._matchDebugReqSeq;
+    try {
+      const md = await this._ws({ type: `${_DOMAIN}/get_match_debug`, entry_id: eid });
+      if (!this._isActiveEntry(eid) || seq < this._matchDebugAppliedSeq) return false;
+      this._matchDebug = md; this._matchDebugAppliedSeq = seq;
+      return true;
+    } catch (_) { return false; }
   }
 
   async _fetchFeedbacks(eid) {
@@ -5140,6 +5304,43 @@ class HaWashdataPanel extends HTMLElement {
     return `<span class="wd-prog-unc" style="font-size:.82em;color:var(--warning-color,#ff9800)">${what}${sure}</span>${tip}`;
   }
 
+  // #530: the background check of a hand-picked program found that another program
+  // fits the running cycle clearly better (backend match_rules.program_mismatch_tick).
+  // Display only: the pick, its time estimate and the label stay as they are.
+  _htmlProgramMismatch(dev, isRunning, manual) {
+    const m = dev && dev.program_mismatch;
+    if (!m || !isRunning || !manual || !m.looks_like) return '';
+    const what = this._t('status.program_mismatch', {program: m.looks_like}, 'Looks more like {program}');
+    const tip = _tip(this._tText('status.program_mismatch_tip', {selected: m.selected, program: m.looks_like},
+      'This cycle looks clearly more like {program} than {selected}, but WashData keeps the program you picked.'));
+    return `<span class="wd-prog-mismatch" data-testid="program-mismatch" style="font-size:.82em;color:var(--warning-color,#ff9800)">\u26A0 ${what}</span>${tip}`;
+  }
+
+  // The badge's place beside the program selector, there with or without a badge,
+  // so a poll that must not rebuild the card (an open dropdown, a focused field)
+  // can add or drop it in place (`_refreshProgramMismatch`). `display: contents`
+  // keeps the badge and its tip items of the selector row. A badge needs a pick
+  // and the torn chips / uncertainty line need none, so the two never share it.
+  _htmlProgramMismatchSlot(dev, isRunning, manual) {
+    return `<span class="wd-prog-mm-slot" style="display:contents">${this._htmlProgramMismatch(dev, isRunning, manual)}</span>`;
+  }
+
+  // Whether the Status card shows `dev` as running (a recording counts).
+  _statusRunning(dev) {
+    const state = dev.is_user_paused ? 'user_paused' : (dev.detector_state || 'unknown');
+    return !!dev.recording || _ACTIVE_STATES.includes(state);
+  }
+
+  _refreshProgramMismatch() {
+    const slot = this.shadowRoot && this.shadowRoot.querySelector('.wd-prog-mm-slot');
+    if (!slot) return;
+    const dev = this._devices[this._selIdx];
+    const html = dev ? this._htmlProgramMismatch(dev, this._statusRunning(dev), !!dev.manual_program) : '';
+    if (slot._wdHtml === html) return;
+    slot.innerHTML = html;
+    slot._wdHtml = html;
+  }
+
   // "X or Y?" while the live match is torn between two programmes (audit item 1):
   // the backend's match_choices (match_rules.live_torn_choices) is set when the
   // winner is ambiguous or leads by less than the cycle-end label margin, i.e. the
@@ -5459,7 +5660,7 @@ class HaWashdataPanel extends HTMLElement {
     const rec = !!dev.recording;
     const color = rec ? 'var(--error-color, #f44336)' : this._stateColor(state);
     const label = rec ? this._t('status.recording', {}, 'Recording') : this._stateLabel(state);
-    const isRunning = rec || _ACTIVE_STATES.includes(state);
+    const isRunning = this._statusRunning(dev);
     const prog = dev.cycle_progress_pct;
     const rem = dev.time_remaining_s;
 
@@ -5485,7 +5686,7 @@ class HaWashdataPanel extends HTMLElement {
           <select id="wd-status-prog">
             <option value="auto_detect" ${selVal === 'auto_detect' ? 'selected' : ''}>${this._t('status.auto_detect', {}, 'Auto-detect')}</option>
             ${profOpts}
-          </select>${tag}${this._htmlTornChips(dev, isRunning, manual) || this._htmlMatchUncertainty(dev, isRunning, manual)}</div>`;
+          </select>${tag}${this._htmlProgramMismatchSlot(dev, isRunning, manual)}${this._htmlTornChips(dev, isRunning, manual) || this._htmlMatchUncertainty(dev, isRunning, manual)}</div>`;
 
     const attn = [];
     if (dev.recording && this._canEdit()) attn.push(`<div class="wd-attn-card"><span class="wd-attn-icon">●</span><div class="wd-attn-body"><div class="wd-attn-title">${this._t('msg.recording_in_progress', {}, 'Recording in progress')}</div><div class="wd-attn-sub">${this._t('msg.see_recorder', {}, 'See recorder widget below')}</div></div></div>`);
@@ -5752,6 +5953,10 @@ class HaWashdataPanel extends HTMLElement {
   _htmlPhaseTimeline(dev, prog, isRunning) {
     const phases = this._statusPhases || [];
     if (!isRunning || !phases.length || !dev.current_program) return '';
+    // Only this appliance and program's own ranges (PR #529 review): a switch to
+    // Eco claims the slot only after its envelope read, so the answer to a Cotton
+    // read still out could land first, and a render then drew Cotton under Eco.
+    if (this._statusPhasesEid !== dev.entry_id || this._statusPhasesName !== dev.current_program) return '';
     // Same span as the live phase sensor (progress.phase_timeline_span): progress maps
     // onto the matched program's expected length (expected_duration_s), or the last
     // range end when the ranges run longer, so a range reads at its real minutes
@@ -12192,7 +12397,9 @@ class HaWashdataPanel extends HTMLElement {
       const sv = tm === 'clock' ? this._offsetToClock(m.trim.start) : Math.round(m.trim.start);
       const ev = tm === 'clock' ? this._offsetToClock(m.trim.end) : Math.round(m.trim.end);
       const itype = tm === 'clock' ? 'time' : 'number';
-      const iattr = tm === 'clock' ? 'step="1"' : `min="0" max="${Math.ceil(full)}" step="1"`;
+      const endLimit = this._trimEndLimit(m);
+      const iattr = tm === 'clock' ? 'step="1"' : `min="0" max="${Math.ceil(endLimit)}" step="1"`;
+      const extNote = `<div id="wd-trim-ext-note">${this._trimExtendNoteHtml(m)}</div>`;
       const ulbl = tm === 'clock' ? '' : ' ' + this._t('lbl.unit_s', {}, '(s)');
       controls = `<p class="wd-info" style="margin:4px 0 8px">${this._t('msg.trim_intro', {}, 'Drag the red handles, or enter values. Everything outside the window is removed.')}</p>
         <div class="wd-mode-bar" style="margin-bottom:8px;align-items:center">
@@ -12200,6 +12407,7 @@ class HaWashdataPanel extends HTMLElement {
           <button class="wd-btn wd-btn-sm ${tm === 's' ? 'wd-btn-primary' : 'wd-btn-secondary'}" data-maction="trim-mode-s">${this._t('lbl.seconds_from_start', {}, 'Seconds from start')}</button>
           <button class="wd-btn wd-btn-sm ${tm === 'clock' ? 'wd-btn-primary' : 'wd-btn-secondary'}" data-maction="trim-mode-clock">${this._t('lbl.clock_time', {}, 'Clock time')}</button>
         </div>
+        ${extNote}
         <div class="wd-form-grid">
           <div class="wd-field"><label>${this._t('lbl.start', {}, 'Start')}${ulbl}</label><input type="${itype}" id="wd-trim-start" ${iattr} value="${sv}"></div>
           <div class="wd-field"><label>${this._t('lbl.end', {}, 'End')}${ulbl}</label><input type="${itype}" id="wd-trim-end" ${iattr} value="${ev}"></div>
@@ -12687,14 +12895,18 @@ class HaWashdataPanel extends HTMLElement {
   }
 
   // The context as one drawable series plus its extent, or null when none is
-  // shown (off, loading, nothing recorded, or Trim/Split, which edit the trace and
-  // must not suggest they can reach outside it). A change-only sensor holds its
+  // shown (off, loading, nothing recorded, or Split, which edits the trace and
+  // must not suggest it can reach outside it). Trim draws only the history after
+  // the end, which its end handle can move into (#536). A change-only sensor holds its
   // value until the next row, so it is drawn as steps: a straight line from the
   // last idle row to the first cycle reading would invent a slow rise that never
   // happened. A null power (an unavailable row) breaks the line.
   _cycleContextSeries(m) {
-    if (!m || (m.mode !== 'view' && m.mode !== 'review')) return null;
-    const d = m.ctx && m.ctx.data;
+    if (!m) return null;
+    // Trim shows the history after the end, which the end can move into (#536).
+    const trim = m.mode === 'trim';
+    if (!trim && m.mode !== 'view' && m.mode !== 'review') return null;
+    const d = trim ? (m.ext && m.ext.data) : (m.ctx && m.ctx.data);
     const samples = (m.curve && m.curve.samples) || [];
     if (!d || !d.available || !samples.length) return null;
     const first = samples[0], last = samples[samples.length - 1];
@@ -12707,8 +12919,9 @@ class HaWashdataPanel extends HTMLElement {
       hold = w;
     };
     const rows = (list, keep) => (Array.isArray(list) ? list : []).filter(p => Array.isArray(p) && Number.isFinite(p[0]) && keep(p[0]));
-    const before = rows(d.before, t => t < first[0]);
-    const after = rows(d.after, t => t >= last[0]);
+    const lim = trim ? this._trimEndLimit(m) : Infinity;
+    const before = trim ? [] : rows(d.before, t => t < first[0]);
+    const after = rows(d.after, t => t >= last[0] && t <= lim);
     before.forEach(([t, w]) => add(t, w));
     // Hold the last reading up to the start, then rise into the trace's first one.
     if (hold != null) { pts.push([first[0], hold]); pts.push([first[0], first[1]]); }
@@ -12717,12 +12930,12 @@ class HaWashdataPanel extends HTMLElement {
       hold = null;
       add(last[0], last[1]);
       after.forEach(([t, w]) => add(t, w));
-      const endX = Number(d.after_end_s) || 0;
+      const endX = Math.min(Number(d.after_end_s) || 0, lim);
       if (hold != null && endX > pts[pts.length - 1][0]) pts.push([endX, hold]);
     }
     if (!pts.some(p => p[1] != null)) return null;
     const xStart = before.length ? Math.min(before[0][0], -(Number(d.before_s) || 0)) : first[0];
-    const xEnd = after.length ? Math.max(pts[pts.length - 1][0], Number(d.after_end_s) || 0) : last[0];
+    const xEnd = after.length ? Math.max(pts[pts.length - 1][0], Math.min(Number(d.after_end_s) || 0, lim)) : last[0];
     return {
       series: { kind: 'context', points: pts, stroke: '#9e9e9e', width: 2, alpha: 1, bounded: true, aside: true,
         name: this._tText('lbl.cycle_context_series', {}, 'Recorder history') },
@@ -13252,7 +13465,7 @@ class HaWashdataPanel extends HTMLElement {
       this._ws({ type: `${_DOMAIN}/set_user_prefs`, prefs: { [key]: val } }).catch(() => {});
       const dev = this._devices[this._selIdx];
       if (dev && this._tab === 'status') {
-        try { this._powerData = await this._ws({ type: `${_DOMAIN}/get_power_history`, entry_id: dev.entry_id, with_raw: this._pref('show_raw_active', false) }); } catch (_) { /* keep */ }
+        try { await this._fetchPowerHistory(dev.entry_id); } catch (_) { /* keep */ }
       }
       this._render();
     }));
@@ -13857,10 +14070,21 @@ class HaWashdataPanel extends HTMLElement {
       const eid = dev && dev.entry_id;
       if (!eid || !k) return;
       try {
-        await this._ws({ type: `${_DOMAIN}/set_suggestion_lock`, entry_id: eid, key: k, locked: true });
+        const res = await this._ws({ type: `${_DOMAIN}/set_suggestion_lock`, entry_id: eid, key: k, locked: true });
         if (!this._isActiveEntry(eid)) return;
-        this._suggestions = (this._suggestions || []).filter(s => s.key !== k);
-        if (!(this._lockedSuggestions || []).includes(k)) (this._lockedSuggestions = this._lockedSuggestions || []).push(k);
+        if (res && res.reloaded) {
+          // The device reloaded during the write: show what the live one holds.
+          await this._fetchSuggestions(eid);
+          if (!this._isActiveEntry(eid)) return;
+          if (!(this._lockedSuggestions || []).includes(k)) {
+            this._showToast(this._t('msg.sug_mute_failed', {}, 'Could not mute suggestion'), 'error');
+            this._render();
+            return;
+          }
+        } else {
+          this._suggestions = (this._suggestions || []).filter(s => s.key !== k);
+          if (!(this._lockedSuggestions || []).includes(k)) (this._lockedSuggestions = this._lockedSuggestions || []).push(k);
+        }
         this._showToast(this._t('msg.sug_muted', {}, "Won't suggest this setting again"), 'info');
         this._render();
       } catch (_) {
@@ -13939,6 +14163,21 @@ class HaWashdataPanel extends HTMLElement {
     const s = sr.getElementById('wd-trim-start'), e = sr.getElementById('wd-trim-end');
     if (s) s.value = clock ? this._offsetToClock(m.trim.start) : Math.round(m.trim.start);
     if (e) e.value = clock ? this._offsetToClock(m.trim.end) : Math.round(m.trim.end);
+    const note = sr.getElementById('wd-trim-ext-note');
+    if (note) note.innerHTML = this._trimExtendNoteHtml(m);
+  }
+
+  // #536: says that the history after the cycle is drawn and the end can move into
+  // it, or, once it has, that those readings are added.
+  _trimExtendNoteHtml(m) {
+    const full = (m && m.curve && m.curve.full_duration_s) || 0;
+    if (m.trim && m.trim.end > full + 1) {
+      return `<p class="wd-info wd-trim-extend" style="margin:4px 0 8px">${this._t('msg.trim_extend_note', {}, 'The end is past the recorded cycle: the readings Home Assistant recorded up to it are added.')}</p>`;
+    }
+    if (this._trimEndLimit(m) > full + 1) {
+      return `<p class="wd-info wd-trim-extend" style="margin:4px 0 8px">${this._t('msg.trim_extend_hint', {}, 'Grey: what Home Assistant recorded after the cycle. Drag the end into it to add it to the cycle.')}</p>`;
+    }
+    return '';
   }
 
   // Snap the trim window to the nearest real sample offsets so the shaded
@@ -13952,22 +14191,79 @@ class HaWashdataPanel extends HTMLElement {
     const m = this._modal;
     const samples = (m.curve && m.curve.samples) || [];
     if (samples.length < 2) return;
-    const snap = (v) => samples.reduce(
+    const snap = (v, pts) => pts.reduce(
       (best, s) => (Math.abs(s[0] - v) < Math.abs(best - v) ? s[0] : best),
-      samples[0][0],
+      pts[0][0],
     );
-    m.trim.start = snap(m.trim.start);
-    m.trim.end = snap(m.trim.end);
+    // Past the trace both handles land on a recorded reading (#536), which the
+    // store snaps to as well; inside it, on the trace's own samples.
+    const pts = samples.concat(this._trimExtensionRows(m));
+    m.trim.start = snap(m.trim.start, pts);
+    m.trim.end = snap(m.trim.end, pts);
     if (m.trim.end <= m.trim.start) {
-      const startIdx = samples.findIndex((s) => s[0] === m.trim.start);
-      if (startIdx >= 0 && startIdx + 1 < samples.length) {
-        m.trim.end = samples[startIdx + 1][0];
+      const startIdx = pts.findIndex((s) => s[0] === m.trim.start);
+      if (startIdx >= 0 && startIdx + 1 < pts.length) {
+        m.trim.end = pts[startIdx + 1][0];
       } else if (startIdx > 0) {
-        // Start snapped to the last sample: pull start back to the previous
-        // sample instead, so the window always has positive width.
-        m.trim.start = samples[startIdx - 1][0];
+        // Start snapped to the last reading: pull start back to the previous
+        // one instead, so the window always has positive width.
+        m.trim.start = pts[startIdx - 1][0];
       }
     }
+  }
+
+  // The recorder readings after the trace Trim may move the end onto (#536):
+  // real ones only, up to the furthest end allowed.
+  _trimExtensionRows(m) {
+    const d = m && m.ext && m.ext.data;
+    const samples = (m && m.curve && m.curve.samples) || [];
+    if (!d || !d.available || !samples.length) return [];
+    const last = samples[samples.length - 1][0], lim = this._trimEndLimit(m);
+    return (Array.isArray(d.after) ? d.after : [])
+      .filter(p => Array.isArray(p) && Number.isFinite(p[0]) && p[1] != null && p[0] > last && p[0] <= lim);
+  }
+
+  // The furthest Trim may move the end (#536): the trace's own end, or into the
+  // recorder history after it, short of the next run.
+  _trimEndLimit(m) {
+    const full = (m && m.curve && m.curve.full_duration_s) || 0;
+    const d = m && m.ext && m.ext.data;
+    if (!d || !d.available) return full;
+    let lim = Math.max(full, Number(d.after_end_s) || 0);
+    if (d.next_start_s != null && Number.isFinite(+d.next_start_s)) lim = Math.min(lim, +d.next_start_s - 1);
+    return Math.max(full, lim);
+  }
+
+  // Fetch the recorder history after the trace for Trim (#536). Only a cycle this
+  // device recorded: the backend answers `not_live` for any other.
+  async _loadTrimExtension(entryId, cycleId) {
+    const m = this._modal;
+    if (!m || m.type !== 'cycle-detail' || m.cycleId !== cycleId) return;
+    const curve = m.curve;
+    if (!curve || curve.is_reference || !(curve.samples || []).length) { m.ext = { loading: false, data: null }; return; }
+    // Asked again on every entry into Trim (the recorder keeps recording after
+    // the cycle), but never twice at once.
+    if (m.ext && m.ext.loading) return;
+    const prev = (m.ext && m.ext.data) || null;
+    m.ext = { loading: true, data: prev };
+    let data = null;
+    try {
+      data = await this._ws({ type: `${_DOMAIN}/get_cycle_context`, entry_id: entryId, cycle_id: cycleId, before_s: 0, after_s: _TRIM_EXTEND_MAX_S });
+    } catch (_) { data = null; }
+    const cur = this._modal;
+    if (!cur || cur.type !== 'cycle-detail' || cur.cycleId !== cycleId || cur.entryId !== entryId) return;
+    // A failed refetch keeps what an earlier one returned.
+    cur.ext = { loading: false, data: data || prev };
+    if (cur.mode !== 'trim') return;
+    // The render replaces the canvas, and its pointerup never reaches the old
+    // one: a drag left set would follow the pointer with no button down. End it
+    // where it is, as a release would. A refetch can also bring the limit in
+    // (a run started since): an end past it is pulled back onto a reading.
+    const lim = this._trimEndLimit(cur);
+    const pastLimit = cur.trim && cur.trim.end > lim;
+    if (pastLimit) cur.trim.end = lim;
+    if (cur.drag || pastLimit) { cur.drag = null; this._snapTrimBounds(); }
+    this._render();
   }
 
   // Trim-input value <-> cycle-offset seconds (supports the clock-time mode).
@@ -13990,7 +14286,8 @@ class HaWashdataPanel extends HTMLElement {
     const dt = new Date(start);
     dt.setHours(p[0] || 0, p[1] || 0, p[2] || 0, 0);
     let off = (dt - start) / 1000;
-    const full = (m.curve && m.curve.full_duration_s) || 0;
+    // In Trim the end may reach into the recorder history after the trace (#536).
+    const full = m.mode === 'trim' ? this._trimEndLimit(m) : ((m.curve && m.curve.full_duration_s) || 0);
     // Only apply the past-midnight +24h correction when the shifted value still
     // lands inside the cycle. An early START (a clock time before the cycle's
     // actual start) would otherwise wrap forward a full day and clamp to the far
@@ -14031,7 +14328,7 @@ class HaWashdataPanel extends HTMLElement {
       // 'input' tracks the live value for the preview; 'change' (blur/Enter)
       // commits and snaps both handles to real samples (#373).
       if (start) start.addEventListener('input', () => { const off = this._trimInputToOffset(start.value); if (off === null) return; m.trim.start = Math.max(0, Math.min(off, m.trim.end - 1)); this._drawCycleEditor(); });
-      if (end) end.addEventListener('input', () => { const off = this._trimInputToOffset(end.value); if (off === null) return; m.trim.end = Math.min(m.curve.full_duration_s, Math.max(off, m.trim.start + 1)); this._drawCycleEditor(); });
+      if (end) end.addEventListener('input', () => { const off = this._trimInputToOffset(end.value); if (off === null) return; m.trim.end = Math.min(this._trimEndLimit(m), Math.max(off, m.trim.start + 1)); this._drawCycleEditor(); });
       const commit = () => { this._snapTrimBounds(); this._syncTrimInputs(); this._drawCycleEditor(); };
       if (start) start.addEventListener('change', commit);
       if (end) end.addEventListener('change', commit);
@@ -14069,7 +14366,7 @@ class HaWashdataPanel extends HTMLElement {
         if (!m.drag || cyc._wdPinching) return; const wd = cyc._wd; if (!wd) return;
         const r = cyc.getBoundingClientRect(); const x = wd.cssToX(e.clientX - r.left);
         if (m.drag === 'start') m.trim.start = Math.min(x, m.trim.end - 1);
-        else m.trim.end = Math.max(x, m.trim.start + 1);
+        else m.trim.end = Math.min(this._trimEndLimit(m), Math.max(x, m.trim.start + 1));
         this._syncTrimInputs(); this._drawCycleEditor();
       });
       cyc.addEventListener('pointerup', stop); cyc.addEventListener('pointercancel', stop);
@@ -14363,14 +14660,14 @@ class HaWashdataPanel extends HTMLElement {
       );
 
     } else if (a === 'rec-start') {
-      this._ws({ type: `${_DOMAIN}/start_recording`, entry_id: eid }).then(() => { this._showToast(this._t('toast.recording_started', {}, 'Recording started')); return this._fetchRecState(eid); }).then(() => this._render()).catch(e => this._showToast(this._tText('toast.start_failed', {error: e.message || e}, 'Start failed: ' + (e.message || e)), 'error'));
+      this._ws({ type: `${_DOMAIN}/start_recording`, entry_id: eid }).then(() => { this._showToast(this._t('toast.recording_started', {}, 'Recording started')); return this._fetchRecState(eid, true); }).then(() => this._render()).catch(e => this._showToast(this._tText('toast.start_failed', {error: e.message || e}, 'Start failed: ' + (e.message || e)), 'error'));
     } else if (a === 'rec-stop') {
-      this._ws({ type: `${_DOMAIN}/stop_recording`, entry_id: eid }).then(() => { this._showToast(this._t('toast.recording_stopped', {}, 'Recording stopped')); return this._fetchRecState(eid); }).then(() => this._render()).catch(e => this._showToast(this._tText('toast.stop_failed', {error: e.message || e}, 'Stop failed: ' + (e.message || e)), 'error'));
+      this._ws({ type: `${_DOMAIN}/stop_recording`, entry_id: eid }).then(() => { this._showToast(this._t('toast.recording_stopped', {}, 'Recording stopped')); return this._fetchRecState(eid, true); }).then(() => this._render()).catch(e => this._showToast(this._tText('toast.stop_failed', {error: e.message || e}, 'Stop failed: ' + (e.message || e)), 'error'));
     } else if (a === 'rec-process-open') {
       this._fetchProfiles(eid).then(() => { this._modal = { type: 'process-recording' }; this._render(); });
     } else if (a === 'rec-discard') {
       this._modal = { type: 'confirm', title: this._t('modal.discard_recording_title', {}, 'Discard Recording'), message: this._t('modal.discard_recording_msg', {}, 'Discard the saved recording? This cannot be undone.'), okLabel: this._t('btn.discard', {}, 'Discard'),
-        onOk: async () => { try { await this._ws({ type: `${_DOMAIN}/discard_recording`, entry_id: eid }); this._showToast(this._t('toast.recording_discarded', {}, 'Recording discarded')); await this._fetchRecState(eid); } catch (e) { this._showToast(this._tText('toast.discard_failed', {error: e.message || e}, 'Discard failed: ' + (e.message || e)), 'error'); } } };
+        onOk: async () => { try { await this._ws({ type: `${_DOMAIN}/discard_recording`, entry_id: eid }); this._showToast(this._t('toast.recording_discarded', {}, 'Recording discarded')); await this._fetchRecState(eid, true); } catch (e) { this._showToast(this._tText('toast.discard_failed', {error: e.message || e}, 'Discard failed: ' + (e.message || e)), 'error'); } } };
       this._render();
 
     } else if (a === 'fb-confirm' || a === 'fb-pick' || a === 'fb-ignore') {
@@ -14736,10 +15033,26 @@ class HaWashdataPanel extends HTMLElement {
     }
   }
 
-  _applyAllSuggestions(eid, keys) {
+  _applyAllSuggestions(eid, keys, values) {
     this._busyRun('save-settings', async () => {
       try {
-        await this._ws({ type: `${_DOMAIN}/apply_suggestions`, entry_id: eid, keys });
+        const res = await this._ws({ type: `${_DOMAIN}/apply_suggestions`, entry_id: eid, keys, values });
+        if (res && res.success === false && (res.changed || []).length) {
+          // A suggestion changed after the preview: nothing was written. Show the
+          // list as it now stands so the next Apply previews the new values.
+          if (!this._isActiveEntry(eid)) return;
+          this._suggestions = res.suggestions || [];
+          this._lockedSuggestions = res.locked_suggestions || [];
+          this._showToast(this._t('toast.suggestions_changed', {}, 'The suggestions changed since you reviewed them. Nothing was saved; check them and apply again.'), 'warning');
+          return;
+        }
+        if (res && res.success === false) {
+          // Nothing written (every selected suggestion withdrawn or no longer
+          // offered), so nothing reloads: say so and show the list as it stands.
+          this._showToast(this._t('toast.suggestions_none_applied', {}, 'No setting changed: the selected suggestions no longer apply'), 'info');
+          await this._fetchSuggestions(eid);
+          return;
+        }
         this._showToast(this._t('toast.suggestions_applied', {}, 'Suggestions applied; integration reloading'));
         await this._fetchSuggestions(eid);
         const r = await this._ws({ type: `${_DOMAIN}/get_options`, entry_id: eid });
@@ -14748,13 +15061,20 @@ class HaWashdataPanel extends HTMLElement {
         this._prevOpts = null;
         this._cascadePending = {};
         this._preCascadeOpts = null;
-      } catch (e) { this._showToast(this._tText('toast.apply_failed', {error: e.message || e}, 'Apply failed: ' + (e.message || e)), 'error'); }
+      } catch (e) {
+        this._showToast(this._tText('toast.apply_failed', {error: e.message || e}, 'Apply failed: ' + (e.message || e)), 'error');
+        // A refusal can come after the suggestions were cleared (cycles_changed):
+        // show the list as it stands, not the one a second Apply finds empty.
+        await this._fetchSuggestions(eid);
+      }
     });
   }
 
   _onActSuggestions(a, btn, dev, eid, sr) {
     if (a === 'sug-apply-all') {
       const keys = this._suggestions.map(s => s.key);
+      // The values the preview shows: Apply writes nothing if one changed since.
+      const values = Object.fromEntries(this._suggestions.map(s => [s.key, s.suggested]));
       // Preview first: up to 17 coupled changes used to land on one click.
       const items = this._suggestions.map(sg => {
         const f = _FIELD_BY_KEY[sg.key] || {};
@@ -14770,7 +15090,7 @@ class HaWashdataPanel extends HTMLElement {
         title: this._t('modal.apply_suggestions_title', {}, 'Apply suggestions'),
         message: this._tText('modal.apply_suggestions_msg', {n: items.length}, `Change these ${items.length} settings? The integration reloads after saving.`),
         okLabel: this._t('btn.apply_all', {}, 'Apply all'),
-        onOk: () => this._applyAllSuggestions(eid, keys),
+        onOk: () => this._applyAllSuggestions(eid, keys, values),
       };
       this._render();
 
@@ -14797,8 +15117,14 @@ class HaWashdataPanel extends HTMLElement {
           const lastOk = results.slice().reverse().find(r => r.status === 'fulfilled');
           this._lockedSuggestions = (lastOk && lastOk.value && lastOk.value.locked_suggestions) || [];
           await this._fetchSuggestions(eid);
+          if (!this._isActiveEntry(eid)) return;
+          // A full reload during a write can leave the live device holding a key it
+          // answered for (`reloaded`): judged on the mute list as it now stands.
+          const stillMuted = keys.some(k => (this._lockedSuggestions || []).includes(k));
           if (failed) {
             this._showToast(this._tText('toast.error', {error: `${failed} suggestion(s) failed to unlock`}, `${failed} suggestion(s) failed to unlock`), 'error');
+          } else if (stillMuted) {
+            this._showToast(this._t('msg.sug_unmute_incomplete', {}, 'Reset did not complete: some suggestions are still muted. Try again.'), 'error');
           } else {
             this._showToast(this._t('msg.sug_unmuted_all', {}, 'Muted suggestions reset'), 'success');
           }
@@ -14812,7 +15138,11 @@ class HaWashdataPanel extends HTMLElement {
           const n = (r && r.count) || 0;
           this._showToast(n ? this._tText('toast.analysis_complete', {count: n}, `Analysis complete: ${n} suggestion(s)`) : this._t('toast.analysis_complete_none', {}, 'Analysis complete: no new suggestions'));
           await this._fetchSuggestions(eid);
-        } catch (e) { this._showToast(this._tText('toast.analysis_failed', {error: e.message || e}, 'Analysis failed: ' + (e.message || e)), 'error'); }
+        } catch (e) {
+          this._showToast(this._tText('toast.analysis_failed', {error: e.message || e}, 'Analysis failed: ' + (e.message || e)), 'error');
+          // Passes before the failure may have stored suggestions: show them.
+          await this._fetchSuggestions(eid);
+        }
       });
     }
   }
@@ -15570,7 +15900,7 @@ class HaWashdataPanel extends HTMLElement {
       const tail = parseFloat(sr.getElementById('wd-pr-tail')?.value || 0);
       this._modal = null;
       if (!profileName) { this._showToast(this._t('msg.toast_profile_name_required', {}, 'Profile name is required'), 'error'); this._render(); return; }
-      try { await this._ws({ type: `${_DOMAIN}/process_recording`, entry_id: eid, profile_name: profileName, save_mode: mode, head_trim: head, tail_trim: tail }); this._showToast(this._t('toast.recording_saved', {}, 'Recording saved to profile')); await this._fetchRecState(eid); await this._fetchProfiles(eid); }
+      try { await this._ws({ type: `${_DOMAIN}/process_recording`, entry_id: eid, profile_name: profileName, save_mode: mode, head_trim: head, tail_trim: tail }); this._showToast(this._t('toast.recording_saved', {}, 'Recording saved to profile')); await this._fetchRecState(eid, true); await this._fetchProfiles(eid); }
       catch (e) { this._showToast(this._tText('msg.toast_save_failed', {error: e.message || e}, 'Save failed: ' + (e.message || e)), 'error'); }
       this._render();
     } else if (action === 'correct-fb-ok' && eid) {
@@ -16103,7 +16433,7 @@ class HaWashdataPanel extends HTMLElement {
     // ---- Cycle inspector ----
     if (m && m.type === 'cycle-detail') {
       if (action === 'cyc-view') { m.mode = 'view'; this._render(); return; }
-      if (action === 'cyc-trim') { m.mode = 'trim'; if (!m.trim || m.trim.end <= 0) m.trim = { start: 0, end: (m.curve && m.curve.full_duration_s) || 0 }; this._render(); return; }
+      if (action === 'cyc-trim') { m.mode = 'trim'; if (!m.trim || m.trim.end <= 0) m.trim = { start: 0, end: (m.curve && m.curve.full_duration_s) || 0 }; this._render(); this._loadTrimExtension(eid, m.cycleId); return; }
       if (action === 'cyc-split') { m.mode = 'split'; this._render(); return; }
       if (action === 'cyc-review') { m.mode = 'review'; this._render(); return; }
       if (action === 'cyc-ctx') {
@@ -16183,17 +16513,23 @@ class HaWashdataPanel extends HTMLElement {
         // The trim is irreversible (no undo). Confirm before discarding the
         // majority of the trace so an accidental collapse can't slip through on
         // a single click (#373).
+        // Of the ORIGINAL trace: an extension past its end adds readings but
+        // keeps nothing of what the start cut removes.
         const full = (m.curve && m.curve.full_duration_s) || 0;
-        const keptPct = full > 0 ? Math.max(0, Math.round(((e2 - s) / full) * 100)) : 100;
+        const keptPct = full > 0 ? Math.max(0, Math.round(((Math.min(e2, full) - s) / full) * 100)) : 100;
         if (keptPct < 50 && !confirm(this._tText('msg.trim_destructive_confirm', {pct: keptPct}, `This keeps only ${keptPct}% of the cycle and cannot be undone. Continue?`))) return;
+        const extended = e2 > full + 1;
         this._kickAndTrack(
           { type: `${_DOMAIN}/trim_cycle`, entry_id: eid, cycle_id: cid, start_s: s, end_s: e2 },
           'cyc-trim-apply',
           async () => {
-            this._showToast(this._t('toast.cycle_trimmed', {}, 'Cycle trimmed'));
+            this._showToast(extended
+              ? this._t('toast.cycle_extended', {}, 'Cycle end moved; the recorded readings were added')
+              : this._t('toast.cycle_trimmed', {}, 'Cycle trimmed'));
             await this._closeCycleDetail(eid);
             await this._fetchCycles(eid);
           },
+          (code) => this._trimErrorText(code),
         );
         return;
       }
@@ -16437,6 +16773,9 @@ class HaWashdataPanel extends HTMLElement {
       const n = parseFloat(el.value);
       if (!isNaN(n)) vals[key] = n;
       else if (el.value !== '') vals[key] = el.value;
+      // An emptied clearable field saves as unset (#535), so the rules must not
+      // keep judging the stored value the save is about to drop.
+      else if ((_FIELD_BY_KEY[key] || {}).clearable) vals[key] = null;
     });
     return vals;
   }
@@ -16467,8 +16806,12 @@ class HaWashdataPanel extends HTMLElement {
         // Tag the error with `suggFix` when a pending suggestion for this key
         // would satisfy the constraint — so the panel can explain that instead
         // of offering a generic "Use X" fix button.
+        // Only when staging it breaks no rule that holds now: an 8 W Stop over a
+        // 7 W Start would cascade Start up rather than keep the user's (PR #529 review).
         const sugV = suggMap[key];
-        const errInfo = (sugV != null && !rule.check({...vals, [key]: sugV}, ctx))
+        const staged = {...vals, [key]: sugV};
+        const errInfo = (sugV != null && !rule.check(staged, ctx)
+          && _SETTING_CONFLICTS.every(r => r.check(vals, ctx) || !r.check(staged, ctx)))
           ? {...info, suggFix: sugV}
           : info;
         (keyErrors[key] = keyErrors[key] || []).push(errInfo);

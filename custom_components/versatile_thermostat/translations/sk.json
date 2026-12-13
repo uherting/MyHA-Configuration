@@ -27,13 +27,14 @@
           "power": "Správa napájania",
           "presence": "Detekcia prítomnosti",
           "advanced": "Pokročilé parametre",
-          "auto_start_stop": "Automatické spustenie a zastavenie",
+          "auto_start_stop": "Automatické spustenie a zastavenie (zastarané)",
           "valve_regulation": "Konfigurácia regulácie ventilu",
           "sync_device_internal_temp": "Synchronizácia teploty zariadenia",
           "lock": "Správa zámku",
           "finalize": "Všetko hotové",
           "configuration_not_complete": "Konfigurácia nie je dokončená",
-          "heating_failure_detection": "Detekcia porúch vykurovania"
+          "heating_failure_detection": "Detekcia porúch vykurovania (zastarané)",
+          "auto_tpi_configuration": "Auto TPI - Konfigurácia"
         }
       },
       "lock": {
@@ -89,7 +90,12 @@
           "use_power_feature": "Použite správu napájania",
           "use_presence_feature": "Použite detekciu prítomnosti",
           "use_central_boiler_feature": "Použite centrálny kotol. Začiarknutím tohto políčka pridáte ovládanie do centrálneho kotla. Po zaškrtnutí tohto políčka budete musieť nakonfigurovať VTherm, ktorý bude mať ovládanie centrálneho kotla, aby sa prejavilo. Ak jeden VTherm vyžaduje ohrev, kotol sa zapne. Ak žiadny VTherm nevyžaduje ohrev, kotol sa vypne. Príkazy na zapnutie/vypnutie centrálneho kotla sú uvedené na príslušnej konfiguračnej stránke",
-          "use_heating_failure_detection_feature": "Použiť detekciu porúch vykurovania"
+          "use_heating_failure_detection_feature": "Použiť detekciu porúch vykurovania",
+          "use_auto_start_stop_feature": "Použite funkciu automatického spustenia a zastavenia"
+        },
+        "data_description": {
+          "use_heating_failure_detection_feature": "Zastarané: nahradené pluginom {heating_failure_detection_plugin_link}. Konfigurácia v jadre funguje ďalej, ale nové inštalácie by mali používať plugin.",
+          "use_auto_start_stop_feature": "Zastarané: nahradené pluginom {auto_start_stop_plugin_link}. Konfigurácia v jadre funguje ďalej, ale nové inštalácie by mali používať plugin."
         }
       },
       "type": {
@@ -158,12 +164,14 @@
         "data": {
           "tpi_coef_int": "Koeficient na použitie pre vnútornú teplotnú deltu",
           "tpi_coef_ext": "Koeficient na použitie pre deltu vonkajšej teploty",
-          "use_tpi_central_config": "Použite centrálnu konfiguráciu TPI"
+          "use_tpi_central_config": "Použite centrálnu konfiguráciu TPI",
+          "auto_tpi_mode": "Povoliť učenie Auto TPI"
         },
         "data_description": {
           "tpi_coef_int": "Koeficient na použitie pre vnútornú teplotnú deltu",
           "tpi_coef_ext": "Koeficient na použitie pre deltu vonkajšej teploty",
-          "use_tpi_central_config": "Začiarknite, ak chcete použiť centrálnu konfiguráciu TPI. Zrušte začiarknutie, ak chcete použiť špecifickú konfiguráciu TPI pre tento VTherm"
+          "use_tpi_central_config": "Začiarknite, ak chcete použiť centrálnu konfiguráciu TPI. Zrušte začiarknutie, ak chcete použiť špecifickú konfiguráciu TPI pre tento VTherm",
+          "auto_tpi_mode": "Učiace relácie TPI sa spúšťajú ručne, najprv si prečítajte dokumentáciu."
         }
       },
       "presets": {
@@ -303,16 +311,20 @@
         }
       },
       "auto_tpi_configuration": {
+        "title": "Auto TPI - Konfigurácia",
+        "description": "Všeobecné nastavenia učenia Auto TPI.",
         "data": {
-          "auto_tpi_cooling_rate": "Rýchlosť chladenia ({unit}/h)"
+          "heater_heating_time": "Čas ohrevu (min)",
+          "auto_tpi_continuous_kext": "Priebežné učenie Kext"
         },
         "data_description": {
-          "auto_tpi_cooling_rate": "Schopnosť chladiča ochladzovať ({unit} za hodinu). Pre automatické učenie (bootstrap) ponechajte hodnotu 0."
+          "heater_heating_time": "Čas, za ktorý sa ohrievač dostane na plný výkon po zapnutí (v minútach). Auto TPI ho používa na nastavenie cieľovej rýchlosti odozvy regulácie.\n\n| Typ | Čas ohrevu |\n| :--- | :--- |\n| Elektrický radiátor | 5mn |\n| Vodný radiátor | 15mn |\n| Podlahové kúrenie | 30mn |",
+          "auto_tpi_continuous_kext": "Zaškrtnutím povolíte priebežné učenie vonkajšieho koeficientu (Kext) mimo učiacich relácií Auto TPI."
         }
       },
       "heating_failure_detection": {
         "title": "Detekcia porúch vykurovania",
-        "description": "Konfigurácia funkcie detekcie porúch vykurovania. Detekuje anomálie, keď sa očakáva vykurovanie, ale teplota nestúpa, alebo keď je vykurovanie vypnuté, ale teplota stále stúpa.",
+        "description": "Konfigurácia funkcie detekcie porúch vykurovania. Detekuje anomálie, keď sa očakáva vykurovanie, ale teplota nestúpa, alebo keď je vykurovanie vypnuté, ale teplota stále stúpa. Zastaraná funkcia, nahradená pluginom {heating_failure_detection_plugin_link}. Konfigurácia v jadre funguje ďalej, ale nové inštalácie by mali používať plugin.",
         "data": {
           "use_heating_failure_detection_feature": "Povoliť detekciu porúch vykurovania",
           "use_heating_failure_detection_central_config": "Použiť centrálnu konfiguráciu detekcie porúch",
@@ -330,6 +342,13 @@
           "heating_failure_detection_delay": "Čas v minútach na čakanie pred kontrolou, či sa teplota zmenila podľa očakávania",
           "temperature_change_tolerance": "Minimálna zmena teploty v stupňoch považovaná za významnú. Menšie zmeny sú ignorované na filtrovanie šumu snímača (predvolené: 0.5°C)",
           "failure_detection_enable_template": "Voliteľná šablóna Jinja2, ktorá musí vrátiť True na povolenie detekcie. Užitočné na dočasné vypnutie detekcie, keď je aktívny externý zdroj tepla (napr. `is_state('binary_sensor.pec_na_drevo', 'off')` v dvojitých zložených zátvorkách). Ak je prázdne, detekcia je vždy povolená."
+        }
+      },
+      "auto_start_stop": {
+        "title": "Automatické spustenie a zastavenie",
+        "description": "Zastaraná funkcia, nahradená pluginom {auto_start_stop_plugin_link}. Konfigurácia v jadre funguje ďalej, ale nové inštalácie by mali používať plugin. Nižšie uvedená úroveň detekcie sa jadrom stále uplatňuje, kým je funkcia zapnutá.",
+        "data": {
+          "auto_start_stop_level": "Úroveň detekcie"
         }
       }
     },
@@ -378,13 +397,13 @@
           "power": "Správa napájania",
           "presence": "Detekcia prítomnosti",
           "advanced": "Pokročilé parametre",
-          "auto_start_stop": "Automatické spustenie a zastavenie",
+          "auto_start_stop": "Automatické spustenie a zastavenie (zastarané)",
           "valve_regulation": "Konfigurácia regulácie ventilu",
           "sync_device_internal_temp": "Synchronizácia teploty zariadenia",
           "lock": "Správa zámku",
           "finalize": "Všetko hotové",
           "configuration_not_complete": "Konfigurácia nie je dokončená",
-          "heating_failure_detection": "Detekcia porúch vykurovania"
+          "heating_failure_detection": "Detekcia porúch vykurovania (zastarané)"
         }
       },
       "lock": {
@@ -438,7 +457,12 @@
           "use_power_feature": "Použite správu napájania",
           "use_presence_feature": "Použite detekciu prítomnosti",
           "use_central_boiler_feature": "Použite centrálny kotol. Začiarknutím tohto políčka pridáte ovládanie do centrálneho kotla. Po zaškrtnutí tohto políčka budete musieť nakonfigurovať VTherm, ktorý bude mať ovládanie centrálneho kotla, aby sa prejavilo. Ak jeden VTherm vyžaduje ohrev, kotol sa zapne. Ak žiadny VTherm nevyžaduje ohrev, kotol sa vypne. Príkazy na zapnutie/vypnutie centrálneho kotla sú uvedené na príslušnej konfiguračnej stránke",
-          "use_heating_failure_detection_feature": "Použiť detekciu porúch vykurovania"
+          "use_heating_failure_detection_feature": "Použiť detekciu porúch vykurovania",
+          "use_auto_start_stop_feature": "Použite funkciu automatického spustenia a zastavenia"
+        },
+        "data_description": {
+          "use_heating_failure_detection_feature": "Zastarané: nahradené pluginom {heating_failure_detection_plugin_link}. Konfigurácia v jadre funguje ďalej, ale nové inštalácie by mali používať plugin.",
+          "use_auto_start_stop_feature": "Zastarané: nahradené pluginom {auto_start_stop_plugin_link}. Konfigurácia v jadre funguje ďalej, ale nové inštalácie by mali používať plugin."
         }
       },
       "type": {
@@ -507,12 +531,14 @@
         "data": {
           "tpi_coef_int": "Koeficient na použitie pre vnútornú teplotnú deltu",
           "tpi_coef_ext": "Koeficient na použitie pre vonkajšiu teplotnú deltu",
-          "use_tpi_central_config": "Použite centrálnu konfiguráciu TPI"
+          "use_tpi_central_config": "Použite centrálnu konfiguráciu TPI",
+          "auto_tpi_mode": "Povoliť učenie Auto TPI"
         },
         "data_description": {
           "tpi_coef_int": "Koeficient na použitie pre vnútornú teplotnú deltu",
           "tpi_coef_ext": "Koeficient na použitie pre deltu vonkajšej teploty",
-          "use_tpi_central_config": "Začiarknite, ak chcete použiť centrálnu konfiguráciu TPI. Zrušte začiarknutie, ak chcete použiť špecifickú konfiguráciu TPI pre tento VTherm"
+          "use_tpi_central_config": "Začiarknite, ak chcete použiť centrálnu konfiguráciu TPI. Zrušte začiarknutie, ak chcete použiť špecifickú konfiguráciu TPI pre tento VTherm",
+          "auto_tpi_mode": "Učiace relácie TPI sa spúšťajú ručne, najprv si prečítajte dokumentáciu."
         }
       },
       "presets": {
@@ -650,16 +676,20 @@
         }
       },
       "auto_tpi_configuration": {
+        "title": "Auto TPI - Konfigurácia - {name}",
+        "description": "Všeobecné nastavenia učenia Auto TPI.",
         "data": {
-          "auto_tpi_cooling_rate": "Rýchlosť chladenia ({unit}/h)"
+          "heater_heating_time": "Čas ohrevu (min)",
+          "auto_tpi_continuous_kext": "Priebežné učenie Kext"
         },
         "data_description": {
-          "auto_tpi_cooling_rate": "Schopnosť chladiča ochladzovať ({unit} za hodinu). Pre automatické učenie (bootstrap) ponechajte hodnotu 0."
+          "heater_heating_time": "Čas, za ktorý sa ohrievač dostane na plný výkon po zapnutí (v minútach). Auto TPI ho používa na nastavenie cieľovej rýchlosti odozvy regulácie.\n\n| Typ | Čas ohrevu |\n| :--- | :--- |\n| Elektrický radiátor | 5mn |\n| Vodný radiátor | 15mn |\n| Podlahové kúrenie | 30mn |",
+          "auto_tpi_continuous_kext": "Zaškrtnutím povolíte priebežné učenie vonkajšieho koeficientu (Kext) mimo učiacich relácií Auto TPI."
         }
       },
       "heating_failure_detection": {
-        "title": "Detekcia porúch vykurovania",
-        "description": "Konfigurácia funkcie detekcie porúch vykurovania. Detekuje anomálie, keď sa očakáva vykurovanie, ale teplota nestúpa, alebo keď je vykurovanie vypnuté, ale teplota stále stúpa.",
+        "title": "Detekcia porúch vykurovania - {name}",
+        "description": "Konfigurácia funkcie detekcie porúch vykurovania. Detekuje anomálie, keď sa očakáva vykurovanie, ale teplota nestúpa, alebo keď je vykurovanie vypnuté, ale teplota stále stúpa. Zastaraná funkcia, nahradená pluginom {heating_failure_detection_plugin_link}. Konfigurácia v jadre funguje ďalej, ale nové inštalácie by mali používať plugin.",
         "data": {
           "use_heating_failure_detection_feature": "Povoliť detekciu porúch vykurovania",
           "use_heating_failure_detection_central_config": "Použiť centrálnu konfiguráciu detekcie porúch",
@@ -677,6 +707,13 @@
           "heating_failure_detection_delay": "Čas v minútach na čakanie pred kontrolou, či sa teplota zmenila podľa očakávania",
           "temperature_change_tolerance": "Minimálna zmena teploty v stupňoch považovaná za významnú. Menšie zmeny sú ignorované na filtrovanie šumu snímača (predvolené: 0.5°C)",
           "failure_detection_enable_template": "Voliteľná šablóna Jinja2, ktorá musí vrátiť True na povolenie detekcie. Užitočné na dočasné vypnutie detekcie, keď je aktívny externý zdroj tepla (napr. `is_state('binary_sensor.pec_na_drevo', 'off')` v dvojitých zložených zátvorkách). Ak je prázdne, detekcia je vždy povolená."
+        }
+      },
+      "auto_start_stop": {
+        "title": "Automatické spustenie a zastavenie - {name}",
+        "description": "Zastaraná funkcia, nahradená pluginom {auto_start_stop_plugin_link}. Konfigurácia v jadre funguje ďalej, ale nové inštalácie by mali používať plugin. Nižšie uvedená úroveň detekcie sa jadrom stále uplatňuje, kým je funkcia zapnutá.",
+        "data": {
+          "auto_start_stop_level": "Úroveň detekcie"
         }
       }
     },
@@ -770,6 +807,16 @@
         }
       }
     },
+    "sensor": {
+      "auto_tpi_learning": {
+        "name": "Stav učenia Auto TPI",
+        "state": {
+          "disabled": "Zakázané",
+          "active": "Aktívne",
+          "off": "Vypnuté"
+        }
+      }
+    },
     "number": {
       "frost_temp": {
         "name": "Mráz"
@@ -822,6 +869,26 @@
     "set_hvac_mode_sleep": {
       "name": "Nastaviť režim HVAC na spánok",
       "description": "Prepne VTherm do sezónneho režimu spánku. Zobrazuje sa ako vypnutý a pre over_climate s priamym riadením ventilu a over_valve odošle hrubú požiadavku na otvorenie ventilu na 100 %. Fyzické otvorenie naďalej podlieha nastavenému riadeniu ventilu a limitom entity number."
+    },
+    "set_auto_tpi_mode": {
+      "name": "Nastaviť režim Auto TPI",
+      "description": "Povoliť alebo zakázať režim učenia Auto TPI",
+      "fields": {
+        "auto_tpi_mode": {
+          "name": "Režim Auto TPI",
+          "description": "Povoliť (true) alebo zakázať (false) učenie Auto TPI"
+        },
+        "reinitialise": {
+          "name": "Resetovať údaje učenia",
+          "description": "Resetovať všetky údaje učenia pri zapnutí režimu Auto TPI (predvolená hodnota je true)"
+        }
+      }
+    }
+  },
+  "issues": {
+    "auto_tpi_relearn": {
+      "title": "Auto TPI: znovu naučiť koeficienty pre {name}",
+      "description": "Učenie Auto TPI pre {name} bolo vylepšené. Koeficienty naučené predtým (Kint {kint}, Kext {kext}) môžu byť chybné, Kint je často výrazne nízky. Spustite novú učiacu reláciu z karty Auto TPI, z dashboardu Equinox alebo akciou `versatile_thermostat.set_auto_tpi_mode`. Relácia sa spustí znova od Kint 0.6. Táto správa zmizne, keď sa relácia spustí."
     }
   }
 }

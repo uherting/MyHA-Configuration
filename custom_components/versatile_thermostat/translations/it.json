@@ -28,14 +28,12 @@
                     "power": "Gestione energetica",
                     "presence": "Rilevata Presenza",
                     "advanced": "Parametri avanzati",
-                    "auto_start_stop": "Auto start and stop",
+                    "auto_start_stop": "Auto start and stop (deprecato)",
                     "valve_regulation": "Configurazione della regolazione della valvola",
                     "sync_device_internal_temp": "Sincronizza la temperatura del dispositivo",
                     "lock": "Blocco",
-                    "heating_failure_detection": "Rilevamento guasto riscaldamento",
+                    "heating_failure_detection": "Rilevamento guasto riscaldamento (deprecato)",
                     "auto_tpi_configuration": "Auto TPI - Configurazione",
-                    "auto_tpi_avg_settings": "Auto TPI - Media ponderata",
-                    "auto_tpi_ema_settings": "Auto TPI - EWMA",
                     "finalize": "Fatto",
                     "configuration_not_complete": "Configurazione non completata"
                 }
@@ -97,6 +95,10 @@
                     "use_central_boiler_feature": "Utilizza una caldaia centralizzata. Selezionare per aggiungere un controllo alla caldaia centralizzata. Dopo aver selezionato questa casella di controllo, occorre configurare il VTherm che avrà il controllo della caldaia centralizzata. Se un VTherm richiede il riscaldamento, la caldaia verrà accesa. Se nessun VTherm richiede il riscaldamento, la caldaia verrà spenta. I comandi per accendere/spegnere la caldaia centralizzata sono riportati nella relativa pagina di configurazione.",
                     "use_auto_start_stop_feature": "Usa la funzione auto start and stop",
                     "use_heating_failure_detection_feature": "Usa rilevamento guasti riscaldamento"
+                },
+                "data_description": {
+                    "use_auto_start_stop_feature": "Deprecato: sostituito dal plugin {auto_start_stop_plugin_link}. La configurazione del core continua a funzionare, ma le nuove installazioni dovrebbero usare il plugin.",
+                    "use_heating_failure_detection_feature": "Deprecato: sostituito dal plugin {heating_failure_detection_plugin_link}. La configurazione del core continua a funzionare, ma le nuove installazioni dovrebbero usare il plugin."
                 }
             },
             "type": {
@@ -310,48 +312,12 @@
                 "title": "Auto TPI - Configurazione",
                 "description": "Impostazioni generali per l'AUTO apprendimento TPI.",
                 "data": {
-                    "auto_tpi_learning_type": "Tipo di apprendimento",
                     "heater_heating_time": "Tempo riscaldamento (min)",
-                    "heater_cooling_time": "Tempo raffrescamento (min)",
-                    "auto_tpi_heating_rate": "Velocità di riscaldamento ({unit}/h)",
-                    "auto_tpi_cooling_rate": "Velocità di raffreddamento ({unit}/h)",
-                    "auto_tpi_aggressiveness": "Aggressività",
-                    "auto_tpi_enable_advanced_settings": "Abilita paramnetri avanzati",
                     "auto_tpi_continuous_kext": "Apprendimento continuo di Kext"
                 },
                 "data_description": {
-                    "auto_tpi_learning_type": "Scegliere “Discovery” per l'avvio iniziale (media ponderata, peso 1) o “Regolazione fine” per le regolazioni continue (EWMA, Alpha 0,08).",
-                    "heater_heating_time": "Tempo necessario per raggiungere la piena potenza (minuti)",
-                    "heater_cooling_time": "Tempo di raffreddamento dopo l'arresto (minuti)\n\n| Tipo | Tempo di riscaldamento | Tempo di raffreddamento |\n| :--- | :--- | :--- |\n| Radiatore elettrico | 5 min | 7 min |\n| Radiatore ad acqua | 15 min | 20 min |\n| Riscaldamento a pavimento | 30 min | 45 min |",
-                    "auto_tpi_heating_rate": "Capacità di aumento della temperatura del radiatore ({unit} all'ora). Lasciare a 0 per l'apprendimento automatico (bootstrap).",
-                    "auto_tpi_cooling_rate": "Capacità di raffreddamento del radiatore ({unit} all'ora). Lasciare a 0 per l'apprendimento automatico (bootstrap).",
-                    "auto_tpi_aggressiveness": "Fattore di riduzione per i coefficienti appresi (50-100%). Valori inferiori determinano coefficienti più conservativi e riducono il rischio di sovra-riscaldamento.",
-                    "auto_tpi_enable_advanced_settings": "Controlla per accedere alla regolazione fine dei parametri (Alpha, Decadimento, Peso).",
+                    "heater_heating_time": "Tempo necessario per raggiungere la piena potenza (minuti)\n\n| Tipo | Tempo di riscaldamento |\n| :--- | :--- |\n| Radiatore elettrico | 5 min |\n| Radiatore ad acqua | 15 min |\n| Riscaldamento a pavimento | 30 min |",
                     "auto_tpi_continuous_kext": "Selezionare per attivare la regolazione continua del coefficiente esterno (Kext) al di fuori della sessione AutoTPI."
-                }
-            },
-            "auto_tpi_avg_settings": {
-                "title": "Auto TPI - Media ponderata",
-                "description": "Parametri per il metodo della media ponderata.",
-                "data": {
-                    "auto_tpi_avg_initial_weight": "Peso iniziale"
-                },
-                "data_description": {
-                    "auto_tpi_avg_initial_weight": "Peso del valore iniziale/precedente nel calcolo della media"
-                }
-            },
-            "auto_tpi_ema_settings": {
-                "title": "Auto TPI - EWMA",
-                "description": "Parametri per il metodo EWMA.\n\nRaccomandazioni:\n| Situazione | Alpha (ema_alpha) | Tasso di decadimento (ema_decay_rate) |\n| :--- | :--- | :--- |\n| Apprendimento iniziale | 0,15 | 0,08 |\n| Apprendimento fine | 0,08 | 0,12 |\n| Apprendimento continuo | 0,05 | 0,02 |",
-                "data": {
-                    "auto_tpi_ema_alpha": "Alpha",
-                    "auto_tpi_ema_decay_rate": "Tasso di decadimento",
-                    "auto_tpi_continuous_kext_alpha": "Alpha Apprendimento continuo"
-                },
-                "data_description": {
-                    "auto_tpi_ema_alpha": "Fattore di livellamento (0-1). Più alto = adattamento più rapido",
-                    "auto_tpi_ema_decay_rate": "Tasso di diminuzione di Alpha nel tempo (stabilizzazione)",
-                    "auto_tpi_continuous_kext_alpha": "Fattore di livellamento per l'apprendimento continuo (Alpha). Impostazione predefinita 0,04 (adattamento circa 3-5 giorni)."
                 }
             },
             "sync_device_internal_temp": {
@@ -368,7 +334,7 @@
             },
             "heating_failure_detection": {
                 "title": "Rilevamento guasti riscaldamento",
-                "description": "Configura la funzione di rilevamento guasti riscaldamento. Rileva anomalie quando il riscaldamento è previsto ma la temperatura non aumenta, o quando il riscaldamento è spento ma la temperatura continua a salire.",
+                "description": "Configura la funzione di rilevamento guasti riscaldamento. Rileva anomalie quando il riscaldamento è previsto ma la temperatura non aumenta, o quando il riscaldamento è spento ma la temperatura continua a salire. Funzione deprecata, sostituita dal plugin {heating_failure_detection_plugin_link}. La configurazione del core continua a funzionare, ma le nuove installazioni dovrebbero usare il plugin.",
                 "data": {
                     "use_heating_failure_detection_feature": "Abilita rilevamento guasti riscaldamento",
                     "use_heating_failure_detection_central_config": "Usa configurazione centrale per rilevamento guasti",
@@ -386,6 +352,13 @@
                     "heating_failure_detection_delay": "Tempo in minuti da attendere prima di verificare se la temperatura è cambiata come previsto",
                     "temperature_change_tolerance": "Variazione minima di temperatura in gradi da considerare significativa. Variazioni minori vengono ignorate per filtrare il rumore del sensore (predefinito: 0.5°C)",
                     "failure_detection_enable_template": "Un template Jinja2 opzionale che deve restituire True per abilitare il rilevamento. Utile per disabilitare temporaneamente il rilevamento quando una fonte di calore esterna è attiva (es., `is_state('binary_sensor.stufa_legna', 'off')` tra doppie parentesi graffe). Se vuoto, il rilevamento è sempre abilitato."
+                }
+            },
+            "auto_start_stop": {
+                "title": "Auto start and stop",
+                "description": "Funzione deprecata, sostituita dal plugin {auto_start_stop_plugin_link}. La configurazione del core continua a funzionare, ma le nuove installazioni dovrebbero usare il plugin. Il livello di rilevamento sottostante è ancora applicato dal core finché la funzione resta attiva.",
+                "data": {
+                    "auto_start_stop_level": "Livello di rilevamento"
                 }
             }
         },
@@ -435,11 +408,11 @@
                     "power": "Gestione energetica",
                     "presence": "Rilevamento della presenza",
                     "advanced": "Parametri avanzati",
-                    "auto_start_stop": "Auto start and stop",
+                    "auto_start_stop": "Auto start and stop (deprecato)",
                     "valve_regulation": "Configurazione della regolazione della valvola",
                     "sync_device_internal_temp": "Sincronizza la temperatura del dispositivo",
                     "lock": "Gestione del blocco",
-                    "heating_failure_detection": "Rilevamento guasti al riscaldamento",
+                    "heating_failure_detection": "Rilevamento guasti al riscaldamento (deprecato)",
                     "finalize": "Finalizza le modifiche",
                     "configuration_not_complete": "Configurazione non completata"
                 }
@@ -499,6 +472,10 @@
                     "use_central_boiler_feature": "Utilizza una caldaia centralizzata. Selezionare questa opzione per aggiungere un controllo alla caldaia centralizzata. Dopo aver selezionato questa casella di controllo, sarà necessario configurare il VTherm che avrà il controllo della caldaia centralizzata. Se un VTherm richiede il riscaldamento, la caldaia verrà accesa. Se nessun VTherm richiede il riscaldamento, la caldaia verrà spenta. I comandi per accendere/spegnere la caldaia centrale sono riportati nella pagina di configurazione corrispondente.",
                     "use_auto_start_stop_feature": "Usa la funzione auto start and stop",
                     "use_heating_failure_detection_feature": "Usa rilevamento guasti riscaldamento"
+                },
+                "data_description": {
+                    "use_auto_start_stop_feature": "Deprecato: sostituito dal plugin {auto_start_stop_plugin_link}. La configurazione del core continua a funzionare, ma le nuove installazioni dovrebbero usare il plugin.",
+                    "use_heating_failure_detection_feature": "Deprecato: sostituito dal plugin {heating_failure_detection_plugin_link}. La configurazione del core continua a funzionare, ma le nuove installazioni dovrebbero usare il plugin."
                 }
             },
             "type": {
@@ -714,48 +691,12 @@
                 "title": "Auto TPI - Configurazione - {name}",
                 "description": "Impostazioni generali per l'apprendimento automatico del TPI.",
                 "data": {
-                    "auto_tpi_learning_type": "Tipo di apprendimento",
-                    "auto_tpi_heating_rate": "Velocità di riscaldamento ({unit}/h)",
-                    "auto_tpi_cooling_rate": "Velocità di raffreddamento ({unit}/h)",
                     "heater_heating_time": "Tempo di riscaldamento (min)",
-                    "heater_cooling_time": "Tempo di raffrescamento (min)",
-                    "auto_tpi_aggressiveness": "Aggressività",
-                    "auto_tpi_enable_advanced_settings": "Abilita parametri avanzati",
                     "auto_tpi_continuous_kext": "Apprendimento continuo di Kext"
                 },
                 "data_description": {
-                    "auto_tpi_learning_type": "Scegliere “Discovery” per l'avvio iniziale (media ponderata, peso 1) o “Fine Tuning” per le regolazioni continue (EWMA, Alpha 0,08).",
-                    "auto_tpi_heating_rate": "Capacità di aumento della temperatura del radiatore ({unit} all'ora). Lasciare a 0 per l'apprendimento automatico (bootstrap).",
-                    "auto_tpi_cooling_rate": "Capacità di raffreddamento del radiatore ({unit} all'ora). Lasciare a 0 per l'apprendimento automatico (bootstrap).",
-                    "heater_heating_time": "Tempo necessario per raggiungere la piena potenza (minuti)",
-                    "heater_cooling_time": "Tempo di raffreddamento dopo l'arresto (minuti)\n\n| Tipo | Tempo di riscaldamento | Tempo di raffreddamento |\n| :--- | :--- | :--- |\n| Radiatore elettrico | 5 min | 7 min |\n| Radiatore ad acqua | 15 min | 20 min |\n| Riscaldamento a pavimento | 30 min | 45 min |",
-                    "auto_tpi_aggressiveness": "Fattore di riduzione per i coefficienti appresi (50-100%). Valori inferiori determinano coefficienti più conservativi e riducono il rischio di sovrariscaldamento.",
-                    "auto_tpi_enable_advanced_settings": "Controlla per modificare i parametri dell'algoritmo scelto.",
+                    "heater_heating_time": "Tempo necessario per raggiungere la piena potenza (minuti)\n\n| Tipo | Tempo di riscaldamento |\n| :--- | :--- |\n| Radiatore elettrico | 5 min |\n| Radiatore ad acqua | 15 min |\n| Riscaldamento a pavimento | 30 min |",
                     "auto_tpi_continuous_kext": "Selezionare per attivare la regolazione continua del coefficiente esterno (Kext) al di fuori della sessione AutoTPI."
-                }
-            },
-            "auto_tpi_avg_settings": {
-                "title": "Auto TPI - Media ponderata - {name}",
-                "description": "Parametri per il metodo della media ponderata.",
-                "data": {
-                    "auto_tpi_avg_initial_weight": "Peso iniziale"
-                },
-                "data_description": {
-                    "auto_tpi_avg_initial_weight": "Peso iniziale dei coefficienti esistenti nel calcolo della media (1-50 è il valore tipico). Un peso maggiore comporta un apprendimento più lento e più stabile."
-                }
-            },
-            "auto_tpi_ema_settings": {
-                "title": "Auto TPI - EWMA - {name}",
-                "description": "Parametri per il metodo EWMA.\n\nRaccomandazioni:\n| Situazione | Alpha (ema_alpha) | Tasso di decadimento (ema_decay_rate) |\n| :--- | :--- | :--- |\n| Regolazioni significative | 0,15 | 0,08 |\n| Regolazioni di precisione | 0,08 | 0,12 |",
-                "data": {
-                    "auto_tpi_ema_alpha": "Alpha",
-                    "auto_tpi_ema_decay_rate": "Tasso di decadimento",
-                    "auto_tpi_continuous_kext_alpha": "Alfa Apprendimento continuo"
-                },
-                "data_description": {
-                    "auto_tpi_ema_alpha": "Fattore di livellamento (0-1). Più alto = adattamento più rapido",
-                    "auto_tpi_ema_decay_rate": "Tasso di diminuzione di Alpha nel tempo (stabilizzazione)",
-                    "auto_tpi_continuous_kext_alpha": "Fattore di livellamento per l'apprendimento continuo (Alpha). Impostazione predefinita 0,04 (adattamento circa 3-5 giorni)."
                 }
             },
             "sync_device_internal_temp": {
@@ -772,7 +713,7 @@
             },
             "heating_failure_detection": {
                 "title": "Rilevamento guasti riscaldamento - {name}",
-                "description": "Configura la funzione di rilevamento guasti riscaldamento. Rileva anomalie quando il riscaldamento è previsto ma la temperatura non aumenta, o quando il riscaldamento è spento ma la temperatura continua a salire.",
+                "description": "Configura la funzione di rilevamento guasti riscaldamento. Rileva anomalie quando il riscaldamento è previsto ma la temperatura non aumenta, o quando il riscaldamento è spento ma la temperatura continua a salire. Funzione deprecata, sostituita dal plugin {heating_failure_detection_plugin_link}. La configurazione del core continua a funzionare, ma le nuove installazioni dovrebbero usare il plugin.",
                 "data": {
                     "use_heating_failure_detection_feature": "Abilita rilevamento guasti riscaldamento",
                     "use_heating_failure_detection_central_config": "Usa configurazione centrale per rilevamento guasti",
@@ -790,6 +731,13 @@
                     "heating_failure_detection_delay": "Tempo in minuti da attendere prima di verificare se la temperatura è cambiata come previsto",
                     "temperature_change_tolerance": "Variazione minima di temperatura in gradi da considerare significativa. Variazioni minori vengono ignorate per filtrare il rumore del sensore (predefinito: 0.5°C)",
                     "failure_detection_enable_template": "Un template Jinja2 opzionale che deve restituire True per abilitare il rilevamento. Utile per disabilitare temporaneamente il rilevamento quando una fonte di calore esterna è attiva (es., `is_state('binary_sensor.stufa_legna', 'off')` tra doppie parentesi graffe). Se vuoto, il rilevamento è sempre abilitato."
+                }
+            },
+            "auto_start_stop": {
+                "title": "Auto start and stop - {name}",
+                "description": "Funzione deprecata, sostituita dal plugin {auto_start_stop_plugin_link}. La configurazione del core continua a funzionare, ma le nuove installazioni dovrebbero usare il plugin. Il livello di rilevamento sottostante è ancora applicato dal core finché la funzione resta attiva.",
+                "data": {
+                    "auto_start_stop_level": "Livello di rilevamento"
                 }
             }
         },
@@ -865,18 +813,6 @@
                 "auto_start_stop_fast": "Rilevamento veloce"
             }
         },
-        "auto_tpi_calculation_method": {
-            "options": {
-                "average": "Media",
-                "ema": "Media mobile esponenziale (EMA)"
-            }
-        },
-        "auto_tpi_learning_type": {
-            "options": {
-                "discovery": "Discovery",
-                "fine_tuning": "Fine Tuning"
-            }
-        },
         "power_unit": {
             "options": {
                 "w": "Watt (W)",
@@ -930,6 +866,16 @@
             },
             "central_boiler_state": {
                 "name": "Caldaia centralizzata"
+            }
+        },
+        "sensor": {
+            "auto_tpi_learning": {
+                "name": "Stato apprendimento Auto TPI",
+                "state": {
+                    "disabled": "Disabilitato",
+                    "active": "Attivo",
+                    "off": "Spento"
+                }
             }
         },
         "number": {
@@ -999,36 +945,6 @@
                 }
             }
         },
-        "reset_auto_tpi_capacities": {
-            "name": "Reimposta capacità TPI automatiche",
-            "description": "Reimpostare le capacità massime di riscaldamento e raffreddamento apprese a 1,0 °C/h. I coefficienti appresi NON vengono reimpostati."
-        },
-        "auto_tpi_calibrate_capacity": {
-            "name": "Capacità di calibrazione automatica Tpi",
-            "description": "Calibrare la capacità di riscaldamento/raffreddamento (in °C/ora) utilizzando la regressione lineare sui dati storici dell'entità. I coefficienti appresi NON vengono aggiornati.",
-            "fields": {
-                "start_date": {
-                    "name": "Storico dalla data",
-                    "description": "Data da cui recuperare la cronologia (l'impostazione predefinita è 30 giorni fa)"
-                },
-                "end_date": {
-                    "name": "Storico alla data",
-                    "description": "Data fino alla quale recuperare la cronologia (l'impostazione predefinita è ora)"
-                },
-                "hvac_mode": {
-                    "name": "Modo HVAC",
-                    "description": "Quale modalità calibrare (riscaldamento o raffreddamento)."
-                },
-                "save_to_config": {
-                    "name": "Salva in Config",
-                    "description": "Applicare la capacità calcolata alla configurazione Auto TPI."
-                },
-                "min_power_threshold": {
-                    "name": "Soglia minima di potenza",
-                    "description": "Percentuale minima di potenza per considerare un ciclo come saturo (impostazione predefinita 95%). Valori inferiori includeranno più cicli, ma potrebbero essere meno accurati."
-                }
-            }
-        },
         "set_tpi_parameters": {
             "name": "Imposta parametri TPI",
             "description": "Modifica i parametri TPI",
@@ -1090,9 +1006,11 @@
             }
         }
     },
-    "exceptions": {
-        "auto_tpi_learning_stopped": {
-            "message": "L'apprendimento automatico TPI per {name} è stato interrotto a causa di 3 errori consecutivi. Motivo: {reason}. Controllare la configurazione."
+    "exceptions": {},
+    "issues": {
+        "auto_tpi_relearn": {
+            "title": "Auto TPI: apprendi di nuovo i coefficienti di {name}",
+            "description": "L'apprendimento Auto TPI di {name} è stato migliorato. I coefficienti appresi in precedenza (Kint {kint}, Kext {kext}) potrebbero essere errati, con Kint spesso troppo basso. Avvia una nuova sessione di apprendimento dalla scheda Auto TPI, dalla dashboard Equinox o dall'azione `versatile_thermostat.set_auto_tpi_mode`. La sessione riparte da Kint 0.6. Questo messaggio scompare quando inizia."
         }
     }
 }

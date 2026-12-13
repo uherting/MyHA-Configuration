@@ -13,7 +13,8 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from .system_usage import supervisor_get, supervisor_token
+from .entry_name import entry_name
+from .system_usage import has_supervisor, supervisor_get
 
 # Domain tokens and what they reach: (access kind, detail). The detail is a product or vendor name
 # and is shown as it is; the kind is translated by the panel. A token matches the whole domain or
@@ -317,7 +318,7 @@ def app_origin(info: dict[str, Any]) -> dict[str, str | None]:
 
 async def apps_report(hass: HomeAssistant) -> dict[str, Any]:
     """The rights of every installed app; ``available`` is False without a Supervisor."""
-    if not supervisor_token():
+    if not has_supervisor(hass):
         return {"available": False, "apps": []}
     listing = await supervisor_get(hass, "/addons")
     if listing is None:
@@ -484,7 +485,7 @@ async def entry_reports(hass: HomeAssistant) -> list[dict[str, Any]]:
             {
                 "entry_id": entry.entry_id,
                 "domain": entry.domain,
-                "title": entry.title,
+                "title": entry_name(hass, entry),
                 "iot_class": facts.get(entry.domain, (None, False))[0],
                 "disabled": entry.disabled_by is not None,
                 **result,

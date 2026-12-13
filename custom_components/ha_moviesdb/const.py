@@ -42,12 +42,15 @@ STATIC_BASE_PATH = f"/{DOMAIN}"
 # Lovelace-Ressource wird automatisch auf diese Version aktualisiert (siehe
 # frontend.py) - ein manuelles Nachtragen der URL ist dadurch nicht mehr
 # nötig.
-CARD_VERSION = "12"
+CARD_VERSION = "26"
 
 STORAGE_VERSION = 1
 STORAGE_KEY = f"{DOMAIN}_data"
 
 UPDATE_INTERVAL_HOURS = 12
+
+# So viele TMDB-Anfragen laufen beim Abgleich gleichzeitig (TMDB erlaubt deutlich mehr).
+REFRESH_CONCURRENCY = 5
 
 # "Im Kino"-Tab: TMDB liefert /movie/now_playing seitenweise (20 Filme pro
 # Seite) und zählt auch Wiederaufführungen und Sondervorstellungen alter
@@ -58,6 +61,8 @@ UPDATE_INTERVAL_HOURS = 12
 NOW_PLAYING_MAX_PAGES = 10
 NOW_PLAYING_MAX_AGE_DAYS = 120
 NOW_PLAYING_CACHE_SECONDS = 6 * 60 * 60
+# Seiten (je 20 Filme) der "Neu bei Streamingdienst"-Liste
+STREAMING_DISCOVER_PAGES = 2
 # "Demnächst": der Kinostart in der Region wird pro Film einzeln nachgeschlagen.
 UPCOMING_LOOKUP_CONCURRENCY = 8
 TRAILER_CACHE_SECONDS = 24 * 60 * 60

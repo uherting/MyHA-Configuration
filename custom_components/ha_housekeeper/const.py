@@ -68,7 +68,7 @@ CONF_OUTAGE_MEDIUM_HOURS: Final = "outage_medium_hours"
 CONF_OUTAGE_HIGH_HOURS: Final = "outage_high_hours"
 DEFAULT_MIN_UNAVAILABLE_DAYS: Final = 7
 DEFAULT_OUTAGE_INFO_MINUTES: Final = 15
-DEFAULT_OUTAGE_LOW_HOURS: Final = 1
+DEFAULT_OUTAGE_LOW_HOURS: Final = 4
 DEFAULT_OUTAGE_MEDIUM_HOURS: Final = 24
 DEFAULT_OUTAGE_HIGH_HOURS: Final = 168
 CONF_SCAN_INTERVAL_HOURS: Final = "scan_interval_hours"
@@ -80,12 +80,18 @@ DEFAULT_LOW_BATTERY_PERCENT: Final = 20
 CONF_STALE_HOURS: Final = "stale_hours"
 DEFAULT_STALE_HOURS: Final = 48
 CONF_HISTORY_DAYS: Final = "history_days"
+CONF_ORPHAN_STAT_DAYS: Final = "orphan_stat_days"
+DEFAULT_ORPHAN_STAT_DAYS: Final = (
+    2  # a statistic without an entity counts as orphaned after this long
+)
 DEFAULT_HISTORY_DAYS: Final = 30
 CONF_WATCH_HOURS: Final = "watch_hours"
 DEFAULT_WATCH_HOURS: Final = 24
 CONF_OUTAGE_SCANS: Final = "outage_scan_mode"
 OUTAGE_SCAN_MODES: Final = ("auto", "interval", "off")
 DEFAULT_OUTAGE_SCANS: Final = "auto"
+CONF_COMES_GOES: Final = "hide_comes_and_goes"
+DEFAULT_COMES_GOES: Final = True
 CONF_REFRESH_VIEWS: Final = "refresh_recorder_views"
 DEFAULT_REFRESH_VIEWS: Final = True
 CONF_SHOW_IN_SIDEBAR: Final = "show_in_sidebar"
@@ -107,6 +113,7 @@ OPTION_LIMITS: Final = {
     CONF_LOW_BATTERY_PERCENT: (1, 100),
     CONF_STALE_HOURS: (0, 8760),
     CONF_HISTORY_DAYS: (1, 365),
+    CONF_ORPHAN_STAT_DAYS: (0, 90),
     CONF_WATCH_HOURS: (0, 168),
 }
 # While Home Assistant is still starting, entities of slow integrations have no state yet.
@@ -132,3 +139,6 @@ SIGNAL_MONITOR_EVENT: Final = f"{DOMAIN}_monitor_event"
 # whole (byte-exact undo); one plan keeps at most MAX_PLAN_SNAPSHOTS of such copies.
 MAX_FILE_BACKUP: Final = 512 * 1024
 MAX_PLAN_SNAPSHOTS: Final = 2 * 1024 * 1024
+
+# Domains whose entities say "unknown" until something happens to them; that is no lost value.
+NO_VALUE_DOMAINS: Final = frozenset({"button", "input_button", "scene", "event", "notify"})

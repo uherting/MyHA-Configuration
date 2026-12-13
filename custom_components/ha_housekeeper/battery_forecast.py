@@ -15,7 +15,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from . import battery_trend, battery_voltage
-from .battery_care import noted_types
+from .battery_care import merged_types
 from .battery_kind import excluded
 from .queries import cached_query
 
@@ -77,13 +77,14 @@ async def battery_forecast(
     result = battery_trend.build(
         {k: v for k, v in found.raw.items() if k in names}, names, limit, read_at
     )
-    types = {**noted_types(snapshot["objects"], wanted), **scanner.batteries.types}
+    types = merged_types(snapshot["objects"], wanted, scanner.batteries.types)
     voltage = battery_voltage.build(
         {k: v for k, v in found.raw.items() if k in volts},
         {k: o["name"] for k, o in volts.items()},
         {k: battery_voltage.UNITS[o["unit"]] for k, o in volts.items()},
         types,
         limit,
+        scanner.batteries.volt_classes,
     )
     result["replaced"] = scanner.batteries.open_replacements(result["replaced"])
     return {
@@ -93,4 +94,5 @@ async def battery_forecast(
         "voltage": voltage,
         "types": types,
         "custom_types": scanner.batteries.custom_types,
+        "volt_classes": scanner.batteries.volt_classes,
     }

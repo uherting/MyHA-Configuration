@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 import logging
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import sqlalchemy as sa
 from sqlalchemy import create_engine
@@ -34,21 +34,34 @@ from .const import (
     AWAY_SHADOW_STORE_VERSION,
     CONF_AREA_ID,
     CONF_VERSION,
+    CONTINUITY_STORE_KEY_PREFIX,
+    CONTINUITY_STORE_VERSION,
     DB_NAME,
     DOMAIN,
+    DOOR_HOLD_STORE_KEY_PREFIX,
+    DOOR_HOLD_STORE_VERSION,
     FRONTEND_DIR,
     FRONTEND_REGISTERED_KEY,
     FRONTEND_URL_BASE,
     FUSION_STORE_KEY_PREFIX,
     FUSION_STORE_VERSION,
+    GROUND_TRUTH_STORE_KEY_PREFIX,
+    GROUND_TRUTH_STORE_VERSION,
+    LIKELIHOOD_SHADOW_STORE_KEY_PREFIX,
+    LIKELIHOOD_SHADOW_STORE_VERSION,
     ONLINE_PRIOR_STORE_KEY_PREFIX,
     ONLINE_PRIOR_STORE_VERSION,
     PLATFORMS,
+    SHOWER_SHADOW_STORE_KEY_PREFIX,
+    SHOWER_SHADOW_STORE_VERSION,
     TIME_PRIORS_CARD_FILENAME,
+    TRANSITION_SHADOW_STORE_KEY_PREFIX,
+    TRANSITION_SHADOW_STORE_VERSION,
     WASP_IN_BOX_DEPRECATION_ISSUE,
     WASP_IN_BOX_DOCS_URL,
 )
 from .coordinator import AreaOccupancyCoordinator
+from .data.health import SensorHealthRepairs, delete_pipeline_repairs
 from .db.operations import delete_area_data as _delete_area_data
 from .db.schema import (
     AreaRelationships,
@@ -67,6 +80,9 @@ from .db.schema import (
 )
 from .migrations import async_migrate_entry
 from .service import async_setup_services, async_unload_services
+
+if TYPE_CHECKING:
+    from .db.core import AreaOccupancyDB
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -192,6 +208,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Setup platforms
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    # Only now has each area's sleep sensor joined it, so only now can the
+    # database tell a removed sensor from one that isn't set up yet.
+    await coordinator.db.delete_stale_entities()
 
     # Setup services (idempotent - only needs to run once)
     if DOMAIN not in hass.data.get("_services_setup", {}):
@@ -366,7 +386,11 @@ def _purge_entry_database_data(
         offline_db = _OfflineDB()
         for area_name in area_names:
             try:
-                deleted = _delete_area_data(offline_db, area_name)
+                # The adapter provides just the tables ``delete_area_data`` uses,
+                # so it is not an ``AreaOccupancyDB`` as far as the checker goes.
+                deleted = _delete_area_data(
+                    cast("AreaOccupancyDB", cast("object", offline_db)), area_name
+                )
             except Exception:
                 _LOGGER.exception(
                     "Failed to purge database data for area '%s' during entry removal",
@@ -402,6 +426,13 @@ def _delete_db_file(db_path: Path) -> bool:
     return deleted_any
 
 
+def _delete_entry_pipeline_repairs(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Delete the entry's pipeline repairs, which an unload keeps (#683)."""
+    for _, data in iter_area_subentries(entry):
+        if data.get(CONF_AREA_ID):
+            delete_pipeline_repairs(hass, str(data[CONF_AREA_ID]))
+
+
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Handle removal of a config entry and clean up learned history.
 
@@ -413,6 +444,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     Home Assistant from completing the entry removal.
     """
     ir.async_delete_issue(hass, DOMAIN, WASP_IN_BOX_DEPRECATION_ISSUE)
+    _delete_entry_pipeline_repairs(hass, entry)
     _LOGGER.info(
         "Removing Area Occupancy config entry %s (cleaning up learned history)",
         entry.entry_id,
@@ -510,6 +542,81 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
                 entry.entry_id,
             )
 
+        # Same for the live transitions Store (#603).
+        try:
+            await Store(
+                hass,
+                TRANSITION_SHADOW_STORE_VERSION,
+                f"{TRANSITION_SHADOW_STORE_KEY_PREFIX}.{entry.entry_id}",
+            ).async_remove()
+        except Exception:
+            _LOGGER.exception(
+                "Failed to remove live transition storage during entry removal %s",
+                entry.entry_id,
+            )
+
+        # Same for the shadow likelihoods Store (#603).
+        try:
+            await Store(
+                hass,
+                LIKELIHOOD_SHADOW_STORE_VERSION,
+                f"{LIKELIHOOD_SHADOW_STORE_KEY_PREFIX}.{entry.entry_id}",
+            ).async_remove()
+        except Exception:
+            _LOGGER.exception(
+                "Failed to remove shadow likelihood storage during entry removal %s",
+                entry.entry_id,
+            )
+
+        # Same for the live ground-truth Store (#603).
+        try:
+            await Store(
+                hass,
+                GROUND_TRUTH_STORE_VERSION,
+                f"{GROUND_TRUTH_STORE_KEY_PREFIX}.{entry.entry_id}",
+            ).async_remove()
+        except Exception:
+            _LOGGER.exception(
+                "Failed to remove ground-truth storage during entry removal %s",
+                entry.entry_id,
+            )
+
+        try:
+            await Store(
+                hass,
+                CONTINUITY_STORE_VERSION,
+                f"{CONTINUITY_STORE_KEY_PREFIX}.{entry.entry_id}",
+            ).async_remove()
+        except Exception:
+            _LOGGER.exception(
+                "Failed to remove continuity storage during entry removal %s",
+                entry.entry_id,
+            )
+
+        try:
+            await Store(
+                hass,
+                SHOWER_SHADOW_STORE_VERSION,
+                f"{SHOWER_SHADOW_STORE_KEY_PREFIX}.{entry.entry_id}",
+            ).async_remove()
+        except Exception:
+            _LOGGER.exception(
+                "Failed to remove shower shadow storage during entry removal %s",
+                entry.entry_id,
+            )
+
+        try:
+            await Store(
+                hass,
+                DOOR_HOLD_STORE_VERSION,
+                f"{DOOR_HOLD_STORE_KEY_PREFIX}.{entry.entry_id}",
+            ).async_remove()
+        except Exception:
+            _LOGGER.exception(
+                "Failed to remove closed-door hold storage during entry removal %s",
+                entry.entry_id,
+            )
+
         # Same for the away-mode shadow Store (#584).
         try:
             await Store(
@@ -538,6 +645,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
         # When no other entries remain, drop the whole database so a re-install
         # starts clean.
+        if not other_entries:
+            await SensorHealthRepairs(hass).async_remove()
         if not other_entries and db_path is not None:
             try:
                 await hass.async_add_executor_job(_delete_db_file, db_path)
@@ -687,6 +796,9 @@ async def _async_entry_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
         if removed_area_ids:
             dev_reg = dr.async_get(hass)
             for area_id in removed_area_ids:
+                # The reload unloads with removed=False, which keeps repairs,
+                # and nothing loads this area again to clear them.
+                delete_pipeline_repairs(hass, area_id)
                 device = dev_reg.async_get_device_by_identifier(
                     (DOMAIN, area_id), entry.entry_id
                 )

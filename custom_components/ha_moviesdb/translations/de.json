@@ -28,6 +28,15 @@
   "options": {
     "step": {
       "init": {
+        "title": "HA MoviesDB",
+        "description": "Was möchtest du tun?",
+        "menu_options": {
+          "settings": "Einstellungen",
+          "export": "Meine Daten exportieren",
+          "import_data": "Daten importieren"
+        }
+      },
+      "settings": {
         "title": "HA MoviesDB Einstellungen",
         "description": "Wähle die Region für die Streaming-Verfügbarkeit, deine eigenen Streamingdienste und bis zu 4 Personen, für die Filme vorgemerkt werden können. Die Personen erscheinen nur dann auf den Postern, wenn mehr als eine ausgewählt ist. Ein Regionswechsel wirkt sich vollständig erst beim nächsten Öffnen dieses Dialogs aus.",
         "data": {
@@ -35,11 +44,23 @@
           "provider_ids": "Meine Streamingdienste",
           "person_ids": "Personen"
         }
+      },
+      "export": {
+        "title": "Meine Daten exportieren",
+        "description": "Deine Daten ({count} Filme: Gesehen-Status, Archiv-Status und Personen-Tags) werden als JSON-Datei exportiert.\n\n{link}\n\nDer Link ist 5 Minuten gültig und öffnet sich in einem neuen Tab."
+      },
+      "import_data": {
+        "title": "Daten importieren",
+        "description": "Wähle eine mit HA MoviesDB erstellte Exportdatei. Filme, Gesehen-Status und Personen-Tags werden mit deinen Daten zusammengeführt, es wird nichts gelöscht. Die Filmdetails werden im Hintergrund von TMDB geladen; eine Benachrichtigung meldet das Ergebnis.",
+        "data": {
+          "file": "Exportdatei"
+        }
       }
     },
     "error": {
       "cannot_connect": "Konnte Regions-/Anbieterdaten nicht von themoviedb.org laden, nutze eine Fallback-Liste.",
-      "too_many_persons": "Es können höchstens 4 Personen gewählt werden."
+      "too_many_persons": "Es können höchstens 4 Personen gewählt werden.",
+      "invalid_file": "Diese Datei ist kein gültiger HA-MoviesDB-Export."
     }
   },
   "entity": {

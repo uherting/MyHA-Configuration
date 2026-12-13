@@ -6,7 +6,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from datetime import datetime, timedelta
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
@@ -21,6 +21,7 @@ from homeassistant.const import (
     STATE_UNKNOWN,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.event import (
     async_track_point_in_time,
     async_track_state_change_event,
@@ -39,6 +40,7 @@ from .const import (
     ATTR_MAX_DURATION,
     ATTR_MOTION_STATE,
     ATTR_MOTION_TIMEOUT,
+    ATTR_OCCUPIED_SINCE,
     ATTR_PEOPLE_DETAILS,
     ATTR_PEOPLE_SLEEPING,
     ATTR_PERSON_NAME,
@@ -46,6 +48,7 @@ from .const import (
     ATTR_PERSON_STATE,
     ATTR_SLEEP_SENSORS,
     ATTR_SLEEP_THRESHOLD,
+    ATTR_VACANT_SINCE,
     ATTR_VERIFICATION_DELAY,
     ATTR_VERIFICATION_PENDING,
     NAME_SLEEP_PRESENCE,
@@ -67,8 +70,28 @@ DOOR_OPEN = STATE_ON
 DOOR_CLOSED = STATE_OFF
 
 
-class Occupancy(CoordinatorEntity, BinarySensorEntity):
-    """Binary sensor for the occupancy status."""
+class Occupancy(
+    CoordinatorEntity["AreaOccupancyCoordinator"], RestoreEntity, BinarySensorEntity
+):
+    """Binary sensor for the occupancy status.
+
+    Home Assistant resets ``last_changed`` of every entity on restart, so
+    "occupied for 3 hours" reads "occupied for 2 minutes" afterwards even
+    though the area never changed. The sensor keeps its own timestamp of
+    the last real transition, restores it when the state survives the
+    restart, and exposes it as ``occupied_since`` / ``vacant_since``.
+
+    Attributes:
+        _handle: Handle of the area this sensor reports on; None for the
+            All Areas and floor aggregates.
+        _all_areas: The aggregate (All Areas or a floor) this sensor reports
+            on; None for a per-area sensor.
+        _area_name: Area name, ``floor_<id>`` or the All Areas identifier.
+        _tracked_is_on: State the timestamp refers to; None until the entity
+            is added to Home Assistant.
+        _state_since: UTC time of the last real transition into
+            ``_tracked_is_on``; None until the entity is added.
+    """
 
     def __init__(
         self,
@@ -89,25 +112,19 @@ class Occupancy(CoordinatorEntity, BinarySensorEntity):
         else:
             self._area_name = ALL_AREAS_IDENTIFIER
         self._attr_has_entity_name = True
+        self._tracked_is_on: bool | None = None
+        self._state_since: datetime | None = None
 
         # Unique ID: use entry_id, device_id, and entity_name
         self._attr_unique_id = generate_entity_unique_id(
             source.coordinator.entry_id,
-            (
-                area_handle.device_info()
-                if area_handle is not None
-                else all_areas.device_info()
-            ),
+            source.device_info(),
             NAME_BINARY_SENSOR,
         )
         self._attr_translation_key = "occupancy_status"
         self._attr_device_class = BinarySensorDeviceClass.OCCUPANCY
         # Get device_info directly from Area or AllAreas
-        self._attr_device_info = (
-            area_handle.device_info()
-            if area_handle is not None
-            else all_areas.device_info()
-        )
+        self._attr_device_info = source.device_info()
 
     async def async_added_to_hass(self) -> None:
         """Handle entity which will be added."""
@@ -121,6 +138,40 @@ class Occupancy(CoordinatorEntity, BinarySensorEntity):
                 area.config.area_id,
                 self.coordinator.entry_id,
             )
+        await self._restore_state_since()
+
+    async def _restore_state_since(self) -> None:
+        """Take the transition time from before the restart if the state held.
+
+        A state that differs from the stored one is a real transition, so
+        its timestamp is now; so is a first start with nothing stored.
+        """
+        self._tracked_is_on = self.is_on
+        self._state_since = dt_util.utcnow()
+        last_state = await self.async_get_last_state()
+        if last_state is None or last_state.state not in (STATE_ON, STATE_OFF):
+            return
+        if (last_state.state == STATE_ON) != self._tracked_is_on:
+            return
+        stored_attribute = (
+            ATTR_OCCUPIED_SINCE if self._tracked_is_on else ATTR_VACANT_SINCE
+        )
+        stored_since = last_state.attributes.get(stored_attribute)
+        if stored_since is None:
+            return
+        parsed_since = dt_util.parse_datetime(str(stored_since))
+        if parsed_since is not None:
+            self._state_since = dt_util.as_utc(parsed_since)
+
+    @callback
+    @override
+    def _handle_coordinator_update(self) -> None:
+        """Stamp a real transition before the new state is written."""
+        current_is_on = self.is_on
+        if self._tracked_is_on is not None and current_is_on != self._tracked_is_on:
+            self._state_since = dt_util.utcnow()
+        self._tracked_is_on = current_is_on
+        super()._handle_coordinator_update()
 
     async def async_will_remove_from_hass(self) -> None:
         """Handle entity which will be removed."""
@@ -132,6 +183,17 @@ class Occupancy(CoordinatorEntity, BinarySensorEntity):
         ):
             area.occupancy_entity_id = None
         await super().async_will_remove_from_hass()
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Keep the area's record of this sensor's id after a rename (#614)."""
+        _entity_id_changed_base(self, old_entity_id)
+        if (
+            self._handle is not None
+            and (area := self._get_area()) is not None
+            and area.occupancy_entity_id == old_entity_id
+        ):
+            area.occupancy_entity_id = self.entity_id
 
     @property
     def icon(self) -> str:
@@ -153,6 +215,21 @@ class Occupancy(CoordinatorEntity, BinarySensorEntity):
         if area is None:
             return False
         return area.occupied()
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return when the current state began, surviving HA restarts.
+
+        Only the attribute matching the state carries a time; the other is
+        None, so templates can read either without checking the state.
+        """
+        since = self._state_since.isoformat() if self._state_since is not None else None
+        occupied = self._tracked_is_on is True
+        return {
+            ATTR_OCCUPIED_SINCE: since if occupied else None,
+            ATTR_VACANT_SINCE: None if occupied else since,
+        }
 
     def _get_area(self) -> Area | None:
         """Resolve the current Area instance for this entity."""
@@ -324,6 +401,25 @@ class WaspInBoxSensor(RestoreEntity, BinarySensorEntity):
         _LOGGER.debug("Removing Wasp in Box sensor: %s", self.entity_id)
         self._cleanup_all_resources()
         await super().async_will_remove_from_hass()
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Move this sensor's id in its area after a rename (#614).
+
+        The area tells the virtual sensor apart by its id, and counts it as a
+        motion input when Wasp in Box feeds the model.
+        """
+        _entity_id_changed_base(self, old_entity_id)
+        area = self._get_area()
+        if area is None or area.wasp_entity_id != old_entity_id:
+            return
+        area.wasp_entity_id = self.entity_id
+        if old_entity_id in area.entities.entity_ids:
+            area.entities.deregister_entity(old_entity_id)
+            area.entities.register_entity(self.entity_id, "motion")
+            self.hass.async_create_task(
+                self._handle.coordinator.async_track_area_entities()
+            )
 
     @property
     def extra_state_attributes(self) -> dict[str, str | int | None | bool]:
@@ -670,7 +766,7 @@ class WaspInBoxSensor(RestoreEntity, BinarySensorEntity):
         # Also check if it's a valid integer to handle test mocks
         try:
             delay = int(self._verification_delay) if self._verification_delay else 0
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             delay = 0
 
         if not delay:
@@ -898,7 +994,7 @@ class SleepPresenceSensor(RestoreEntity, BinarySensorEntity):
                         confidence = float(sensor_state.state)
                         if confidence >= person.confidence_threshold:
                             return True
-                    except (ValueError, TypeError):
+                    except ValueError, TypeError:
                         continue
         return False
 
@@ -1009,9 +1105,39 @@ class SleepPresenceSensor(RestoreEntity, BinarySensorEntity):
 
         await super().async_will_remove_from_hass()
 
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Move this sensor's input in its area after a rename (#614).
+
+        Without it a renamed sleep sensor stops feeding the area: its input is
+        keyed by the old id.
+        """
+        _entity_id_changed_base(self, old_entity_id)
+        area = self._get_area()
+        if area is None or area.sleep_entity_id != old_entity_id:
+            return
+        area.entities.deregister_entity(old_entity_id)
+        # Set before registering: the "sleep" input factory reads it.
+        area.sleep_entity_id = self.entity_id
+        area.entities.register_entity(self.entity_id, "sleep")
+        self.hass.async_create_task(
+            self._handle.coordinator.async_track_area_entities()
+        )
+
     def _get_area(self) -> Area | None:
         """Return the current Area backing this sensor."""
         return self._handle.resolve()
+
+
+def _entity_id_changed_base(entity: Entity, old_entity_id: str) -> None:
+    """Call Home Assistant's own hook, which only exists from 2026.11 (#614).
+
+    Our minimum is 2026.9, where nothing calls the hook, so the integration's
+    hooks above are inert there.
+    """
+    base = getattr(super(type(entity), entity), "async_entity_id_changed", None)
+    if base is not None:
+        base(old_entity_id)
 
 
 def _area_subentry_id(

@@ -22,6 +22,9 @@ from ..const import (
     CONF_APPLIANCES,
     CONF_AREA_ID,
     CONF_AWAY_MODE_ENTITY,
+    CONF_BUTTON_PULSE_DURATION,
+    CONF_BUTTON_SENSORS,
+    CONF_CLOSED_DOOR_HOLD,
     CONF_CO2_SENSORS,
     CONF_CO_SENSORS,
     CONF_COVER_ACTIVE_STATES,
@@ -73,6 +76,7 @@ from ..const import (
     CONF_WASP_VERIFICATION_DELAY,
     CONF_WASP_WEIGHT,
     CONF_WEIGHT_APPLIANCE,
+    CONF_WEIGHT_BUTTON,
     CONF_WEIGHT_COVER,
     CONF_WEIGHT_CUSTOM_BINARY,
     CONF_WEIGHT_CUSTOM_NUMERIC,
@@ -89,6 +93,7 @@ from ..const import (
     CONF_WINDOW_SENSORS,
     DECAY_INTERVAL,
     DEFAULT_APPLIANCE_ACTIVE_STATES,
+    DEFAULT_BUTTON_PULSE_DURATION,
     DEFAULT_COVER_ACTIVE_STATES,
     DEFAULT_CUSTOM_BINARY_ACTIVE_STATES,
     DEFAULT_CUSTOM_NUMERIC_ACTIVE_MAX,
@@ -115,6 +120,7 @@ from ..const import (
     DEFAULT_WASP_VERIFICATION_DELAY,
     DEFAULT_WASP_WEIGHT,
     DEFAULT_WEIGHT_APPLIANCE,
+    DEFAULT_WEIGHT_BUTTON,
     DEFAULT_WEIGHT_COVER,
     DEFAULT_WEIGHT_CUSTOM_BINARY,
     DEFAULT_WEIGHT_CUSTOM_NUMERIC,
@@ -242,7 +248,7 @@ class IntegrationConfig:
                     CONF_SENSOR_PRECISION, DEFAULT_SENSOR_PRECISION
                 )
             )
-        except (ValueError, TypeError, OverflowError):
+        except ValueError, TypeError, OverflowError:
             return DEFAULT_SENSOR_PRECISION
         return max(0, min(2, precision))
 
@@ -282,7 +288,7 @@ class IntegrationConfig:
                         DEFAULT_SLEEP_CONFIDENCE_THRESHOLD,
                     )
                 )
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 _LOGGER.warning(
                     "Invalid confidence threshold for %s, using default",
                     person_entity,
@@ -319,6 +325,8 @@ class Sensors:
     motion_prob_given_false: float = DEFAULT_MOTION_PROB_GIVEN_FALSE
     media: list[str] = field(default_factory=list)
     appliance: list[str] = field(default_factory=list)
+    button: list[str] = field(default_factory=list)
+    button_pulse_duration: int = DEFAULT_BUTTON_PULSE_DURATION
     illuminance: list[str] = field(default_factory=list)
     humidity: list[str] = field(default_factory=list)
     temperature: list[str] = field(default_factory=list)
@@ -361,7 +369,10 @@ class Sensors:
             # Fallback for cases where parent config isn't set
             wasp_enabled = False
 
-        if wasp_enabled:
+        # With the closed-door hold on, the hold replaces Wasp in Box's
+        # entity: counting it as motion too would double the hold and learn
+        # every held hour as real occupancy (#558).
+        if wasp_enabled and not getattr(self._parent_config, "closed_door_hold", False):
             # In multi-area architecture, wasp_entity_id is stored per area
             wasp_id = None
             if (
@@ -435,6 +446,7 @@ class Weights:
     motion: float = DEFAULT_WEIGHT_MOTION
     media: float = DEFAULT_WEIGHT_MEDIA
     appliance: float = DEFAULT_WEIGHT_APPLIANCE
+    button: float = DEFAULT_WEIGHT_BUTTON
     door: float = DEFAULT_WEIGHT_DOOR
     lock: float = DEFAULT_WEIGHT_LOCK
     window: float = DEFAULT_WEIGHT_WINDOW
@@ -574,6 +586,10 @@ class AreaConfig:
             ),
             media=data.get(CONF_MEDIA_DEVICES, []),
             appliance=data.get(CONF_APPLIANCES, []),
+            button=data.get(CONF_BUTTON_SENSORS, []),
+            button_pulse_duration=int(
+                data.get(CONF_BUTTON_PULSE_DURATION, DEFAULT_BUTTON_PULSE_DURATION)
+            ),
             illuminance=data.get(CONF_ILLUMINANCE_SENSORS, []),
             humidity=data.get(CONF_HUMIDITY_SENSORS, []),
             temperature=data.get(CONF_TEMPERATURE_SENSORS, []),
@@ -634,6 +650,7 @@ class AreaConfig:
                 CONF_WEIGHT_CUSTOM_NUMERIC, DEFAULT_WEIGHT_CUSTOM_NUMERIC
             ),
             wasp=data.get(CONF_WASP_WEIGHT, DEFAULT_WASP_WEIGHT),
+            button=data.get(CONF_WEIGHT_BUTTON, DEFAULT_WEIGHT_BUTTON),
         )
 
         # Generic per-InputType active_range override hook (see
@@ -685,6 +702,12 @@ class AreaConfig:
             data.get(CONF_EXCLUDE_FROM_ALL_AREAS, DEFAULT_EXCLUDE_FROM_ALL_AREAS)
         )
 
+        # Closed-door hold (#558). Unset, it follows Wasp in Box, which it
+        # replaces: areas using Wasp keep their hold, no one else gains one.
+        self.closed_door_hold = bool(
+            data.get(CONF_CLOSED_DOOR_HOLD, self.wasp_in_box.enabled)
+        )
+
     @property
     def start_time(self) -> datetime:
         """Return the start time of the history period (always 10 days ago)."""
@@ -702,6 +725,7 @@ class AreaConfig:
             *self.sensors.motion,
             *self.sensors.media,
             *self.sensors.appliance,
+            *self.sensors.button,
             *self.sensors.door,
             *self.sensors.lock,
             *self.sensors.window,
@@ -722,67 +746,6 @@ class AreaConfig:
             *self.sensors.custom_binary,
             *self.sensors.custom_numeric,
         ]
-
-    def validate_entity_configuration(self) -> list[str]:
-        """Validate entity configuration and return any issues found.
-
-        Returns:
-            List of validation error messages (empty if valid)
-
-        """
-        errors = []
-
-        # Check for duplicate entity IDs
-        all_entity_ids = self.entity_ids
-        duplicates = {eid for eid in all_entity_ids if all_entity_ids.count(eid) > 1}
-        if duplicates:
-            errors.append(f"Duplicate entity IDs found: {duplicates}")
-
-        # Check for empty entity lists
-        if (
-            not self.sensors.motion
-            and not self.sensors.media
-            and not self.sensors.appliance
-        ):
-            errors.append("No motion, media, or appliance sensors configured")
-
-        # Validate individual sensor lists
-        for sensor_type, entity_list in [
-            ("motion", self.sensors.motion),
-            ("media", self.sensors.media),
-            ("appliance", self.sensors.appliance),
-            ("door", self.sensors.door),
-            ("lock", self.sensors.lock),
-            ("window", self.sensors.window),
-            ("illuminance", self.sensors.illuminance),
-            ("humidity", self.sensors.humidity),
-            ("temperature", self.sensors.temperature),
-            ("co2", self.sensors.co2),
-            ("co", self.sensors.co),
-            ("sound_pressure", self.sensors.sound_pressure),
-            ("pressure", self.sensors.pressure),
-            ("air_quality", self.sensors.air_quality),
-            ("voc", self.sensors.voc),
-            ("pm25", self.sensors.pm25),
-            ("pm10", self.sensors.pm10),
-            ("power", self.sensors.power),
-            ("wifi_clients", self.sensors.wifi_clients),
-            ("custom_binary", self.sensors.custom_binary),
-            ("custom_numeric", self.sensors.custom_numeric),
-        ]:
-            if entity_list and not all(
-                isinstance(eid, str) and eid.strip() for eid in entity_list
-            ):
-                errors.append(f"Invalid {sensor_type} sensor entity IDs: {entity_list}")
-
-        return errors
-
-    @staticmethod
-    def _merge_entry(config_entry: ConfigEntry) -> dict[str, Any]:
-        """Merge the config entry data and options."""
-        merged = dict(config_entry.data)
-        merged.update(config_entry.options)
-        return merged
 
     def _find_area_subentry(
         self, config_entry: ConfigEntry, area_name: str | None

@@ -63,16 +63,21 @@ class TMDBStore:
 
         Fehlt die Angabe (Daten aus älteren Versionen), wurde auf Deutsch
         gespeichert - das war bis dahin die fest eingestellte Sprache.
+
+        Filme, die noch ohne Genres und Bewertung gespeichert sind (Daten aus
+        älteren Versionen), werden ebenfalls einmal nachgeladen.
         """
         return [
             movie_id
             for movie_id, movie in self._data["movies"].items()
-            if (movie.get("meta_language") or "de-DE") != language
+            if (movie.get("meta_language") or "de-DE") != language or "genres" not in movie
         ]
 
     # -- Filme verwalten -------------------------------------------------
 
-    async def async_add_movie(self, movie_id: str, info: dict[str, Any]) -> None:
+    async def async_add_movie(
+        self, movie_id: str, info: dict[str, Any], save: bool = True
+    ) -> None:
         movie_id = str(movie_id)
         existing = self._data["movies"].get(movie_id, {})
         self._data["movies"][movie_id] = {
@@ -82,6 +87,9 @@ class TMDBStore:
             "image": info.get("image", existing.get("image", "")),
             "release_year": info.get("release_year", existing.get("release_year", "")),
             "runtime": info.get("runtime", existing.get("runtime")),
+            "genres": info.get("genres", existing.get("genres", [])),
+            "rating": info.get("rating", existing.get("rating", 0)),
+            "votes": info.get("votes", existing.get("votes", 0)),
             "meta_language": info.get("language", existing.get("meta_language")),
             "added_at": existing.get("added_at", _now()),
             "watched_at": existing.get("watched_at"),
@@ -89,7 +97,8 @@ class TMDBStore:
             "persons": existing.get("persons", []),
             "watch_providers": existing.get("watch_providers"),
         }
-        await self._async_save()
+        if save:
+            await self._async_save()
 
     async def async_remove_movie(self, movie_id: str) -> None:
         self._data["movies"].pop(str(movie_id), None)
@@ -121,7 +130,45 @@ class TMDBStore:
 
     # -- Watch-Provider-Cache ----------------------------------------------
 
-    async def async_update_watch_providers(self, movie_id: str, providers: dict[str, Any]) -> None:
+    def merge_user_data(
+        self,
+        movie_id: str,
+        *,
+        is_new: bool,
+        added_at: str | None,
+        archived: bool,
+        watched_at: str | None,
+        persons: list[str],
+    ) -> bool:
+        """Führt importierte Nutzerdaten in einen vorhandenen Film ein (ohne zu speichern).
+
+        Zusammenführen, nie überschreiben: Bei einem bereits vorhandenen Film
+        bleiben Archiv-Status und Hinzufügedatum unverändert, "gesehen" und
+        Personen werden nur ergänzt. Liefert True, wenn der Film dadurch neu
+        als gesehen markiert wurde.
+        """
+        movie = self._data["movies"].get(str(movie_id))
+        if movie is None:
+            return False
+        if is_new:
+            if added_at:
+                movie["added_at"] = added_at
+            movie["archived"] = bool(archived)
+        newly_watched = False
+        if watched_at is not None and not movie.get("watched_at"):
+            movie["watched_at"] = watched_at or _now()
+            newly_watched = True
+        if persons:
+            movie["persons"] = list(dict.fromkeys([*movie.get("persons", []), *persons]))
+        return newly_watched
+
+    async def async_save(self) -> None:
+        """Schreibt den Speicher sofort (z.B. nach einem Abgleich mit save=False)."""
+        await self._async_save()
+
+    async def async_update_watch_providers(
+        self, movie_id: str, providers: dict[str, Any], save: bool = True
+    ) -> None:
         movie = self._data["movies"].get(str(movie_id))
         if movie is None:
             return
@@ -135,4 +182,5 @@ class TMDBStore:
             "link": providers.get("link", ""),
             "fetched_at": _now(),
         }
-        await self._async_save()
+        if save:
+            await self._async_save()

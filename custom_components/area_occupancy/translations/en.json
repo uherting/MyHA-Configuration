@@ -81,7 +81,7 @@
                         "data_description": {
                             "motion_sensors": "These will be used to detect occupancy and presence. They can be motion sensors, occupancy sensors, or presence sensors.",
                             "weight_motion": "The weight given to motion sensor inputs in the occupancy calculation.",
-                            "motion_timeout": "This adds an additional timeout to historical motion sensor data. You can use this to effectively adjust the prior probability for the area and the likelihood of occupancy for any given sensor.",
+                            "motion_timeout": "For PIR-style motion sensors, which pulse briefly per detection and go quiet while someone sits still, each detection keeps counting in full for this long after the sensor turns off, before the area starts to clear, and is learned as occupied time. That bridges the gaps between detections instead of treating them as empty. Sensors that hold \"on\" while someone is there (most mmWave presence sensors) aren't extended; the integration tells the two apart from each sensor's own history.",
                             "motion_prob_given_true": "The probability that a motion sensor is active when the area is actually occupied. Higher values (closer to 1.0) mean the motion sensor is more reliable when the area is occupied. Default: 0.95 (95%).",
                             "motion_prob_given_false": "The probability that a motion sensor is active when the area is not occupied (false positive rate). Lower values (closer to 0.0) mean fewer false positives. Default: 0.005 (0.5%)."
                         }
@@ -152,11 +152,16 @@
                         "data": {
                             "appliances": "Appliances",
                             "appliance_active_states": "Appliance Active States",
-                            "weight_appliance": "Appliance Weight"
+                            "button_sensors": "Presence Buttons and Event Entities",
+                            "button_pulse_duration": "Button Pulse Duration",
+                            "weight_appliance": "Appliance Weight",
+                            "weight_button": "Button Weight"
                         },
                         "data_description": {
                             "appliance_active_states": "These are the states of the appliances that will be used to detect occupancy.",
-                            "weight_appliance": "The weight given to appliance inputs in the occupancy calculation."
+                            "weight_appliance": "The weight given to appliance inputs in the occupancy calculation.",
+                            "weight_button": "The weight given to button presses in the occupancy calculation.",
+                            "button_pulse_duration": "How long a button press contributes presence evidence (5 seconds to 10 minutes)."
                         }
                     },
                     "environmental": {
@@ -279,7 +284,7 @@
                 "data_description": {
                     "motion_sensors": "These will be used to detect occupancy and presence. They can be motion sensors, occupancy sensors, or presence sensors.",
                     "weight_motion": "The weight given to motion sensor inputs in the occupancy calculation.",
-                    "motion_timeout": "This adds an additional timeout to historical motion sensor data.",
+                    "motion_timeout": "For PIR-style motion sensors, which pulse briefly per detection and go quiet while someone sits still, each detection keeps counting in full for this long after the sensor turns off, before the area starts to clear, and is learned as occupied time. That bridges the gaps between detections instead of treating them as empty. Sensors that hold \"on\" while someone is there (most mmWave presence sensors) aren't extended; the integration tells the two apart from each sensor's own history.",
                     "motion_prob_given_true": "The probability that a motion sensor is active when the area is actually occupied. Higher values (closer to 1.0) mean the motion sensor is more reliable when the area is occupied. Default: 0.95 (95%).",
                     "motion_prob_given_false": "The probability that a motion sensor is active when the area is not occupied (false positive rate). Lower values (closer to 0.0) mean fewer false positives. Default: 0.005 (0.5%)."
                 }
@@ -336,11 +341,16 @@
                         "data": {
                             "appliances": "Appliances",
                             "appliance_active_states": "Appliance Active States",
-                            "weight_appliance": "Appliance Weight"
+                            "button_sensors": "Presence Buttons and Event Entities",
+                            "button_pulse_duration": "Button Pulse Duration",
+                            "weight_appliance": "Appliance Weight",
+                            "weight_button": "Button Weight"
                         },
                         "data_description": {
                             "appliance_active_states": "These are the states of the appliances that will be used to detect occupancy.",
-                            "weight_appliance": "The weight given to appliance inputs in the occupancy calculation."
+                            "weight_appliance": "The weight given to appliance inputs in the occupancy calculation.",
+                            "weight_button": "The weight given to button presses in the occupancy calculation.",
+                            "button_pulse_duration": "How long a button press contributes presence evidence (5 seconds to 10 minutes)."
                         }
                     },
                     "environmental": {
@@ -436,7 +446,7 @@
                 "menu_option_descriptions": {
                     "edit_sensors_windows_and_doors": "Doors {door_count} · Windows {window_count} · Locks {lock_count} · Covers {cover_count}",
                     "edit_sensors_media": "{media_count} configured",
-                    "edit_sensors_appliances": "{appliance_count} configured",
+                    "edit_sensors_appliances": "{appliance_count} appliances · {button_count} buttons configured",
                     "edit_sensors_environmental": "{environmental_count} configured",
                     "edit_sensors_power": "{power_count} configured",
                     "edit_sensors_wifi_clients": "{wifi_count} configured",
@@ -452,14 +462,16 @@
                     "decay_enabled": "Enable Time Decay",
                     "decay_half_life": "Decay Half-Life",
                     "min_prior_override": "Minimum Prior Override",
-                    "exclude_from_all_areas": "Exclude from All Areas"
+                    "exclude_from_all_areas": "Exclude from All Areas",
+                    "closed_door_hold": "Closed door means still occupied"
                 },
                 "data_description": {
                     "threshold": "The probability threshold above which the area is considered occupied.",
                     "decay_enabled": "Whether to enable time-based decay of occupancy probability.",
                     "decay_half_life": "Time window over which occupancy probability decays by half. Set to 0 to use the purpose-based default value, or enter a value between 10 seconds and 1 hour to override.",
                     "min_prior_override": "The minimum prior probability that will be used regardless of learned patterns. Set to 0.0 to disable (default).",
-                    "exclude_from_all_areas": "When enabled, this area won't contribute to the All Areas aggregate sensors. Useful for garages, driveways, and outdoor areas."
+                    "exclude_from_all_areas": "When enabled, this area won't contribute to the All Areas aggregate sensors. Useful for garages, driveways, and outdoor areas.",
+                    "closed_door_hold": "For a room with one way in, such as a bathroom. While its doors stay closed after motion, the area stays occupied, even if motion loses someone keeping still. It clears when a door opens, or after the Wasp in Box maximum duration (an hour by default). Needs a door sensor. Replaces Wasp in Box."
                 },
                 "sections": {
                     "wasp_in_box": {
@@ -501,6 +513,7 @@
             "invalid_threshold": "Threshold must be between 1 and 100.",
             "invalid_weight": "Weight must be between 0 and 1.",
             "invalid_decay_half_life": "Decay half-life must be 0 (use purpose default) or between 10 seconds and 1 hour.",
+            "invalid_button_pulse_duration": "Button pulse duration must be between 5 seconds and 10 minutes.",
             "media_states_required": "Media active states are required when media devices are configured.",
             "appliance_states_required": "Appliance active states are required when appliances are configured.",
             "door_state_required": "Door active state is required when door sensors are configured.",
@@ -598,7 +611,7 @@
                         "data_description": {
                             "motion_sensors": "These will be used to detect occupancy and presence. They can be motion sensors, occupancy sensors, or presence sensors.",
                             "weight_motion": "The weight given to motion sensor inputs in the occupancy calculation.",
-                            "motion_timeout": "This adds an additional timeout to historical motion sensor data. You can use this to effectively adjust the prior probability for the area and the likelihood of occupancy for any given sensor.",
+                            "motion_timeout": "For PIR-style motion sensors, which pulse briefly per detection and go quiet while someone sits still, each detection keeps counting in full for this long after the sensor turns off, before the area starts to clear, and is learned as occupied time. That bridges the gaps between detections instead of treating them as empty. Sensors that hold \"on\" while someone is there (most mmWave presence sensors) aren't extended; the integration tells the two apart from each sensor's own history.",
                             "motion_prob_given_true": "The probability that a motion sensor is active when the area is actually occupied. Higher values (closer to 1.0) mean the motion sensor is more reliable when the area is occupied. Default: 0.95 (95%).",
                             "motion_prob_given_false": "The probability that a motion sensor is active when the area is not occupied (false positive rate). Lower values (closer to 0.0) mean fewer false positives. Default: 0.005 (0.5%)."
                         }
@@ -669,11 +682,16 @@
                         "data": {
                             "appliances": "Appliances",
                             "appliance_active_states": "Appliance Active States",
-                            "weight_appliance": "Appliance Weight"
+                            "button_sensors": "Presence Buttons and Event Entities",
+                            "button_pulse_duration": "Button Pulse Duration",
+                            "weight_appliance": "Appliance Weight",
+                            "weight_button": "Button Weight"
                         },
                         "data_description": {
                             "appliance_active_states": "These are the states of the appliances that will be used to detect occupancy.",
-                            "weight_appliance": "The weight given to appliance inputs in the occupancy calculation."
+                            "weight_appliance": "The weight given to appliance inputs in the occupancy calculation.",
+                            "weight_button": "The weight given to button presses in the occupancy calculation.",
+                            "button_pulse_duration": "How long a button press contributes presence evidence (5 seconds to 10 minutes)."
                         }
                     },
                     "environmental": {
@@ -796,7 +814,7 @@
                 "data_description": {
                     "motion_sensors": "These will be used to detect occupancy and presence. They can be motion sensors, occupancy sensors, or presence sensors.",
                     "weight_motion": "The weight given to motion sensor inputs in the occupancy calculation.",
-                    "motion_timeout": "This adds an additional timeout to historical motion sensor data.",
+                    "motion_timeout": "For PIR-style motion sensors, which pulse briefly per detection and go quiet while someone sits still, each detection keeps counting in full for this long after the sensor turns off, before the area starts to clear, and is learned as occupied time. That bridges the gaps between detections instead of treating them as empty. Sensors that hold \"on\" while someone is there (most mmWave presence sensors) aren't extended; the integration tells the two apart from each sensor's own history.",
                     "motion_prob_given_true": "The probability that a motion sensor is active when the area is actually occupied. Higher values (closer to 1.0) mean the motion sensor is more reliable when the area is occupied. Default: 0.95 (95%).",
                     "motion_prob_given_false": "The probability that a motion sensor is active when the area is not occupied (false positive rate). Lower values (closer to 0.0) mean fewer false positives. Default: 0.005 (0.5%)."
                 }
@@ -853,11 +871,16 @@
                         "data": {
                             "appliances": "Appliances",
                             "appliance_active_states": "Appliance Active States",
-                            "weight_appliance": "Appliance Weight"
+                            "button_sensors": "Presence Buttons and Event Entities",
+                            "button_pulse_duration": "Button Pulse Duration",
+                            "weight_appliance": "Appliance Weight",
+                            "weight_button": "Button Weight"
                         },
                         "data_description": {
                             "appliance_active_states": "These are the states of the appliances that will be used to detect occupancy.",
-                            "weight_appliance": "The weight given to appliance inputs in the occupancy calculation."
+                            "weight_appliance": "The weight given to appliance inputs in the occupancy calculation.",
+                            "weight_button": "The weight given to button presses in the occupancy calculation.",
+                            "button_pulse_duration": "How long a button press contributes presence evidence (5 seconds to 10 minutes)."
                         }
                     },
                     "environmental": {
@@ -953,7 +976,7 @@
                 "menu_option_descriptions": {
                     "edit_sensors_windows_and_doors": "Doors {door_count} · Windows {window_count} · Locks {lock_count} · Covers {cover_count}",
                     "edit_sensors_media": "{media_count} configured",
-                    "edit_sensors_appliances": "{appliance_count} configured",
+                    "edit_sensors_appliances": "{appliance_count} appliances · {button_count} buttons configured",
                     "edit_sensors_environmental": "{environmental_count} configured",
                     "edit_sensors_power": "{power_count} configured",
                     "edit_sensors_wifi_clients": "{wifi_count} configured",
@@ -969,14 +992,16 @@
                     "decay_enabled": "Enable Time Decay",
                     "decay_half_life": "Decay Half-Life",
                     "min_prior_override": "Minimum Prior Override",
-                    "exclude_from_all_areas": "Exclude from All Areas"
+                    "exclude_from_all_areas": "Exclude from All Areas",
+                    "closed_door_hold": "Closed door means still occupied"
                 },
                 "data_description": {
                     "threshold": "The probability threshold above which the area is considered occupied.",
                     "decay_enabled": "Whether to enable time-based decay of occupancy probability.",
                     "decay_half_life": "Time window over which occupancy probability decays by half. Set to 0 to use the purpose-based default value, or enter a value between 10 seconds and 1 hour to override.",
                     "min_prior_override": "The minimum prior probability that will be used regardless of learned patterns. Set to 0.0 to disable (default).",
-                    "exclude_from_all_areas": "When enabled, this area won't contribute to the All Areas aggregate sensors. Useful for garages, driveways, and outdoor areas."
+                    "exclude_from_all_areas": "When enabled, this area won't contribute to the All Areas aggregate sensors. Useful for garages, driveways, and outdoor areas.",
+                    "closed_door_hold": "For a room with one way in, such as a bathroom. While its doors stay closed after motion, the area stays occupied, even if motion loses someone keeping still. It clears when a door opens, or after the Wasp in Box maximum duration (an hour by default). Needs a door sensor. Replaces Wasp in Box."
                 },
                 "sections": {
                     "wasp_in_box": {
@@ -1086,6 +1111,7 @@
             "invalid_threshold": "Threshold must be between 1 and 100.",
             "invalid_weight": "Weight must be between 0 and 1.",
             "invalid_decay_half_life": "Decay half-life must be 0 (use purpose default) or between 10 seconds and 1 hour.",
+            "invalid_button_pulse_duration": "Button pulse duration must be between 5 seconds and 10 minutes.",
             "media_states_required": "Media active states are required when media devices are configured.",
             "appliance_states_required": "Appliance active states are required when appliances are configured.",
             "door_state_required": "Door active state is required when door sensors are configured.",
@@ -1221,6 +1247,10 @@
                 "wasp_enabled": {
                     "name": "Enable Wasp in Box",
                     "description": "Whether the Wasp in Box virtual sensor runs for this area."
+                },
+                "closed_door_hold": {
+                    "name": "Closed door means still occupied",
+                    "description": "Whether the area stays occupied while its doors stay closed after motion."
                 }
             }
         }
@@ -1244,7 +1274,7 @@
         },
         "pipeline_health_insufficient_priors": {
             "title": "Priors haven't trained for {area}",
-            "description": "The integration has been running for {duration} in **{area}** but no global occupancy prior has been learned yet. Without a learned prior, every Bayesian update falls back to a minimum baseline, reducing accuracy.\n\n{details}\n\n**What to do:**\n- Confirm that motion sensors are configured and triggering — they're the ground truth used for prior learning\n- Check that the Home Assistant recorder is retaining at least 7 days of history for the configured sensors\n- Look for a `correlation_failures` repair below — many failed correlations starve prior learning too\n\nThis issue will resolve automatically once enough historical occupancy is recorded for the area."
+            "description": "The integration has been running for {duration} in **{area}** but no global occupancy prior has been learned yet. Without a learned prior, every probability calculation falls back to a minimum baseline, reducing accuracy.\n\n{details}\n\n**What to do:**\n- Confirm that motion sensors are configured and triggering — they're the ground truth used for prior learning\n- Check that the Home Assistant recorder is retaining at least 7 days of history for the configured sensors\n- Look for a `correlation_failures` repair below — many failed correlations starve prior learning too\n\nThis issue will resolve automatically once enough historical occupancy is recorded for the area."
         },
         "pipeline_health_stale_intervals_cache": {
             "title": "Occupancy data hasn't refreshed for {area}",
@@ -1263,8 +1293,8 @@
             "description": "Wasp in Box is enabled for: **{areas}**.\n\nIt is being replaced by occupancy that is built into the areas themselves: an area stays occupied while its door stays closed after motion, and while nobody is seen leaving. When that ships, these areas switch over automatically with the same behaviour, and the Wasp in Box setting and sensor are removed in the release after.\n\n**What to do:**\n- Keep Wasp in Box on until then: turning it off now only loses the hold early.\n- If an automation or dashboard uses a Wasp in Box sensor, point it at the area's Occupancy Status sensor instead, which will carry the hold.\n- Once nothing uses the Wasp in Box sensor, you can ignore this notice."
         },
         "pipeline_health_prior_above_threshold": {
-            "title": "{area} shows as occupied with no one detected",
-            "description": "**{area}** is occupied so often at certain times that it now shows as occupied at those times even when no sensor detects anyone.\n\n{details}\n\nIf that's right for this room, ignore this repair. Otherwise, change the threshold under the area's **Reconfigure → Detection behaviour**. This repair clears itself once the threshold is high enough."
+            "title": "{area} has learned it is occupied most of the time",
+            "description": "**{area}** has learned that it is occupied so often at certain times that its baseline now reaches the occupancy threshold.\n\n{details}\n\nThe baseline is kept just under the threshold, so the area still needs a sensor to show as occupied, but it leaves the sensors little to decide. This usually means the threshold is too low for this room, or something other than people, such as pets, is setting off its motion sensors. If the threshold is the cause, change it under the area's **Reconfigure → Detection behaviour**. This repair clears itself once the threshold is high enough."
         }
     },
     "config_subentries": {
@@ -1283,14 +1313,16 @@
                         "edit_motion": "Motion sensors",
                         "edit_sensors": "Additional sensors",
                         "edit_behavior": "Detection behaviour",
-                        "edit_area": "Edit everything (wizard)"
+                        "edit_area": "Edit everything (wizard)",
+                        "finish_reconfigure": "Done"
                     },
                     "menu_option_descriptions": {
                         "edit_basics": "Purpose: {purpose} · Adjacent: {adjacent}",
                         "edit_motion": "{motion_count} sensor(s) · weight {weight_motion} · timeout {motion_timeout}",
                         "edit_sensors": "Doors {door_count} · Windows {window_count} · Locks {lock_count} · Covers {cover_count} · Media {media_count} · Appliances {appliance_count} · Environmental {environmental_count} · Power {power_count} · Wi-Fi {wifi_count} · Custom {custom_count}",
                         "edit_behavior": "Threshold {threshold}% · Decay {decay} · Wasp in Box {wasp}",
-                        "edit_area": "Walk through all four pages in order"
+                        "edit_area": "Walk through all four pages in order",
+                        "finish_reconfigure": "Close. Each page is saved when you submit it"
                     }
                 },
                 "area_basics": {
@@ -1320,7 +1352,7 @@
                     "data_description": {
                         "motion_sensors": "These will be used to detect occupancy and presence. They can be motion sensors, occupancy sensors, or presence sensors.",
                         "weight_motion": "The weight given to motion sensor inputs in the occupancy calculation.",
-                        "motion_timeout": "This adds an additional timeout to historical motion sensor data.",
+                        "motion_timeout": "For PIR-style motion sensors, which pulse briefly per detection and go quiet while someone sits still, each detection keeps counting in full for this long after the sensor turns off, before the area starts to clear, and is learned as occupied time. That bridges the gaps between detections instead of treating them as empty. Sensors that hold \"on\" while someone is there (most mmWave presence sensors) aren't extended; the integration tells the two apart from each sensor's own history.",
                         "motion_prob_given_true": "The probability that a motion sensor is active when the area is actually occupied. Higher values (closer to 1.0) mean the motion sensor is more reliable when the area is occupied. Default: 0.95 (95%).",
                         "motion_prob_given_false": "The probability that a motion sensor is active when the area is not occupied (false positive rate). Lower values (closer to 0.0) mean fewer false positives. Default: 0.005 (0.5%)."
                     }
@@ -1377,11 +1409,16 @@
                             "data": {
                                 "appliances": "Appliances",
                                 "appliance_active_states": "Appliance Active States",
-                                "weight_appliance": "Appliance Weight"
+                                "button_sensors": "Presence Buttons and Event Entities",
+                                "button_pulse_duration": "Button Pulse Duration",
+                                "weight_appliance": "Appliance Weight",
+                                "weight_button": "Button Weight"
                             },
                             "data_description": {
                                 "appliance_active_states": "These are the states of the appliances that will be used to detect occupancy.",
-                                "weight_appliance": "The weight given to appliance inputs in the occupancy calculation."
+                                "weight_appliance": "The weight given to appliance inputs in the occupancy calculation.",
+                                "weight_button": "The weight given to button presses in the occupancy calculation.",
+                                "button_pulse_duration": "How long a button press contributes presence evidence (5 seconds to 10 minutes)."
                             }
                         },
                         "environmental": {
@@ -1477,7 +1514,7 @@
                     "menu_option_descriptions": {
                         "edit_sensors_windows_and_doors": "Doors {door_count} · Windows {window_count} · Locks {lock_count} · Covers {cover_count}",
                         "edit_sensors_media": "{media_count} configured",
-                        "edit_sensors_appliances": "{appliance_count} configured",
+                        "edit_sensors_appliances": "{appliance_count} appliances · {button_count} buttons configured",
                         "edit_sensors_environmental": "{environmental_count} configured",
                         "edit_sensors_power": "{power_count} configured",
                         "edit_sensors_wifi_clients": "{wifi_count} configured",
@@ -1493,14 +1530,16 @@
                         "decay_enabled": "Enable Time Decay",
                         "decay_half_life": "Decay Half-Life",
                         "min_prior_override": "Minimum Prior Override",
-                        "exclude_from_all_areas": "Exclude from All Areas"
+                        "exclude_from_all_areas": "Exclude from All Areas",
+                        "closed_door_hold": "Closed door means still occupied"
                     },
                     "data_description": {
                         "threshold": "The probability threshold above which the area is considered occupied.",
                         "decay_enabled": "Whether to enable time-based decay of occupancy probability.",
                         "decay_half_life": "Time window over which occupancy probability decays by half. Set to 0 to use the purpose-based default value, or enter a value between 10 seconds and 1 hour to override.",
                         "min_prior_override": "The minimum prior probability that will be used regardless of learned patterns. Set to 0.0 to disable (default).",
-                        "exclude_from_all_areas": "When enabled, this area won't contribute to the All Areas aggregate sensors. Useful for garages, driveways, and outdoor areas."
+                        "exclude_from_all_areas": "When enabled, this area won't contribute to the All Areas aggregate sensors. Useful for garages, driveways, and outdoor areas.",
+                        "closed_door_hold": "For a room with one way in, such as a bathroom. While its doors stay closed after motion, the area stays occupied, even if motion loses someone keeping still. It clears when a door opens, or after the Wasp in Box maximum duration (an hour by default). Needs a door sensor. Replaces Wasp in Box."
                     },
                     "sections": {
                         "wasp_in_box": {
@@ -1534,6 +1573,7 @@
                 "invalid_threshold": "Threshold must be between 1 and 100.",
                 "invalid_weight": "Weight must be between 0 and 1.",
                 "invalid_decay_half_life": "Decay half-life must be 0 (use purpose default) or between 10 seconds and 1 hour.",
+                "invalid_button_pulse_duration": "Button pulse duration must be between 5 seconds and 10 minutes.",
                 "media_states_required": "Media active states are required when media devices are configured.",
                 "appliance_states_required": "Appliance active states are required when appliances are configured.",
                 "door_state_required": "Door active state is required when door sensors are configured.",
@@ -1546,7 +1586,8 @@
             },
             "abort": {
                 "area_required": "Select a Home Assistant area first.",
-                "area_already_configured": "That area is already configured."
+                "area_already_configured": "That area is already configured.",
+                "reconfigure_successful": "The area's settings were saved."
             }
         }
     }

@@ -100,6 +100,7 @@ mcp23017: !include conf/common/device/mcp23017.yaml
 
 globals:
   - <<: !include conf/common/globals/connectivity.yaml
+  # obsolete, but kept for reference
   # - <<: !include conf/common/globals/opto_coupler_01.yaml
   # - <<: !include conf/common/globals/opto_coupler_02.yaml
   # - <<: !include conf/common/globals/opto_coupler_03.yaml
@@ -111,6 +112,7 @@ script:
   - <<: !include conf/script/l2kitchen01/touch_button_A303_short.yaml
   - <<: !include conf/script/l2kitchen01/touch_button_A303_long.yaml
   - <<: !include conf/script/l2kitchen01/touch_button_A303_double.yaml
+  # obsolete, but kept for reference
   # - <<: !include conf/script/l2kitchen01/lightbar_script_oc_trigger_on_off.yaml
   # - <<: !include conf/script/l2kitchen01/lightbar_script_oc_trigger_next_level.yaml
   # - <<: !include conf/script/l2kitchen01/lightbar_script_oc_trigger_on_max.yaml
@@ -123,6 +125,7 @@ binary_sensor:
   # the touch button(s)
   - <<: !include conf/common/binary_sensor/touch_button_A303_on_multi_click.yaml
   # kitchen 
+  # obsolete, but kept for reference
   # - <<: !include conf/binary_sensor/l2kitchen01_mainlight.yaml
   # - <<: !include conf/binary_sensor/l2kitchen01_zbplug_coffee.yaml
   # - <<: !include conf/binary_sensor/l2kitchen01_zbplug_microwave.yaml

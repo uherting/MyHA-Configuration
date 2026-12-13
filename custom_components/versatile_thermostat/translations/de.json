@@ -28,15 +28,13 @@
           "power": "Powermanagement",
           "presence": "Anwesenheitserkennung",
           "advanced": "Erweiterte Einstellungen",
-          "auto_start_stop": "Auto Start und Stop",
+          "auto_start_stop": "Auto Start und Stop (veraltet)",
           "valve_regulation": "Konfiguration Ventilsteuerung",
           "sync_device_internal_temp": "Synchronisierung der Gerätetemperatur",
           "humidity": "Luftfeuchtigkeit",
           "lock": "Sperrenverwaltung",
-          "heating_failure_detection": "Heizungsausfallerkennung",
+          "heating_failure_detection": "Heizungsausfallerkennung (veraltet)",
           "auto_tpi_configuration": "Auto TPI - Konfiguration",
-          "auto_tpi_avg_settings": "Auto TPI - Durchschnitt",
-          "auto_tpi_ema_settings": "Auto TPI - EMA",
           "finalize": "Alles erledigt",
           "configuration_not_complete": "Konfiguration unvollständig"
         }
@@ -97,6 +95,10 @@
           "use_central_boiler_feature": "Zentralheizung hinzufügen. Aktivieren Sie diese Option, um eine Steuerung für eine Zentralheizung hinzuzufügen. Anschließend müssen die VTerms konfiguriert werden, die die Zentralheizung steuern. Sonst ist diese Option unwirksam. Sobald mindestens einer der VTherms heizen muss, wird die Zentralheizung aktiviert. Sollte keiner der VTherms heizen müssen, wird sie ausgeschaltet. Die Befehle zum Ein- und Ausschalten der Zentralheizung befinden sich auf der folgenden Konfigurationsseite",
           "use_auto_start_stop_feature": "Mit automatischer Start- und Stoppfunktion",
           "use_heating_failure_detection_feature": "Heizungsausfallerkennung"
+        },
+        "data_description": {
+          "use_auto_start_stop_feature": "Veraltet: ersetzt durch das Plugin {auto_start_stop_plugin_link}. Die Konfiguration im Core funktioniert weiter, neue Installationen sollten jedoch das Plugin verwenden.",
+          "use_heating_failure_detection_feature": "Veraltet: ersetzt durch das Plugin {heating_failure_detection_plugin_link}. Die Konfiguration im Core funktioniert weiter, neue Installationen sollten jedoch das Plugin verwenden."
         }
       },
       "type": {
@@ -310,48 +312,12 @@
         "title": "Auto TPI - Konfiguration",
         "description": "Allgemeine Parameter für das Auto-TPI-Lernen.",
         "data": {
-          "auto_tpi_learning_type": "Art des Lernens",
           "heater_heating_time": "Aufheizzeit (min)",
-          "heater_cooling_time": "Auskühlzeit (min)",
-          "auto_tpi_heating_rate": "Aufheizgeschwindigkeit ({unit}/h)",
-          "auto_tpi_cooling_rate": "Abkühlrate ({unit}/h)",
-          "auto_tpi_aggressiveness": "Aggressivität",
-          "auto_tpi_enable_advanced_settings": "Erweiterte Einstellungen aktivieren",
           "auto_tpi_continuous_kext": "Kontinuierliches Kext-lernen"
         },
         "data_description": {
-          "auto_tpi_learning_type": "Wähle 'Erkundung' für den ersten Start (gewichteter Durchschnitt, Gewicht 1) oder 'Feinabstimmung' für kontinuierliche Anpassungen (EWMA, Alpha 0,08).",
-          "heater_heating_time": "Zeit bis zum Erreichen der vollen Leistung (Minuten)",
-          "heater_cooling_time": "Abkühlzeit nach dem Ausschalten (Minuten)\n\n| Typ | Aufheizzeit | Abkühlzeit |\n| :--- | :--- | :--- |\n| Elektroheizkörper | 5 Min. | 7 Min. |\n| Wasserheizkörper | 15 Min. | 20 Min. |\n| Fußbodenheizung | 30 Min. | 45 Min. |",
-          "auto_tpi_heating_rate": "Temperaturanstiegskapazität des Heizkörpers ({unit} pro Stunde). Kann über den Aktionsdienst 'Kapazität kalibrieren' geschätzt werden.",
-          "auto_tpi_cooling_rate": "Abkühlleistung des Heizkörpers ({unit} pro Stunde). Für automatisches Lernen (Bootstrap) auf 0 belassen.",
-          "auto_tpi_aggressiveness": "Skalierungsfaktor für die gelernten Koeffizienten (50-100 %). Niedrigere Werte führen zu konservativeren Koeffizienten und verringern das Risiko einer Überschreitung des Sollwerts.",
-          "auto_tpi_enable_advanced_settings": "Option anwählen, um die Feinabstimmung der Parameter (Alpha, Abklingen, Gewicht) vorzunehmen.",
+          "heater_heating_time": "Zeit bis zum Erreichen der vollen Leistung (Minuten)\n\n| Typ | Aufheizzeit |\n| :--- | :--- |\n| Elektroheizkörper | 5 Min. |\n| Wasserheizkörper | 15 Min. |\n| Fußbodenheizung | 30 Min. |",
           "auto_tpi_continuous_kext": "Kontrollkästchen aktivieren, um das kontinuierliche Lernen des externen Koeffizienten (Kext) außerhalb von AutoTPI-Sitzungen zu ermöglichen."
-        }
-      },
-      "auto_tpi_avg_settings": {
-        "title": "Auto TPI - Gewichteter Durchschnitt",
-        "description": "Parameter für die gewichtete Durchschnittsmethode.",
-        "data": {
-          "auto_tpi_avg_initial_weight": "Anfangsgewicht"
-        },
-        "data_description": {
-          "auto_tpi_avg_initial_weight": "Gewichtung des Anfangs-/Vorherwerts bei der Durchschnittsberechnung"
-        }
-      },
-      "auto_tpi_ema_settings": {
-        "title": "Auto TPI - EWMA",
-        "description": "Parameter für die EWMA-Methode.\n\nEmpfehlungen :\n| Situation | Alpha (ema_alpha) | Abklingrate (ema_decay_rate) |\n| :--- | :--- | :--- |\n| Lernstart | 0.15 | 0.08 |\n| Lernabschluß | 0.08 | 0.12 |\n| Kontinuierliches Lernen | 0.05 | 0.02 |",
-        "data": {
-          "auto_tpi_ema_alpha": "Alpha",
-          "auto_tpi_ema_decay_rate": "Rückgangsrate",
-          "auto_tpi_continuous_kext_alpha": "Continuous Kext Alpha"
-        },
-        "data_description": {
-          "auto_tpi_ema_alpha": "Glättungsfaktor (0-1). Höher = schnellere Anpassung",
-          "auto_tpi_ema_decay_rate": "Rate, mit der Alpha im Laufe der Zeit abnimmt (Stabilisierung)",
-          "auto_tpi_continuous_kext_alpha": "Smoothing factor for continuous Kext learning (Alpha). Default 0.04 (approx 3-5 days adaptation)."
         }
       },
       "sync_device_internal_temp": {
@@ -380,7 +346,7 @@
       },
       "heating_failure_detection": {
         "title": "Erkennung von Heizungsausfällen",
-        "description": "Konfiguration der Heizungsausfallerkennung. Diese Funktion erkennt Anomalien, wenn Heizleistung angefordert wird, die Temperatur jedoch nicht steigt, oder wenn die Heizung ausgeschaltet ist, die Temperatur jedoch weiter steigt.",
+        "description": "Konfiguration der Heizungsausfallerkennung. Diese Funktion erkennt Anomalien, wenn Heizleistung angefordert wird, die Temperatur jedoch nicht steigt, oder wenn die Heizung ausgeschaltet ist, die Temperatur jedoch weiter steigt. Veraltete Funktion, ersetzt durch das Plugin {heating_failure_detection_plugin_link}. Die Konfiguration im Core funktioniert weiter, neue Installationen sollten jedoch das Plugin verwenden.",
         "data": {
           "use_heating_failure_detection_feature": "Heizungsausfallerkennung aktivieren",
           "use_heating_failure_detection_central_config": "Zentrale Konfiguration der Fehlererkennung verwenden",
@@ -398,6 +364,13 @@
           "heating_failure_detection_delay": "Wartezeit in Minuten, ehe überprüft wird, ob sich die Temperatur wie erwartet verändert hat",
           "temperature_change_tolerance": "Minimale Temperaturänderung in Grad, die als aussagekräftig angesehen wird. Kleinere Änderungen werden ignoriert, um Störsignale der Sensoren herauszufiltern (Standardwert: 0,5 °C).",
           "failure_detection_enable_template": "Ein optionales Jinja2-Template, das 'True' zurückgeben muss, um die Erkennung zu aktivieren. Nützlich, um die Erkennung vorübergehend zu deaktivieren, wenn eine externe Wärmequelle aktiv ist (z. B. `is_state('binary_sensor.holzofen', 'off')` zwischen doppelten geschweiften Klammern). Wenn leer, ist die Erkennung immer aktiv."
+        }
+      },
+      "auto_start_stop": {
+        "title": "Auto Start/Stopp",
+        "description": "Veraltete Funktion, ersetzt durch das Plugin {auto_start_stop_plugin_link}. Die Konfiguration im Core funktioniert weiter, neue Installationen sollten jedoch das Plugin verwenden. Die unten stehende Erkennungsstufe wird vom Core weiterhin angewendet, solange die Funktion aktiviert bleibt.",
+        "data": {
+          "auto_start_stop_level": "Erkennungsstufe"
         }
       }
     },
@@ -447,12 +420,12 @@
           "power": "Powermanagement",
           "presence": "Anwesenheitserkennung",
           "advanced": "Erweiterte Einstellungen",
-          "auto_start_stop": "Auto Start/Stopp",
+          "auto_start_stop": "Auto Start/Stopp (veraltet)",
           "valve_regulation": "Ventilsteuerung",
           "sync_device_internal_temp": "Synchronisierung der Gerätetemperatur",
           "humidity": "Luftfeuchtigkeit",
           "lock": "Sperrenverwaltung",
-          "heating_failure_detection": "Heizungsausfallerkennung",
+          "heating_failure_detection": "Heizungsausfallerkennung (veraltet)",
           "finalize": "Abschliessen",
           "configuration_not_complete": "Konfiguration unvollständig"
         }
@@ -511,6 +484,10 @@
           "use_central_boiler_feature": "Benutze Zentralheizung. Aktivieren, um eine Steuerung für eine Zentralheizung hinzuzufügen. Anschließend muss VTerm für die Steuerung der Zentralheizung konfiguriert werden, um wirksam zu werden. Wenn mindestens einer der VTerms heizen muss, wird der Heizkessel angeschalten. Wenn kein VTherm heizen muss, wird sie abgeschalten. Die Befehle zum Ein- und Ausschalten der Zentralheizung finden sie auf der folgenden Konfigurationsseite.",
           "use_auto_start_stop_feature": "Mit automatischer Start- und Stopfunktion.",
           "use_heating_failure_detection_feature": "Mit Heizungsausfallerkennung"
+        },
+        "data_description": {
+          "use_auto_start_stop_feature": "Veraltet: ersetzt durch das Plugin {auto_start_stop_plugin_link}. Die Konfiguration im Core funktioniert weiter, neue Installationen sollten jedoch das Plugin verwenden.",
+          "use_heating_failure_detection_feature": "Veraltet: ersetzt durch das Plugin {heating_failure_detection_plugin_link}. Die Konfiguration im Core funktioniert weiter, neue Installationen sollten jedoch das Plugin verwenden."
         }
       },
       "type": {
@@ -750,53 +727,17 @@
         "title": "Auto TPI - Konfiguration - {name}",
         "description": "Allgemeine Parameter für das Auto-TPI-Lernen.",
         "data": {
-          "auto_tpi_learning_type": "Art des Lernens",
-          "auto_tpi_heating_rate": "Aufheizrate ({unit}/h)",
-          "auto_tpi_cooling_rate": "Abkühlrate ({unit}/h)",
           "heater_heating_time": "Aufheizzeit (min)",
-          "heater_cooling_time": "Abkühlzeit (min)",
-          "auto_tpi_aggressiveness": "Aggressivität",
-          "auto_tpi_enable_advanced_settings": "Erweiterte Einstellungen aktivieren",
           "auto_tpi_continuous_kext": "Kontinuierliches Kext-lernen"
         },
         "data_description": {
-          "auto_tpi_learning_type": "Wähle 'Erkundung' für den ersten Start (gewichteter Durchschnitt, Gewicht 1) oder 'Feinabstimmung' für kontinuierliche Anpassungen (EWMA, Alpha 0,08).",
-          "auto_tpi_heating_rate": "Temperaturanstiegskapazität des Heizkörpers ({unit} pro Stunde). Kann über den Aktionsdienst 'Kapazität kalibrieren' geschätzt werden.",
-          "auto_tpi_cooling_rate": "Abkühlleistung des Heizkörpers ({unit} pro Stunde). Für automatisches Lernen (Bootstrap) auf 0 belassen.",
-          "heater_heating_time": "Zeit bis zum Erreichen der vollen Leistung (Minuten)",
-          "heater_cooling_time": "Abkühlzeit nach dem Ausschalten (Minuten)\n\n| Typ | Aufheizzeit | Abkühlzeit |\n| :--- | :--- | :--- |\n| Elektroheizkörper | 5 Min. | 7 Min. |\n| Wasserheizkörper | 15 Min. | 20 Min. |\n| Fußbodenheizung | 30 Min. | 45 Min. |",
-          "auto_tpi_aggressiveness": "Skalierungsfaktor für die gelernten Koeffizienten (50–100 %). Niedrigere Werte führen zu konservativeren Koeffizienten und verringern das Risiko einer Überschreitung des Sollwerts.",
-          "auto_tpi_enable_advanced_settings": "Kontrollkästchen aktivieren, um die Parameter des ausgewählten Algorithmus zu ändern.",
+          "heater_heating_time": "Zeit bis zum Erreichen der vollen Leistung (Minuten)\n\n| Typ | Aufheizzeit |\n| :--- | :--- |\n| Elektroheizkörper | 5 Min. |\n| Wasserheizkörper | 15 Min. |\n| Fußbodenheizung | 30 Min. |",
           "auto_tpi_continuous_kext": "Kontrollkästchen aktivieren, um das kontinuierliche Lernen des externen Koeffizienten (Kext) außerhalb von AutoTPI-Sitzungen zu ermöglichen."
-        }
-      },
-      "auto_tpi_avg_settings": {
-        "title": "Auto TPI - Gewichteter Durchschnitt - {name}",
-        "description": "Paremeter für die 'Gewichteter Durchschnitt'-Methode",
-        "data": {
-          "auto_tpi_calculation_method": "Initialgewicht"
-        },
-        "data_description": {
-          "auto_tpi_avg_initial_weight": "Anfängliche Gewichtung der vorhandenen Koeffizienten bei der Berechnung des Durchschnitts (typischerweise 1-50). Je höher die Gewichtung, desto langsamer und stabiler ist der Lernprozess."
-        }
-      },
-      "auto_tpi_ema_settings": {
-        "title": "Auto TPI - EWMA - {name}",
-        "description": "Parameter für die EWMA-Methode.\n\nEmpfehlungen:\n| Situation | Alpha (ema_alpha) | Abklingrate (ema_decay_rate) |\n| :--- | :--- | :--- |\n| Anfängliches Lernen | 0,15 | 0,08 |\n| Endgültiges Lernen | 0,08 | 0,12 |\n| Kontinuierliches Lernen | 0,05 | 0,02 |",
-        "data": {
-          "auto_tpi_ema_alpha": "Alpha",
-          "auto_tpi_ema_decay_rate": "Rückgangsrate",
-          "auto_tpi_continuous_kext_alpha": "Kontinuierliches Kext Alpha"
-        },
-        "data_description": {
-          "auto_tpi_ema_alpha": "Glättungsfaktor (0-1). Höher = schnellere Anpassung",
-          "auto_tpi_ema_decay_rate": "Rate, mit der Alpha im Laufe der Zeit abnimmt (Stabilisierung)",
-          "auto_tpi_continuous_kext_alpha": "Glättungsfaktor für kontinuierliches Kext-Lernen (Alpha). Standardwert 0,04 (Anpassungszeit von ca. 3–5 Tagen)."
         }
       },
       "heating_failure_detection": {
         "title": "Erkennung eines Heizungsausfalls - {name}",
-        "description": "Konfiguration der Heizungsausfallerkennung. Diese Funktion erkennt Anomalien, wenn Heizleistung angefordert wird, die Temperatur jedoch nicht steigt, oder wenn die Heizung ausgeschaltet ist, die Temperatur jedoch weiter steigt.",
+        "description": "Konfiguration der Heizungsausfallerkennung. Diese Funktion erkennt Anomalien, wenn Heizleistung angefordert wird, die Temperatur jedoch nicht steigt, oder wenn die Heizung ausgeschaltet ist, die Temperatur jedoch weiter steigt. Veraltete Funktion, ersetzt durch das Plugin {heating_failure_detection_plugin_link}. Die Konfiguration im Core funktioniert weiter, neue Installationen sollten jedoch das Plugin verwenden.",
         "data": {
           "use_heating_failure_detection_feature": "Heizungsausfallerkennung aktivieren",
           "use_heating_failure_detection_central_config": "Zentrale Konfiguration der Fehlererkennung verwenden",
@@ -814,6 +755,13 @@
           "heating_failure_detection_delay": "Wartezeit in Minuten, ehe überprüft wird, ob sich die Temperatur wie erwartet verändert hat",
           "temperature_change_tolerance": "Minimale Temperaturänderung in Grad, die als aussagekräftig angesehen wird. Kleinere Änderungen werden ignoriert, um Störsignale der Sensoren herauszufiltern (Standardwert: 0,5 °C).",
           "failure_detection_enable_template": "Ein optionales Jinja2-Template, das 'True' zurückgeben muss, um die Erkennung zu aktivieren. Nützlich, um die Erkennung vorübergehend zu deaktivieren, wenn eine externe Wärmequelle aktiv ist (z. B. `is_state('binary_sensor.holzofen', 'off')` zwischen doppelten geschweiften Klammern). Wenn leer, ist die Erkennung immer aktiv."
+        }
+      },
+      "auto_start_stop": {
+        "title": "Auto Start/Stopp - {name}",
+        "description": "Veraltete Funktion, ersetzt durch das Plugin {auto_start_stop_plugin_link}. Die Konfiguration im Core funktioniert weiter, neue Installationen sollten jedoch das Plugin verwenden. Die unten stehende Erkennungsstufe wird vom Core weiterhin angewendet, solange die Funktion aktiviert bleibt.",
+        "data": {
+          "auto_start_stop_level": "Erkennungsstufe"
         }
       }
     },
@@ -889,18 +837,6 @@
         "auto_start_stop_fast": "Schnell"
       }
     },
-    "auto_tpi_calculation_method": {
-      "options": {
-        "average": "Durchschnitt",
-        "ema": "Exponentialer gleitender Durchschnitt (EMA)"
-      }
-    },
-    "auto_tpi_learning_type": {
-      "options": {
-        "discovery": "Erkundung",
-        "fine_tuning": "Feinjustierung"
-      }
-    },
     "power_unit": {
       "options": {
         "w": "Watt (W)",
@@ -970,7 +906,6 @@
         "name": "Auto-TPI-Lernstatus",
         "state": {
           "disabled": "Deaktiviert",
-          "bootstrap": "Initialisierung",
           "active": "Aktiv",
           "off": "Aus"
         }
@@ -1073,36 +1008,6 @@
         }
       }
     },
-    "reset_auto_tpi_capacities": {
-      "name": "Auto-TPI-Funktionen zurücksetzen",
-      "description": "Setzt die maximalen Heiz- und Kühlkapazitäten auf 1,0 °C/h zurück. Die erlernten Koeffizienten werden NICHT zurückgesetzt."
-    },
-    "auto_tpi_calibrate_capacity": {
-      "name": "Auto-TPI-Kapazitätskalibrierung",
-      "description": "Kalibriert die Heiz-/Kühlleistung (in °C/Stunde) mithilfe einer linearen Regression auf Basis der historischen Daten der Entity. Die erlernten TPI-Koeffizienten werden NICHT aktualisiert.",
-      "fields": {
-        "start_date": {
-          "name": "Startdatum des Verlaufs",
-          "description": "Datum, ab dem der Verlauf abgerufen werden soll (standardmäßig sind es 30 Tage)"
-        },
-        "end_date": {
-          "name": "Enddatum des Verlaufs",
-          "description": "Datum, bis zu dem der Verlauf abgerufen werden soll (Standardwert: jetzt)"
-        },
-        "hvac_mode": {
-          "name": "HVAC-Modus",
-          "description": "Welcher Modus soll kalibriert werden (Heizung oder Kühlung)?"
-        },
-        "save_to_config": {
-          "name": "Konfiguration speichern",
-          "description": "Die berechnete Kapazität auf die Auto-TPI-Konfiguration anwenden"
-        },
-        "min_power_threshold": {
-          "name": "Mindestleistungsschwelle",
-          "description": "Mindestprozentsatz der Leistung, ab dem ein Zyklus als gesättigt gilt (Standardwert 95 %). Niedrigere Werte umfassen mehr Zyklen, können jedoch weniger genau sein."
-        }
-      }
-    },
     "set_tpi_parameters": {
       "name": "TPI-Parameter definieren",
       "description": "TPI-Einstellungen ändern",
@@ -1164,9 +1069,11 @@
       }
     }
   },
-  "exceptions": {
-    "auto_tpi_learning_stopped": {
-      "message": "Das Auto-TPI-Lernen für {name} wurde angehalten, da drei aufeinanderfolgende Fehler festgestellt wurden. Grund: {reason}. Bitte überprüfen Sie Ihre Konfiguration."
+  "exceptions": {},
+  "issues": {
+    "auto_tpi_relearn": {
+      "title": "Auto TPI: Koeffizienten von {name} erneut lernen",
+      "description": "Das Auto-TPI-Lernen von {name} wurde verbessert. Die zuvor gelernten Koeffizienten (Kint {kint}, Kext {kext}) sind möglicherweise falsch, Kint oft deutlich zu niedrig. Starten Sie eine neue Lernsitzung über die Auto-TPI-Karte, das Equinox-Dashboard oder die Aktion `versatile_thermostat.set_auto_tpi_mode`. Die Sitzung beginnt erneut mit Kint 0.6. Diese Meldung verschwindet, wenn sie beginnt."
     }
   }
 }

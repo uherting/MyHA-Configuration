@@ -8,7 +8,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN, STATUS_REPLACED, STATUS_SENT
+from .const import DELETED_GRACE, DOMAIN, STATUS_REPLACED, STATUS_SENT
 
 STORAGE_VERSION = 1
 SAVE_DELAY = 10
@@ -17,10 +17,11 @@ SAVE_DELAY = 10
 class HistoryStore:
     """Records sorted oldest first, with an index by id."""
 
-    def __init__(self, hass: HomeAssistant, max_days: int, max_count: int) -> None:
+    def __init__(self, hass: HomeAssistant, max_days: int, max_count: int, deleted_days: int | None = None) -> None:
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, DOMAIN)
         self.max_days = max_days
         self.max_count = max_count
+        self.deleted_days = deleted_days  # None: deleted notifications are purged like the others
         self.records: list[dict[str, Any]] = []
         self._by_id: dict[str, dict[str, Any]] = {}
         self.backfilled = False
@@ -82,9 +83,17 @@ class HistoryStore:
         return None
 
     def purge(self, now: float | None = None) -> bool:
-        """Drop records older than max_days, then the oldest beyond max_count."""
-        cutoff = (now or time.time()) - self.max_days * 86400
-        keep = [r for r in self.records if r["ts"] >= cutoff][-self.max_count :] if self.max_count > 0 else []
+        """Drop records older than max_days, deleted ones past deleted_days, then the oldest beyond max_count.
+
+        deleted_days counts from the deletion, never less than DELETED_GRACE.
+        """
+        now = now or time.time()
+        cutoff = now - self.max_days * 86400
+        keep = [r for r in self.records if r["ts"] >= cutoff]
+        if self.deleted_days is not None:
+            deleted_cutoff = now - max(self.deleted_days * 86400, DELETED_GRACE)
+            keep = [r for r in keep if not r.get("deleted_ts") or r["deleted_ts"] >= deleted_cutoff]
+        keep = keep[-self.max_count :] if self.max_count > 0 else []
         if len(keep) == len(self.records):
             return False
         self.records = keep

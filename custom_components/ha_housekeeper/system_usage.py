@@ -21,13 +21,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-SUPERVISOR_URL = "http://supervisor"
 SUPERVISOR_TIMEOUT = 15  # seconds per request
 DISK_USAGE_TIMEOUT = 45  # the usage walk over the data disk can take a while
 CPU_SAMPLE_SECONDS = 0.4
@@ -41,6 +39,8 @@ WALK_BUDGET = 20  # seconds
 WALK_TRUNCATED_AGE = 60  # seconds
 _WALK_KEY = f"{DOMAIN}_folder_walk"
 _USAGE_KEY = f"{DOMAIN}_disk_usage"
+APP_FOLDER_LEVELS = 2  # folders and their subfolders are listed for each app
+APP_FOLDER_LIMIT = 20  # per folder; the smaller ones are summed up
 GIB = 1024**3
 
 # Known places under the configuration directory: (id, relative path, kind).
@@ -390,8 +390,51 @@ def collect_local(config_dir: str, storage: bool = True) -> dict[str, Any]:
 # --------------------------------------------------------------------------- Supervisor
 
 
-def supervisor_token() -> str | None:
-    return os.environ.get("SUPERVISOR_TOKEN") or None
+def has_supervisor(hass: HomeAssistant) -> bool:
+    """Home Assistant runs under a Supervisor (the ``hassio`` integration is loaded)."""
+    return "hassio" in hass.config.components
+
+
+def _plain(model: Any) -> dict[str, Any]:
+    """A model of the Supervisor client as the dict the Supervisor's REST API sends.
+
+    The client renames ``hassio_api`` and ``hassio_role``; the API's names are kept as well.
+    """
+    data: dict[str, Any] = model.to_dict()
+    for api_name, client_name in (
+        ("hassio_api", "supervisor_api"),
+        ("hassio_role", "supervisor_role"),
+    ):
+        if client_name in data:
+            data.setdefault(api_name, data[client_name])
+    return data
+
+
+async def _supervisor_call(
+    hass: HomeAssistant, path: str, params: dict[str, Any] | None
+) -> dict[str, Any]:
+    # Home Assistant's own client: over the Supervisor's Unix socket where Core has one, so the
+    # Supervisor token is no longer sent over TCP (deprecated since Supervisor 2026.12).
+    from homeassistant.components.hassio import get_supervisor_client
+
+    client = get_supervisor_client(hass)
+    parts = path.strip("/").split("/")
+    if parts == ["addons"]:
+        return {"addons": [_plain(app) for app in await client.addons.list()]}
+    if len(parts) == 3 and parts[0] == "addons" and parts[2] == "info":
+        return _plain(await client.addons.addon_info(parts[1]))
+    if len(parts) == 3 and parts[0] == "addons" and parts[2] == "stats":
+        return _plain(await client.addons.addon_stats(parts[1]))
+    if parts == ["os", "info"]:
+        return _plain(await client.os.info())
+    if parts == ["supervisor", "info"]:
+        return _plain(await client.supervisor.info())
+    if parts == ["host", "info"]:
+        return _plain(await client.host.info())
+    if parts == ["host", "disks", "default", "usage"]:
+        depth = int((params or {}).get("max_depth", 1))
+        return _plain(await client.host.get_disk_usage(max_depth=depth))
+    raise ValueError(f"unknown Supervisor path {path}")
 
 
 async def supervisor_get(
@@ -401,26 +444,19 @@ async def supervisor_get(
     params: dict[str, Any] | None = None,
     timeout: int = SUPERVISOR_TIMEOUT,
 ) -> dict[str, Any] | None:
-    """The ``data`` part of a Supervisor answer, or None when it does not answer."""
-    token = supervisor_token()
-    if not token:
+    """The ``data`` part of a Supervisor answer, or None when it does not answer.
+
+    An answer the client cannot read (for example a value it does not know yet) counts as no
+    answer: the caller marks the part as not checked instead of reporting it as empty.
+    """
+    if not has_supervisor(hass):
         return None
-    session = async_get_clientsession(hass)
     try:
         async with asyncio.timeout(timeout):
-            async with session.get(
-                f"{SUPERVISOR_URL}{path}",
-                headers={"Authorization": f"Bearer {token}"},
-                params=params,
-            ) as resp:
-                if resp.status != 200:
-                    return None
-                payload = await resp.json()
-    except Exception as err:
+            return await _supervisor_call(hass, path, params)
+    except Exception as err:  # noqa: BLE001 - a missing answer never breaks a scan
         _LOGGER.debug("Supervisor %s cannot be read: %s", path, err)
         return None
-    data = payload.get("data") if isinstance(payload, dict) else None
-    return data if isinstance(data, dict) else None
 
 
 def host_disk(info: dict[str, Any] | None) -> dict[str, Any]:
@@ -442,17 +478,63 @@ def host_disk(info: dict[str, Any] | None) -> dict[str, Any]:
     }
 
 
+def _bytes(node: dict[str, Any]) -> int:
+    return int(node.get("used_bytes") or 0)
+
+
+def _folder_rows(node: dict[str, Any], levels: int) -> list[dict[str, Any]]:
+    """What a folder holds: its subfolders, largest first, and what lies directly in it.
+
+    The Supervisor lists folders only, so the files of a folder are what its subfolders leave of
+    its size. Empty when the folder has no subfolder.
+    """
+    folders = sorted(
+        (
+            child
+            for child in node.get("children") or []
+            if isinstance(child, dict) and child.get("id") and child.get("used_bytes") is not None
+        ),
+        key=_bytes,
+        reverse=True,
+    )
+    if not folders:
+        return []
+    rows: list[dict[str, Any]] = []
+    for child in folders[:APP_FOLDER_LIMIT]:
+        row: dict[str, Any] = {"name": str(child["id"]), "bytes": _bytes(child)}
+        inner = _folder_rows(child, levels - 1) if levels > 1 else []
+        if inner:
+            row["children"] = inner
+        rows.append(row)
+    more = folders[APP_FOLDER_LIMIT:]
+    if more:
+        rows.append({"kind": "more", "count": len(more), "bytes": sum(map(_bytes, more))})
+    files = _bytes(node) - sum(map(_bytes, folders))
+    if files > 0:
+        rows.append({"kind": "files", "bytes": files})
+    return rows
+
+
+def _trim_usage(usage: dict[str, Any]) -> dict[str, Any]:
+    """Drop the folders below every category but the apps: the depth asked for applies to all of
+    them, and a media library or the configuration directory would be kept for nothing."""
+    for child in usage.get("children") or []:
+        if isinstance(child, dict) and child.get("id") not in ("addons_data", "addons_config"):
+            child.pop("children", None)
+    return usage
+
+
 def disk_categories(
     usage: dict[str, Any] | None,
-) -> tuple[dict[str, Any], dict[str, dict[str, int]]]:
+) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     """Disk use by category from ``/host/disks/default/usage`` and the size of each app's data.
 
     With ``max_depth=2`` the categories ``addons_data`` and ``addons_config`` list one child per
-    app, named by its slug.
+    app, named by its slug; each further level lists the folders below it, returned as ``folders``.
     """
     if not usage:
         return {}, {}
-    app_sizes: dict[str, dict[str, int]] = {}
+    app_sizes: dict[str, dict[str, Any]] = {}
     children: list[dict[str, Any]] = []
     for child in usage.get("children") or []:
         if not isinstance(child, dict) or child.get("used_bytes") is None:
@@ -461,7 +543,11 @@ def disk_categories(
         if kind:
             for sub in child.get("children") or []:
                 if isinstance(sub, dict) and sub.get("id") and sub.get("used_bytes") is not None:
-                    app_sizes.setdefault(str(sub["id"]), {})[kind] = int(sub["used_bytes"])
+                    size = app_sizes.setdefault(str(sub["id"]), {})
+                    size[kind] = int(sub["used_bytes"])
+                    rows = _folder_rows(sub, APP_FOLDER_LEVELS)
+                    if rows:
+                        size.setdefault("folders", []).extend({**row, "area": kind} for row in rows)
         children.append(
             {
                 "id": str(child.get("id", "")),
@@ -472,6 +558,16 @@ def disk_categories(
     if not children and usage.get("used_bytes") is None:
         return {}, app_sizes
     children.sort(key=lambda child: child["bytes"], reverse=True)
+    for size in app_sizes.values():
+        if "folders" in size:
+            # An area without a subfolder is one row of files, so the list adds up to the total.
+            listed = {row["area"] for row in size["folders"]}
+            size["folders"].extend(
+                {"kind": "files", "bytes": size[area], "area": area}
+                for area in ("data", "config")
+                if area not in listed and size.get(area)
+            )
+            size["folders"].sort(key=lambda row: row["bytes"], reverse=True)
     return {
         "total": usage.get("total_bytes"),
         "used": usage.get("used_bytes"),
@@ -479,7 +575,7 @@ def disk_categories(
     }, app_sizes
 
 
-async def _apps(hass: HomeAssistant, sizes: dict[str, dict[str, int]]) -> list[dict[str, Any]]:
+async def _apps(hass: HomeAssistant, sizes: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     """Installed apps (add-ons) with CPU and memory while running and the size of their data."""
     listing = await supervisor_get(hass, "/addons")
     if not listing:
@@ -502,6 +598,7 @@ async def _apps(hass: HomeAssistant, sizes: dict[str, dict[str, int]]) -> list[d
             "data_bytes": size.get("data"),
             "config_bytes": size.get("config"),
             "size_bytes": (size.get("data") or 0) + (size.get("config") or 0) if size else None,
+            "folders": size.get("folders") or [],
         }
 
     result = await asyncio.gather(*(one(app) for app in apps))
@@ -530,11 +627,15 @@ async def _disk_usage(
         if kept.result is not None and (age < WALK_MIN_GAP or (not fresh and age < WALK_MAX_AGE)):
             return kept.result, False
         usage = await supervisor_get(
-            hass, "/host/disks/default/usage", params={"max_depth": 2}, timeout=DISK_USAGE_TIMEOUT
+            hass,
+            "/host/disks/default/usage",
+            params={"max_depth": 2 + APP_FOLDER_LEVELS},
+            timeout=DISK_USAGE_TIMEOUT,
         )
         if usage is not None and not usage.get("children"):
             usage = await supervisor_get(hass, "/host/disks/default/usage") or usage
         if usage is not None:
+            usage = _trim_usage(usage)
             kept.result, kept.at = usage, time.monotonic()
         return usage, False
 
@@ -543,7 +644,7 @@ async def supervisor_part(
     hass: HomeAssistant, fresh: bool = False, quick: bool = False
 ) -> dict[str, Any]:
     """Host disk, disk use by category and apps; empty without a Supervisor."""
-    if not supervisor_token():
+    if not has_supervisor(hass):
         return {"available": False}
     info, (usage, stale) = await asyncio.gather(
         supervisor_get(hass, "/host/info"), _disk_usage(hass, fresh, quick)

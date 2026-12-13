@@ -29,20 +29,26 @@ from .finding_topics import TOPICS
 from .fix_ways import ways_for
 from .ignored import REASON_LIMIT as IGNORE_REASON_LIMIT
 from .inventory import InventoryScanner
+from .marks import GRACE_DEFAULT, GRACE_MAX, OBJECT_TYPES, mark_key
 from .marks import KINDS as MARK_KINDS
-from .marks import OBJECT_TYPES, mark_key
 from .mcp_access import short_params
 from .notes import NOTE_MAX, TARGET_MAX, TITLE_MAX, NoteError
+from .urgency import URGENCY_RANK, counts, follows_cause
 
 LEVELS = ("info", "low", "medium", "high")
 RANK = {"none": 0, "info": 1, "low": 2, "medium": 3, "high": 4}
 LIMIT_DEFAULT = 20
 LIMIT_MAX = 50
 TEXT_LIMIT = 80
+REASON_LIMIT = (
+    300  # the reason an agent gives for a plan; shown to the administrator, never acted on
+)
 REASON_SHOWN = 120
 DECISIONS = ("hide", "include", "only")
 VIA = "mcp"
 IGNORE_KINDS = ("ignore", "keep", "snooze")
+# The names the panel shows; an AI client may use either, the stored value stays one of IGNORE_KINDS.
+KIND_ALIASES = {"false_alarm": "ignore", "intended": "keep", "later": "snooze"}
 WRITE_WINDOW_MINUTES = 5  # the limits themselves are settings of McpStore
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
@@ -111,7 +117,9 @@ DECIDE_SCHEMA = vol.Schema(
     {
         vol.Required("key"): vol.All(str, vol.Length(min=1, max=300)),
         vol.Required("action"): vol.In(("decide", "restore")),
-        vol.Optional("kind", default="ignore"): vol.In(IGNORE_KINDS),
+        vol.Optional("kind", default="ignore"): vol.All(
+            vol.In((*IGNORE_KINDS, *KIND_ALIASES)), lambda v: KIND_ALIASES.get(v, v)
+        ),
         vol.Optional("reason", default=""): _REASON,
         vol.Optional("days"): _DAYS,
     }
@@ -123,6 +131,7 @@ FIX_PLAN_SCHEMA = vol.Schema(
             ("replace_target", "remove_reference", "catch_error", "cleanup_round")
         ),
         vol.Optional("target"): vol.All(str, vol.Length(min=1, max=255)),
+        vol.Optional("reason"): vol.All(str, vol.Length(max=REASON_LIMIT * 4)),
     }
 )
 FIX_OPTIONS_SCHEMA = vol.Schema({vol.Required("key"): vol.All(str, vol.Length(min=1, max=300))})
@@ -146,6 +155,7 @@ REPLACEMENT_PLAN_SCHEMA = vol.Schema(
             vol.Length(min=1, max=REPLACEMENT_PAIRS_MAX),
         ),
         vol.Optional("disable_old", default=False): bool,
+        vol.Optional("reason"): vol.All(str, vol.Length(max=REASON_LIMIT * 4)),
     }
 )
 MARK_SCHEMA = vol.Schema(
@@ -157,6 +167,21 @@ MARK_SCHEMA = vol.Schema(
         vol.Optional("reason", default=""): _REASON,
         vol.Optional("days"): _DAYS,
         vol.Optional("target"): vol.All(str, vol.Length(max=255)),
+        # Hide only inside hours or while the sun is down; the same shape as the panel sends.
+        vol.Optional("window"): vol.Any(
+            None,
+            vol.Schema({vol.Required("mode"): "sun"}),
+            vol.Schema(
+                {
+                    vol.Required("mode"): "time",
+                    vol.Required("from"): vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$"),
+                    vol.Required("to"): vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$"),
+                }
+            ),
+        ),
+        vol.Optional("grace_minutes", default=GRACE_DEFAULT): vol.All(
+            int, vol.Range(min=0, max=GRACE_MAX)
+        ),
     }
 )
 NOTE_SCHEMA = vol.Schema(
@@ -284,12 +309,19 @@ def status(
         skip = withheld(scanner)
         kept_back = finding_filter(scanner, skip)
         active = [f for f in snapshot["findings"] if not f.get("ignored") and not kept_back(f)]
+        causes = {c["id"]: c for c in snapshot.get("causes", [])}
         result.update(
             scanned_at=snapshot["meta"]["scanned_at"],
             preliminary=bool(snapshot["meta"].get("preliminary")),
-            findings=len(active),
+            findings=len(active),  # everything shown
+            # What the sensor "findings" counts: asks for attention, a chain once.
+            attention=sum(1 for f in active if counts(f) and not follows_cause(f, causes)),
             hidden=sum(1 for f in snapshot["findings"] if f.get("ignored") and not kept_back(f)),
             by_level=dict(Counter(f.get("impact") or "none" for f in active)),
+            by_urgency=dict(
+                Counter(f.get("urgency") or "none" for f in active if not f.get("watching"))
+            ),
+            watching=sum(1 for f in active if f.get("watching")),
         )
     return result
 
@@ -306,23 +338,35 @@ def summary(
     skip = withheld(scanner)
     kept_back = finding_filter(scanner, skip)
     objects = {o["object_id"]: o for o in snapshot["objects"]}
+    causes = {c["id"]: c for c in snapshot.get("causes", [])}
     groups: dict[str, list[dict[str, Any]]] = {}
     for finding in snapshot["findings"]:
-        if finding.get("ignored") or kept_back(finding):
+        if finding.get("ignored") or finding.get("watching") or kept_back(finding):
+            continue
+        if follows_cause(finding, causes):
             continue
         groups.setdefault(finding["rule_id"], []).append(finding)
 
-    def weight(rows: list[dict[str, Any]]) -> int:
-        return max(RANK.get(f.get("impact") or "none", 0) for f in rows)
+    def rank(finding: dict[str, Any]) -> tuple[int, int]:
+        urgency = URGENCY_RANK.get(finding.get("urgency") or "none", 0)
+        return urgency, RANK.get(finding.get("impact") or "none", 0)
 
-    ranked = sorted(groups.items(), key=lambda g: (-weight(g[1]), -len(g[1]), g[0]))
+    def weight(rows: list[dict[str, Any]]) -> tuple[int, int]:
+        return max(rank(f) for f in rows)
+
+    def order(group: tuple[str, list[dict[str, Any]]]) -> tuple[int, int, int, str]:
+        urgency, impact = weight(group[1])
+        return -urgency, -impact, -len(group[1]), group[0]
+
+    ranked = sorted(groups.items(), key=order)
     top = []
     for rule, rows in ranked[:SUMMARY_GROUPS]:
-        rows = sorted(rows, key=lambda f: -RANK.get(f.get("impact") or "none", 0))
+        rows = sorted(rows, key=rank, reverse=True)
+        heaviest = max(RANK.get(f.get("impact") or "none", 0) for f in rows)
         top.append(
             {
                 "rule": rule,
-                "level": next(lv for lv, rank in RANK.items() if rank == weight(rows)),
+                "level": next(lv for lv, value in RANK.items() if value == heaviest),
                 "count": len(rows),
                 "examples": [
                     {
@@ -330,6 +374,8 @@ def summary(
                         "object_id": f["object_id"],
                         "name": clean_text(objects.get(f["object_id"], {}).get("name")),
                         "level": f.get("impact") or "none",
+                        "urgency": f.get("urgency") or "none",
+                        "watching": bool(f.get("watching")),
                     }
                     for f in rows[:SUMMARY_EXAMPLES]
                 ],
@@ -406,6 +452,8 @@ def findings(
             "type": target.get("object_type"),
             "name": clean_text(target.get("name")),
             "level": finding.get("impact") or "none",
+            "urgency": finding.get("urgency") or "none",
+            "watching": bool(finding.get("watching")),
             "topic": finding.get("topic"),
             "certainty": finding.get("confidence"),
             "certainty_level": finding.get("confidence_level"),
@@ -519,6 +567,8 @@ def object_card(
                 "kind": mark.get("kind"),
                 "reason": clean_text(mark.get("reason"), REASON_SHOWN),
                 "until": mark.get("until"),
+                "window": mark.get("window"),
+                "grace_minutes": mark.get("grace") if mark.get("window") else None,
             }
             if mark
             else None
@@ -539,6 +589,8 @@ def object_card(
                 "rule": f["rule_id"],
                 "topic": f.get("topic"),
                 "level": f.get("impact") or "none",
+                "urgency": f.get("urgency") or "none",
+                "watching": bool(f.get("watching")),
                 "state": f["classification"],
                 "since": f.get("first_detected_at"),
                 "hidden": bool(f.get("ignored")),
@@ -675,6 +727,12 @@ async def finding_fix_plan(
         "automation",
     ):
         raise McpError("way_not_plannable")
+    elif rule.startswith("automation.") and data["way"] == "disable_automation":
+        requests = [{"kind": "disable_entity", "object_id": object_id}]
+    elif rule.startswith("automation.") and data["way"] != "delete_automation":
+        raise McpError(
+            "way_not_plannable"
+        )  # the editor, the cause, the actions: nothing a plan does
     else:
         kind = "remove_entity" if rule.startswith("entity.") else "delete_automation"
         requests = [{"kind": kind, "object_id": object_id}]
@@ -687,6 +745,8 @@ async def finding_fix_plan(
     if not any(a.get("executable") for a in actions):
         raise McpError("plan_blocked", ", ".join(actions[0].get("reasons", [])[:4]))
     plan["via"] = VIA
+    if reason := clean_text(data.get("reason", ""), REASON_LIMIT):
+        plan["via_reason"] = reason
     scanner.journal.add(plan)
     return {
         "schema": API_SCHEMA,
@@ -812,6 +872,8 @@ async def replacement_plan(
         reasons: list[str] = next((a.get("reasons") for a in actions if a.get("reasons")), [])
         raise McpError("plan_blocked", ", ".join(reasons[:4]))
     plan["via"] = VIA
+    if reason := clean_text(data.get("reason", ""), REASON_LIMIT):
+        plan["via_reason"] = reason
     scanner.journal.add(plan)
     return {
         "schema": API_SCHEMA,
@@ -859,7 +921,12 @@ def finding_decide(
     return {
         "schema": API_SCHEMA,
         "changed": 1,
-        "_undo": {"what": "finding", "key": key, "previous": previous},
+        "_undo": {
+            "what": "finding",
+            "key": key,
+            "previous": previous,
+            "after": (scanner.ignored.entry(key) or {}).get("at"),
+        },
     }
 
 
@@ -883,6 +950,8 @@ def mark(scanner: InventoryScanner, data: dict[str, Any], user: str | None) -> d
             days=data.get("days"),
             target=data.get("target"),
             by=user,
+            window=data.get("window"),
+            grace=data["grace_minutes"],
             auto_clear=bool(previous and previous.get("auto_clear")) and data["kind"] != "keep",
             via=VIA,
         )
@@ -893,7 +962,13 @@ def mark(scanner: InventoryScanner, data: dict[str, Any], user: str | None) -> d
     return {
         "schema": API_SCHEMA,
         "changed": 1,
-        "_undo": {"what": "mark", "type": kind, "id": ident, "previous": previous},
+        "_undo": {
+            "what": "mark",
+            "type": kind,
+            "id": ident,
+            "previous": previous,
+            "after": (scanner.marks.items.get(mark_key(kind, ident)) or {}).get("at"),
+        },
     }
 
 
@@ -935,7 +1010,12 @@ def note_set(scanner: InventoryScanner, data: dict[str, Any], user: str | None) 
         "schema": API_SCHEMA,
         "changed": 1,
         "note_id": note_id,
-        "_undo": {"what": "note", "id": note_id, "previous": previous},
+        "_undo": {
+            "what": "note",
+            "id": note_id,
+            "previous": previous,
+            "after": deepcopy(next((i for i in scanner.notes.items if i["id"] == note_id), None)),
+        },
     }
 
 
@@ -944,8 +1024,24 @@ def undo(scanner: InventoryScanner, data: dict[str, Any], user: str | None) -> d
     entry = next((e for e in scanner.mcp.entries if e["at"] == data["at"] and e.get("undo")), None)
     if entry is None or entry.get("undone"):
         raise McpError("not_found")
+    if not _stands_as_left(scanner, entry["undo"]):
+        raise McpError("changed_since")
     _take_back(scanner, entry)
     return {"schema": API_SCHEMA, "changed": 1}
+
+
+def _stands_as_left(scanner: InventoryScanner, step: dict[str, Any]) -> bool:
+    """Whether nobody changed it since: a later decision of a person is not overwritten."""
+    if "after" not in step:  # logged by an earlier version
+        return True
+    if step["what"] == "note":
+        found = next((i for i in scanner.notes.items if i["id"] == step["id"]), None)
+        return bool(found == step["after"])
+    if step["what"] == "finding":
+        current = scanner.ignored.entry(step["key"])
+    else:
+        current = scanner.marks.items.get(mark_key(step["type"], step["id"]))
+    return (current or {}).get("at") == step["after"]
 
 
 def _take_back(scanner: InventoryScanner, entry: dict[str, Any]) -> None:
@@ -959,10 +1055,16 @@ def _take_back(scanner: InventoryScanner, entry: dict[str, Any]) -> None:
     scanner.mcp.mark_undone(entry)
 
 
-def undo_all(scanner: InventoryScanner, hours: int | None, now: datetime | None = None) -> int:
+def undo_all(
+    scanner: InventoryScanner,
+    hours: int | None,
+    now: datetime | None = None,
+    skipped: list[dict[str, Any]] | None = None,
+) -> int:
     """Take back every change still standing, newest first so a chain of changes unwinds in order.
 
-    ``hours`` limits it to the last hours; ``None`` takes back all the log holds.
+    ``hours`` limits it to the last hours; ``None`` takes back all the log holds. What was changed
+    since is left as it is and added to ``skipped``.
     """
     start = (now or datetime.now(UTC)) - timedelta(hours=hours) if hours else None
     count = 0
@@ -971,6 +1073,10 @@ def undo_all(scanner: InventoryScanner, hours: int | None, now: datetime | None 
             continue
         if start is not None and datetime.fromisoformat(entry["at"]) < start:
             break
+        if not _stands_as_left(scanner, entry["undo"]):
+            if skipped is not None:
+                skipped.append(entry)
+            continue
         _take_back(scanner, entry)
         count += 1
     return count

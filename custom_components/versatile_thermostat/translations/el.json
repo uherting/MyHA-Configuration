@@ -32,6 +32,11 @@
           "power_unit": "Μονάδα κατανάλωσης ισχύος της συσκευής"
         }
       },
+      "menu": {
+        "menu_options": {
+          "auto_tpi_configuration": "Auto TPI - Ρυθμίσεις"
+        }
+      },
       "main": {
         "data": {
           "power_unit": "Μονάδα ισχύος (για την ισχύ της συσκευής)"
@@ -115,7 +120,11 @@
         "description": "Χαρακτηριστικά Χρονικά Αναλογικού Ολοκληρωτικού (TPI)",
         "data": {
           "tpi_coef_int": "Συντελεστής για χρήση στη διαφορά εσωτερικής θερμοκρασίας",
-          "tpi_coef_ext": "Συντελεστής για χρήση στη διαφορά εξωτερικής θερμοκρασίας"
+          "tpi_coef_ext": "Συντελεστής για χρήση στη διαφορά εξωτερικής θερμοκρασίας",
+          "auto_tpi_mode": "Ενεργοποίηση εκμάθησης Auto TPI"
+        },
+        "data_description": {
+          "auto_tpi_mode": "Οι συνεδρίες εκμάθησης TPI ξεκινούν χειροκίνητα, διαβάστε πρώτα την τεκμηρίωση."
         }
       },
       "presets": {
@@ -251,16 +260,20 @@
         }
       },
       "auto_tpi_configuration": {
+        "title": "Auto TPI - Ρυθμίσεις",
+        "description": "Γενικές ρυθμίσεις για την εκμάθηση Auto TPI.",
         "data": {
-          "auto_tpi_cooling_rate": "Ρυθμός ψύξης ({unit}/h)"
+          "heater_heating_time": "Χρόνος θέρμανσης (λεπτά)",
+          "auto_tpi_continuous_kext": "Συνεχής εκμάθηση Kext"
         },
         "data_description": {
-          "auto_tpi_cooling_rate": "Ικανότητα ψύξης του καλοριφέρ ({unit} ανά ώρα). Αφήστε την τιμή στο 0 για αυτόματη εκμάθηση (bootstrap)."
+          "heater_heating_time": "Χρόνος που χρειάζεται ο θερμαντήρας για να φτάσει την πλήρη ισχύ αφού ενεργοποιηθεί (λεπτά). Το Auto TPI το χρησιμοποιεί για να ορίσει την ταχύτητα απόκρισης-στόχο της ρύθμισης.\n\n| Τύπος | Χρόνος θέρμανσης |\n| :--- | :--- |\n| Ηλεκτρικό καλοριφέρ | 5mn |\n| Καλοριφέρ νερού | 15mn |\n| Ενδοδαπέδια θέρμανση | 30mn |",
+          "auto_tpi_continuous_kext": "Επιλέξτε για να ενεργοποιήσετε τη συνεχή εκμάθηση του εξωτερικού συντελεστή (Kext) εκτός των συνεδριών AutoTPI."
         }
       },
       "heating_failure_detection": {
-        "title": "Heating failure detection",
-        "description": "Configure the heating failure detection feature. This detects anomalies when heating is expected but temperature doesn't increase, or when heating is off but temperature keeps rising.",
+        "title": "Ανίχνευση βλάβης θέρμανσης",
+        "description": "Configure the heating failure detection feature. This detects anomalies when heating is expected but temperature doesn't increase, or when heating is off but temperature keeps rising. Παρωχημένη λειτουργία, αντικαθίσταται από το πρόσθετο {heating_failure_detection_plugin_link}. Η ρύθμιση του πυρήνα συνεχίζει να λειτουργεί, αλλά οι νέες εγκαταστάσεις θα πρέπει να χρησιμοποιούν το πρόσθετο.",
         "data": {
           "use_heating_failure_detection_feature": "Enable heating failure detection",
           "use_heating_failure_detection_central_config": "Use central heating failure detection configuration",
@@ -278,6 +291,30 @@
           "heating_failure_detection_delay": "Time in minutes to wait before checking if temperature has changed as expected",
           "temperature_change_tolerance": "Minimum temperature change in degrees to consider significant. Smaller changes are ignored to filter sensor noise (default: 0.5°C)",
           "failure_detection_enable_template": "An optional Jinja2 template that must return True to enable detection. Useful to temporarily disable detection when an external heat source is active (e.g., `is_state('binary_sensor.wood_stove', 'off')` in double curly braces). If empty, detection is always enabled."
+        }
+      },
+      "auto_start_stop": {
+        "title": "Αυτόματη εκκίνηση/διακοπή",
+        "description": "Παρωχημένη λειτουργία, αντικαθίσταται από το πρόσθετο {auto_start_stop_plugin_link}. Η ρύθμιση του πυρήνα συνεχίζει να λειτουργεί, αλλά οι νέες εγκαταστάσεις θα πρέπει να χρησιμοποιούν το πρόσθετο. Το επίπεδο ανίχνευσης παρακάτω εξακολουθεί να εφαρμόζεται από τον πυρήνα όσο η λειτουργία είναι ενεργή.",
+        "data": {
+          "auto_start_stop_level": "Επίπεδο ανίχνευσης"
+        }
+      },
+      "features": {
+        "title": "Λειτουργίες",
+        "description": "Χαρακτηριστικά του θερμοστάτη",
+        "data": {
+          "use_window_feature": "Χρήση ανίχνευσης παραθύρου",
+          "use_motion_feature": "Χρήση ανίχνευσης κίνησης",
+          "use_power_feature": "Χρήση διαχείρισης ενέργειας",
+          "use_presence_feature": "Χρήση ανίχνευσης παρουσίας",
+          "use_central_boiler_feature": "Χρήση κεντρικού λέβητα. Επιλέξτε για να προσθέσετε έλεγχο στον κεντρικό λέβητα. Θα πρέπει στη συνέχεια να ρυθμίσετε το VTherm που θα ελέγχει τον κεντρικό λέβητα για να τεθεί σε ισχύ. Αν ένα VTherm απαιτεί θέρμανση, ο λέβητας ανάβει. Αν κανένα VTherm δεν απαιτεί θέρμανση, ο λέβητας σβήνει. Οι εντολές ενεργοποίησης/απενεργοποίησης του κεντρικού λέβητα δίνονται στη σχετική σελίδα ρύθμισης",
+          "use_auto_start_stop_feature": "Χρήση αυτόματης εκκίνησης/διακοπής",
+          "use_heating_failure_detection_feature": "Χρήση ανίχνευσης βλαβών θέρμανσης"
+        },
+        "data_description": {
+          "use_auto_start_stop_feature": "Παρωχημένο: αντικαθίσταται από το πρόσθετο {auto_start_stop_plugin_link}. Η ρύθμιση του πυρήνα συνεχίζει να λειτουργεί, αλλά οι νέες εγκαταστάσεις θα πρέπει να χρησιμοποιούν το πρόσθετο.",
+          "use_heating_failure_detection_feature": "Παρωχημένο: αντικαθίσταται από το πρόσθετο {heating_failure_detection_plugin_link}. Η ρύθμιση του πυρήνα συνεχίζει να λειτουργεί, αλλά οι νέες εγκαταστάσεις θα πρέπει να χρησιμοποιούν το πρόσθετο."
         }
       }
     },
@@ -303,7 +340,7 @@
     "flow_title": "Διαμόρφωση Ευέλικτου Θερμοστάτη",
     "step": {
       "user": {
-        "title": "Προσθήκη νέου Ευέλικτου Θερμοστάτη",
+        "title": "Προσθήκη νέου Ευέλικτου Θερμοστάτη - {name}",
         "description": "Κύρια υποχρεωτικά χαρακτηριστικά",
         "data": {
           "name": "Όνομα",
@@ -386,15 +423,19 @@
         }
       },
       "tpi": {
-        "title": "TPI",
+        "title": "TPI - {name}",
         "description": "Χαρακτηριστικά Χρονικού Αναλογικού Ολοκληρωτικού (TPI)",
         "data": {
           "tpi_coef_int": "Συντελεστής που θα χρησιμοποιηθεί για την εσωτερική διαφορά θερμοκρασίας",
-          "tpi_coef_ext": "Συντελεστής που θα χρησιμοποιηθεί για την εξωτερική διαφορά θερμοκρασίας"
+          "tpi_coef_ext": "Συντελεστής που θα χρησιμοποιηθεί για την εξωτερική διαφορά θερμοκρασίας",
+          "auto_tpi_mode": "Ενεργοποίηση εκμάθησης Auto TPI"
+        },
+        "data_description": {
+          "auto_tpi_mode": "Οι συνεδρίες εκμάθησης TPI ξεκινούν χειροκίνητα, διαβάστε πρώτα την τεκμηρίωση."
         }
       },
       "presets": {
-        "title": "Προεπιλογές",
+        "title": "Προεπιλογές - {name}",
         "description": "Για κάθε προεπιλογή, δώστε τη στοχευόμενη θερμοκρασία (0 για να αγνοηθεί η προεπιλογή)",
         "data": {
           "eco_temp": "Θερμοκρασία στην οικονομική προεπιλογή",
@@ -407,7 +448,7 @@
         }
       },
       "window": {
-        "title": "Διαχείριση παραθύρου",
+        "title": "Διαχείριση παραθύρου - {name}",
         "description": "Διαχείριση ανοιχτού παραθύρου.\nΑφήστε την αντίστοιχη ταυτότητα οντότητας κενή αν δεν χρησιμοποιείται\nΜπορείτε επίσης να διαμορφώσετε την αυτόματη ανίχνευση ανοίγματος παραθύρου βάσει της μείωσης της θερμοκρασίας",
         "data": {
           "window_sensor_entity_id": "Ταυτότητα οντότητας αισθητήρα παραθύρου",
@@ -425,7 +466,7 @@
         }
       },
       "motion": {
-        "title": "Διαχείριση κίνησης",
+        "title": "Διαχείριση κίνησης - {name}",
         "description": "Διαχείριση αισθητήρα κίνησης. Ο προεπιλεγμένος τρόπος μπορεί να αλλάξει αυτόματα ανάλογα με την ανίχνευση κίνησης\nΑφήστε το αντίστοιχο entity_id κενό αν δεν χρησιμοποιείται.\nΤα motion_preset και no_motion_preset πρέπει να οριστούν στο αντίστοιχο όνομα προεπιλογής",
         "data": {
           "motion_sensor_entity_id": "Ανιχνευτής κίνησης entity id",
@@ -443,7 +484,7 @@
         }
       },
       "power": {
-        "title": "Διαχείριση Ενέργειας",
+        "title": "Διαχείριση Ενέργειας - {name}",
         "description": "Χαρακτηριστικά διαχείρισης ενέργειας.\nΠαρέχει τον αισθητήρα ισχύος και τον μέγιστο αισθητήρα ισχύος του σπιτιού σας.\nΣτη συνέχεια καθορίστε την κατανάλωση ενέργειας του θερμαντήρα όταν είναι ενεργοποιημένος.\nΌλοι οι αισθητήρες και η ισχύς της συσκευής πρέπει να έχουν την ίδια μονάδα (kW ή W).\nΑφήστε το αντίστοιχο entity_id κενό εάν δεν χρησιμοποιείται.",
         "data": {
           "power_sensor_entity_id": "Ταυτότητα οντότητας αισθητήρα ισχύος",
@@ -452,7 +493,7 @@
         }
       },
       "presence": {
-        "title": "Διαχείριση Παρουσίας",
+        "title": "Διαχείριση Παρουσίας - {name}",
         "description": "Χαρακτηριστικά διαχείρισης παρουσίας.\nΠαρέχει έναν αισθητήρα παρουσίας του σπιτιού σας (αληθές εάν κάποιος είναι παρών).\nΣτη συνέχεια καθορίστε είτε το προεπιλεγμένο πρόγραμμα που θα χρησιμοποιηθεί όταν ο αισθητήρας παρουσίας είναι ψευδής είτε την θερμοκρασιακή διαφορά που θα εφαρμοστεί.\nΕάν δίνεται προεπιλογή, η διαφορά δεν θα χρησιμοποιηθεί.\nΑφήστε το αντίστοιχο entity_id κενό εάν δεν χρησιμοποιείται.",
         "data": {
           "presence_sensor_entity_id": "Ταυτότητα οντότητας αισθητήρα παρουσίας (αληθές είναι παρών)",
@@ -466,7 +507,7 @@
         }
       },
       "advanced": {
-        "title": "Προηγμένες Παράμετροι",
+        "title": "Προηγμένες Παράμετροι - {name}",
         "description": "Διαμόρφωση των προηγμένων παραμέτρων. Αφήστε τις προεπιλεγμένες τιμές εάν δεν γνωρίζετε τι κάνετε.\nΑυτές οι παράμετροι μπορούν να οδηγήσουν σε πολύ κακή ρύθμιση θερμοκρασίας ή ενέργειας.",
         "data": {
           "minimal_activation_delay": "Ελάχιστη καθυστέρηση ενεργοποίησης",
@@ -488,7 +529,7 @@
         }
       },
       "lock": {
-        "title": "Διαχείριση κλειδώματος",
+        "title": "Διαχείριση κλειδώματος - {name}",
         "description": "Η λειτουργία κλειδώματος αποτρέπει αλλαγές στη διαμόρφωση ενός θερμοστάτη από το περιβάλλον χρήστη ή αυτοματισμούς, διατηρώντας παράλληλα τον θερμοστάτη σε λειτουργία.",
         "data": {
           "use_lock_central_config": "Χρήση κεντρικής διαμόρφωσης κλειδώματος",
@@ -538,16 +579,20 @@
         }
       },
       "auto_tpi_configuration": {
+        "title": "Auto TPI - Ρυθμίσεις - {name}",
+        "description": "Γενικές ρυθμίσεις για την εκμάθηση Auto TPI.",
         "data": {
-          "auto_tpi_cooling_rate": "Ρυθμός ψύξης ({unit}/h)"
+          "heater_heating_time": "Χρόνος θέρμανσης (λεπτά)",
+          "auto_tpi_continuous_kext": "Συνεχής εκμάθηση Kext"
         },
         "data_description": {
-          "auto_tpi_cooling_rate": "Ικανότητα ψύξης του καλοριφέρ ({unit} ανά ώρα). Αφήστε την τιμή στο 0 για αυτόματη εκμάθηση (bootstrap)."
+          "heater_heating_time": "Χρόνος που χρειάζεται ο θερμαντήρας για να φτάσει την πλήρη ισχύ αφού ενεργοποιηθεί (λεπτά). Το Auto TPI το χρησιμοποιεί για να ορίσει την ταχύτητα απόκρισης-στόχο της ρύθμισης.\n\n| Τύπος | Χρόνος θέρμανσης |\n| :--- | :--- |\n| Ηλεκτρικό καλοριφέρ | 5mn |\n| Καλοριφέρ νερού | 15mn |\n| Ενδοδαπέδια θέρμανση | 30mn |",
+          "auto_tpi_continuous_kext": "Επιλέξτε για να ενεργοποιήσετε τη συνεχή εκμάθηση του εξωτερικού συντελεστή (Kext) εκτός των συνεδριών AutoTPI."
         }
       },
       "heating_failure_detection": {
-        "title": "Heating failure detection",
-        "description": "Configure the heating failure detection feature. This detects anomalies when heating is expected but temperature doesn't increase, or when heating is off but temperature keeps rising.",
+        "title": "Ανίχνευση βλάβης θέρμανσης - {name}",
+        "description": "Configure the heating failure detection feature. This detects anomalies when heating is expected but temperature doesn't increase, or when heating is off but temperature keeps rising. Παρωχημένη λειτουργία, αντικαθίσταται από το πρόσθετο {heating_failure_detection_plugin_link}. Η ρύθμιση του πυρήνα συνεχίζει να λειτουργεί, αλλά οι νέες εγκαταστάσεις θα πρέπει να χρησιμοποιούν το πρόσθετο.",
         "data": {
           "use_heating_failure_detection_feature": "Enable heating failure detection",
           "use_heating_failure_detection_central_config": "Use central heating failure detection configuration",
@@ -565,6 +610,30 @@
           "heating_failure_detection_delay": "Time in minutes to wait before checking if temperature has changed as expected",
           "temperature_change_tolerance": "Minimum temperature change in degrees to consider significant. Smaller changes are ignored to filter sensor noise (default: 0.5°C)",
           "failure_detection_enable_template": "An optional Jinja2 template that must return True to enable detection. Useful to temporarily disable detection when an external heat source is active (e.g., `is_state('binary_sensor.wood_stove', 'off')` in double curly braces). If empty, detection is always enabled."
+        }
+      },
+      "auto_start_stop": {
+        "title": "Αυτόματη εκκίνηση/διακοπή - {name}",
+        "description": "Παρωχημένη λειτουργία, αντικαθίσταται από το πρόσθετο {auto_start_stop_plugin_link}. Η ρύθμιση του πυρήνα συνεχίζει να λειτουργεί, αλλά οι νέες εγκαταστάσεις θα πρέπει να χρησιμοποιούν το πρόσθετο. Το επίπεδο ανίχνευσης παρακάτω εξακολουθεί να εφαρμόζεται από τον πυρήνα όσο η λειτουργία είναι ενεργή.",
+        "data": {
+          "auto_start_stop_level": "Επίπεδο ανίχνευσης"
+        }
+      },
+      "features": {
+        "title": "Λειτουργίες - {name}",
+        "description": "Χαρακτηριστικά του θερμοστάτη",
+        "data": {
+          "use_window_feature": "Χρήση ανίχνευσης παραθύρου",
+          "use_motion_feature": "Χρήση ανίχνευσης κίνησης",
+          "use_power_feature": "Χρήση διαχείρισης ενέργειας",
+          "use_presence_feature": "Χρήση ανίχνευσης παρουσίας",
+          "use_central_boiler_feature": "Χρήση κεντρικού λέβητα. Επιλέξτε για να προσθέσετε έλεγχο στον κεντρικό λέβητα. Θα πρέπει στη συνέχεια να ρυθμίσετε το VTherm που θα ελέγχει τον κεντρικό λέβητα για να τεθεί σε ισχύ. Αν ένα VTherm απαιτεί θέρμανση, ο λέβητας ανάβει. Αν κανένα VTherm δεν απαιτεί θέρμανση, ο λέβητας σβήνει. Οι εντολές ενεργοποίησης/απενεργοποίησης του κεντρικού λέβητα δίνονται στη σχετική σελίδα ρύθμισης",
+          "use_auto_start_stop_feature": "Χρήση αυτόματης εκκίνησης/διακοπής",
+          "use_heating_failure_detection_feature": "Χρήση ανίχνευσης βλαβών θέρμανσης"
+        },
+        "data_description": {
+          "use_auto_start_stop_feature": "Παρωχημένο: αντικαθίσταται από το πρόσθετο {auto_start_stop_plugin_link}. Η ρύθμιση του πυρήνα συνεχίζει να λειτουργεί, αλλά οι νέες εγκαταστάσεις θα πρέπει να χρησιμοποιούν το πρόσθετο.",
+          "use_heating_failure_detection_feature": "Παρωχημένο: αντικαθίσταται από το πρόσθετο {heating_failure_detection_plugin_link}. Η ρύθμιση του πυρήνα συνεχίζει να λειτουργεί, αλλά οι νέες εγκαταστάσεις θα πρέπει να χρησιμοποιούν το πρόσθετο."
         }
       }
     },
@@ -640,12 +709,42 @@
           }
         }
       }
+    },
+    "sensor": {
+      "auto_tpi_learning": {
+        "name": "Κατάσταση εκμάθησης Auto TPI",
+        "state": {
+          "disabled": "Απενεργοποιημένο",
+          "active": "Ενεργό",
+          "off": "Ανενεργό"
+        }
+      }
     }
   },
   "services": {
     "set_hvac_mode_sleep": {
       "name": "Ρύθμιση λειτουργίας HVAC σε αναστολή",
       "description": "Θέτει ένα VTherm σε εποχική αναστολή. Εμφανίζεται ως απενεργοποιημένο και, για over_climate με άμεσο έλεγχο βαλβίδας και over_valve, στέλνει ακατέργαστο αίτημα ανοίγματος βαλβίδας 100%. Το φυσικό άνοιγμα εξακολουθεί να υπόκειται στον ρυθμισμένο έλεγχο βαλβίδας και στα όρια της οντότητας number."
+    },
+    "set_auto_tpi_mode": {
+      "name": "Ορισμός λειτουργίας Auto TPI",
+      "description": "Ενεργοποίηση ή απενεργοποίηση της λειτουργίας εκμάθησης Auto TPI",
+      "fields": {
+        "auto_tpi_mode": {
+          "name": "Λειτουργία Auto TPI",
+          "description": "Ενεργοποίηση (true) ή απενεργοποίηση (false) της εκμάθησης Auto TPI"
+        },
+        "reinitialise": {
+          "name": "Επαναφορά δεδομένων εκμάθησης",
+          "description": "Επαναφορά όλων των δεδομένων εκμάθησης κατά την ενεργοποίηση της λειτουργίας Auto TPI (η προεπιλογή είναι true)"
+        }
+      }
+    }
+  },
+  "issues": {
+    "auto_tpi_relearn": {
+      "title": "Auto TPI: νέα εκμάθηση των συντελεστών του {name}",
+      "description": "Η εκμάθηση Auto TPI του {name} έχει βελτιωθεί. Οι συντελεστές που μάθαιναν πριν (Kint {kint}, Kext {kext}) ενδέχεται να είναι λανθασμένοι, με το Kint συχνά πολύ χαμηλό. Ξεκινήστε νέα συνεδρία εκμάθησης από την κάρτα Auto TPI, το dashboard Equinox ή την ενέργεια `versatile_thermostat.set_auto_tpi_mode`. Η συνεδρία ξεκινά ξανά από Kint 0.6. Αυτό το μήνυμα εξαφανίζεται όταν ξεκινά."
     }
   }
 }

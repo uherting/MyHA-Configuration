@@ -7,8 +7,9 @@ defensive default when data are sparse or sensors are being re-configured.
 from __future__ import annotations
 
 from datetime import datetime
+from enum import Enum
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from homeassistant.util import dt as dt_util
 
@@ -31,13 +32,20 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+
 # Sentinel distinguishing "caller didn't pass calculation_date" (fresh
 # calculation just completed -> default to now) from "caller explicitly
 # passed calculation_date=None" (loaded a legacy DB row with no recorded
 # timestamp -> must stay None, not silently become now). `None` itself
 # can't serve as the "not passed" default since it's also the valid explicit
 # value for the legacy case.
-_CALCULATION_DATE_UNSET = object()
+class _Unset(Enum):
+    """Type of the "argument not passed" sentinel (an enum so it type-checks)."""
+
+    UNSET = "unset"
+
+
+_CALCULATION_DATE_UNSET: Final = _Unset.UNSET
 
 # Prior calculation constants
 PRIOR_FACTOR = 1.0
@@ -54,14 +62,14 @@ class Prior:
     def __init__(
         self,
         coordinator: AreaOccupancyCoordinator,
-        area_name: str | None = None,
+        area_name: str,
         config: AreaConfig | None = None,
     ) -> None:
         """Initialize the Prior class.
 
         Args:
             coordinator: The coordinator instance
-            area_name: Optional area name for multi-area support
+            area_name: The area this prior belongs to
             config: Area configuration (preferred). Falls back to coordinator lookup.
         """
         self.coordinator = coordinator
@@ -104,11 +112,13 @@ class Prior:
         applying PRIOR_FACTOR boost, and clamping to [MIN_PRIOR, MAX_PRIOR].
 
         Floors (purpose.min_prior, config.min_prior_override) can raise the
-        learned prior, but they are capped strictly below the configured
-        occupancy threshold so that a floor alone cannot hold an area above
-        the threshold with no active evidence (see issue #435). Learned
-        priors — which reflect real historical occupancy — are allowed to
-        exceed the threshold.
+        learned prior. The result, learned prior included, is capped strictly
+        below the configured occupancy threshold: a prior alone, with no
+        active evidence, never makes an area occupied (#435 for the floors;
+        for learned and time-slot priors, a bedroom whose dogs taught it a
+        52% prior read occupied on the hour with nothing active). The
+        learned value itself is kept and reported, and the
+        ``prior_above_threshold`` repair still flags it.
 
         Returns:
             Prior probability in range [MIN_PRIOR, MAX_PRIOR].
@@ -125,11 +135,8 @@ class Prior:
             or ``"none"`` if the learned prior is already at or above every
             floor.
         """
-        # Capped the same way for the unlearned default below as for the
-        # floors: a prior the integration supplied itself must never be able
-        # to hold an area occupied with no active evidence (issue #435).
-        # Only a learned prior, which reflects real observed occupancy, is
-        # allowed above the threshold.
+        # No prior, learned, default or floor, may hold an area occupied
+        # with no active evidence (issue #435), so all are capped here.
         floor_cap = max(MIN_PRIOR, self.config.threshold - PRIOR_FLOOR_THRESHOLD_MARGIN)
 
         if self.global_prior is None:
@@ -157,7 +164,7 @@ class Prior:
                 prior = combine_priors(self.global_prior, self.time_prior)
 
             adjusted_prior = prior * PRIOR_FACTOR
-            learned = max(MIN_PRIOR, min(MAX_PRIOR, adjusted_prior))
+            learned = max(MIN_PRIOR, min(MAX_PRIOR, adjusted_prior, floor_cap))
 
         purpose_floor = 0.0
         area = self.coordinator.areas.get(self.area_name)
@@ -332,7 +339,7 @@ class Prior:
         self,
         prior: float,
         *,
-        calculation_date: datetime | None = _CALCULATION_DATE_UNSET,  # type: ignore[assignment]
+        calculation_date: datetime | None | _Unset = _CALCULATION_DATE_UNSET,
     ) -> None:
         """Set the global prior value.
 
@@ -377,14 +384,6 @@ class Prior:
         self.global_prior = None
         self._last_updated = None
         self.last_calculation_at = None
-
-    def invalidate_time_prior_cache(self) -> None:
-        """Drop the cached weekly priors so the next read reloads from the DB.
-
-        Public because the analysis pipeline must invalidate *after* it writes
-        new priors, not only when the global prior changes.
-        """
-        self._invalidate_time_prior_cache()
 
     def _invalidate_time_prior_cache(self) -> None:
         """Invalidate the time_prior cache."""

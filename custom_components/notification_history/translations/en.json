@@ -8,12 +8,14 @@
           "targets": "Recorded targets",
           "max_days": "Keep for (days)",
           "max_count": "Keep at most (notifications)",
+          "deleted_days": "Keep deleted notifications for (days)",
           "logbook": "Also write a line to the logbook",
           "persistent": "Also record persistent notifications (the sidebar bell)"
         },
         "data_description": {
           "targets": "Leave empty to record every notify target, except those that write to a log or a file.",
-          "persistent": "Notifications shown in the sidebar bell, from automations or integrations, from now on. Only administrators see them in the card."
+          "persistent": "Notifications shown in the sidebar bell, from automations or integrations, from now on. Only administrators see them in the card.",
+          "deleted_days": "Counted from the deletion (✕ in the card). Empty: deleted notifications are purged like the others. 0: removed for good about 10 minutes after the deletion (time to undo or restore). Until then, “Show deleted” brings them back."
         }
       }
     },
@@ -29,12 +31,14 @@
           "targets": "Recorded targets",
           "max_days": "Keep for (days)",
           "max_count": "Keep at most (notifications)",
+          "deleted_days": "Keep deleted notifications for (days)",
           "logbook": "Also write a line to the logbook",
           "persistent": "Also record persistent notifications (the sidebar bell)"
         },
         "data_description": {
           "targets": "Leave empty to record every notify target, except those that write to a log or a file.",
-          "persistent": "Notifications shown in the sidebar bell, from automations or integrations, from now on. Only administrators see them in the card."
+          "persistent": "Notifications shown in the sidebar bell, from automations or integrations, from now on. Only administrators see them in the card.",
+          "deleted_days": "Counted from the deletion (✕ in the card). Empty: deleted notifications are purged like the others. 0: removed for good about 10 minutes after the deletion (time to undo or restore). Until then, “Show deleted” brings them back."
         }
       }
     }

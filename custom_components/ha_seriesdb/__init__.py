@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.start import async_at_started
 
 from .api import TMDBAuthError, TMDBClient, TMDBError, tmdb_language
 from .const import (
@@ -23,6 +24,7 @@ from .const import (
     CARD_FILENAME,
     CARD_VERSION,
     CONF_API_KEY,
+    CONF_PROVIDER_IDS,
     CONF_REGION,
     DEFAULT_REGION,
     DOMAIN,
@@ -43,6 +45,7 @@ from .const import (
 )
 from .coordinator import TMDBCoordinator
 from .frontend import LovelaceResourceRegistration
+from .portability import ExportView
 from .store import TMDBStore
 from .websocket_api import async_register_commands
 
@@ -69,8 +72,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await store.async_load()
 
     region = entry.options.get(CONF_REGION, DEFAULT_REGION)
-    coordinator = TMDBCoordinator(hass, client, store, region)
-    await coordinator.async_config_entry_first_refresh()
+    coordinator = TMDBCoordinator(
+        hass,
+        client,
+        store,
+        region,
+        provider_ids=lambda: {int(p) for p in entry.options.get(CONF_PROVIDER_IDS, [])},
+    )
+    # Gespeicherte Daten sind sofort nutzbar. Der Abgleich mit TMDB dauert bei
+    # vielen Serien lange und läuft deshalb nach dem Start im Hintergrund,
+    # statt den Start von Home Assistant zu blockieren.
+    coordinator.data = {}
 
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = {
@@ -86,6 +98,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if len(hass.data[DOMAIN]) == 1:
         async_register_commands(hass)
         await _async_register_static_files(hass)
+        hass.http.register_view(ExportView(hass))
         _async_register_services(hass)
         # Erst NACH dem Setup versuchen (Lovelace ist zu diesem Zeitpunkt in
         # aller Regel bereits verfügbar, egal ob beim initialen Einrichten
@@ -96,6 +109,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.async_create_task(LovelaceResourceRegistration(hass).async_register())
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    async def _initial_refresh(_hass: HomeAssistant) -> None:
+        entry.async_create_background_task(
+            hass, coordinator.async_refresh(), f"{DOMAIN}_initial_refresh"
+        )
+
+    entry.async_on_unload(async_at_started(hass, _initial_refresh))
     return True
 
 
@@ -140,8 +160,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
     async def _handle_add_series(call: ServiceCall) -> None:
         data = _entry_data()
         series_id = str(call.data[ATTR_SERIES_ID])
-        info = await data["client"].async_get_series(series_id)
-        episodes = await data["client"].async_get_episodes(series_id)
+        info, episodes = await data["client"].async_get_series_with_episodes(series_id)
         await data["store"].async_add_series(series_id, info)
         await data["store"].async_update_episodes(series_id, episodes)
         await data["coordinator"].async_refresh_watch_providers(series_id)

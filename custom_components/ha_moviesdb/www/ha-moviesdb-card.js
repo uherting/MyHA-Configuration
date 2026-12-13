@@ -44,7 +44,13 @@ const TRANSLATIONS = {
     tab_watchlist: "Watchlist",
     tab_archive: "Archiv",
     tab_search: "Film hinzufügen",
-    tab_nowplaying: "Im Kino",
+    tab_nowplaying: "Neu",
+    source_cinema: "Kino",
+    provider_hint: "Neueste Filme bei {provider} in {region} · Datenquelle: themoviedb.org (kostenlose API)",
+    provider_hint_generic: "Neueste Filme bei {provider} · Datenquelle: themoviedb.org (kostenlose API)",
+    loading_provider: "Lade Filme …",
+    empty_provider: "Aktuell wurden keine Filme bei diesem Streamingdienst gefunden.",
+    err_provider: "Filme des Streamingdienstes konnten nicht geladen werden.",
     nowplaying_hint: "Aktuell im Kino in {region} · Datenquelle: themoviedb.org (kostenlose API)",
     nowplaying_hint_generic: "Aktuell im Kino · Datenquelle: themoviedb.org (kostenlose API)",
     loading_nowplaying: "Lade Kinofilme …",
@@ -60,6 +66,9 @@ const TRANSLATIONS = {
     trailer_link: "▶ Trailer auf YouTube ansehen",
     loading_trailer: "Suche Trailer …",
     no_overview: "Keine Beschreibung verfügbar.",
+    rating_tooltip: "TMDB-Nutzerbewertung ({votes} Stimmen)",
+    overview_more: "Mehr",
+    overview_less: "Weniger",
     empty_watchlist: "Noch keine Filme in der Watchlist. Wechsle oben zu „Film hinzufügen“ oder „Im Kino“, um loszulegen.",
     empty_archive: "Noch keine archivierten Filme. Markiere einen Film in der Detailansicht als gesehen, um ihn ins Archiv zu verschieben.",
     available: "Verfügbar: {list}",
@@ -73,6 +82,8 @@ const TRANSLATIONS = {
     poster_size_large: "Groß",
     poster_enlarge: "Poster vergrößern",
     columns_label: "Spalten",
+    show_header_label: "Titelzeile (Logo und Name) anzeigen",
+    clear_input: "Eingabe löschen",
     columns_auto: "Auto",
     err_persons: "Die Personen konnten nicht gespeichert werden.",
     data_source: "Datenquelle: themoviedb.org (kostenlose API)",
@@ -87,6 +98,9 @@ const TRANSLATIONS = {
     unarchive: "Aus Archiv zurückholen",
     archive: "Ins Archiv verschieben",
     remove: "Aus Watchlist entfernen",
+    confirm_remove: "„{title}“ wirklich aus der Watchlist entfernen?",
+    confirm_remove_yes: "Entfernen",
+    cancel: "Abbrechen",
     available_on_title: "Verfügbar auf",
     loading_availability: "Lade Verfügbarkeit …",
     cat_flatrate: "Streaming (Abo)",
@@ -119,7 +133,13 @@ const TRANSLATIONS = {
     tab_watchlist: "Watchlist",
     tab_archive: "Archive",
     tab_search: "Add movie",
-    tab_nowplaying: "In theaters",
+    tab_nowplaying: "New",
+    source_cinema: "Cinema",
+    provider_hint: "Latest movies on {provider} in {region} · Data source: themoviedb.org (free API)",
+    provider_hint_generic: "Latest movies on {provider} · Data source: themoviedb.org (free API)",
+    loading_provider: "Loading movies …",
+    empty_provider: "No movies found for this streaming service right now.",
+    err_provider: "Could not load the movies of this streaming service.",
     nowplaying_hint: "Currently in theaters in {region} · Data source: themoviedb.org (free API)",
     nowplaying_hint_generic: "Currently in theaters · Data source: themoviedb.org (free API)",
     loading_nowplaying: "Loading movies in theaters …",
@@ -135,6 +155,9 @@ const TRANSLATIONS = {
     trailer_link: "▶ Watch trailer on YouTube",
     loading_trailer: "Looking for a trailer …",
     no_overview: "No description available.",
+    rating_tooltip: "TMDB user score ({votes} votes)",
+    overview_more: "More",
+    overview_less: "Less",
     empty_watchlist: "No movies on your watchlist yet. Switch to “Add movie” or “In theaters” above to get started.",
     empty_archive: "No archived movies yet. Mark a movie as watched in its detail view to move it to the archive.",
     available: "Available: {list}",
@@ -148,6 +171,8 @@ const TRANSLATIONS = {
     poster_size_large: "Large",
     poster_enlarge: "Enlarge poster",
     columns_label: "Columns",
+    show_header_label: "Show title bar (logo and name)",
+    clear_input: "Clear input",
     columns_auto: "Auto",
     err_persons: "Could not save the people.",
     data_source: "Data source: themoviedb.org (free API)",
@@ -162,6 +187,9 @@ const TRANSLATIONS = {
     unarchive: "Restore from archive",
     archive: "Move to archive",
     remove: "Remove from watchlist",
+    confirm_remove: "Really remove “{title}” from the watchlist?",
+    confirm_remove_yes: "Remove",
+    cancel: "Cancel",
     available_on_title: "Available on",
     loading_availability: "Loading availability …",
     cat_flatrate: "Streaming (subscription)",
@@ -189,6 +217,95 @@ const TRANSLATIONS = {
     err_tmdb: "Error communicating with themoviedb.org. See the Home Assistant log for details.",
     editor_text: "Width and height can be set on the “Layout” tab. Region and your own streaming services are set under Settings → Devices & Services → HA MoviesDB → Configure.",
     card_description: "Movie watchlist using themoviedb.org as data source – including streaming availability.",
+  },
+  fr: {
+    tab_watchlist: "Favoris",
+    tab_archive: "Archive",
+    tab_search: "Ajouter un film",
+    tab_nowplaying: "Nouveautés",
+    source_cinema: "Cinéma",
+    provider_hint: "Derniers films sur {provider} en {region} · Source: themoviedb.org (API gratuite)",
+    provider_hint_generic: "Derniers films sur {provider} · Source: themoviedb.org (API gratuite)",
+    loading_provider: "Chargement des films …",
+    empty_provider: "Aucun film trouvé pour ce service de streaming pour le moment.",
+    err_provider: "Impossible de charger les films de ce service de streaming.",
+    nowplaying_hint: "Actuellement au cinéma en {region} · Source: themoviedb.org (API gratuite)",
+    nowplaying_hint_generic: "Actuellement au cinéma · Source: themoviedb.org (API gratuite)",
+    loading_nowplaying: "Chargement des films au cinéma …",
+    empty_nowplaying: "Aucun film au cinéma trouvé pour le moment.",
+    err_nowplaying: "Impossible de charger les films au cinéma.",
+    mode_nowplaying: "Disponible actuellement",
+    mode_upcoming: "Prochainement disponible",
+    upcoming_hint: "Prochainement disponible au cinéma en {region} · Source: themoviedb.org (API gratuite)",
+    upcoming_hint_generic: "Prochainement disponible au cinéma · Source: themoviedb.org (API gratuite)",
+    loading_upcoming: "Chargement des films à venir …",
+    empty_upcoming: "Aucun film à venir pour le moment.",
+    err_upcoming: "Impossible de charger les films à venir.",
+    trailer_link: "▶ Regarder la bande-annonce sur YouTube",
+    loading_trailer: "Recherche d'une bande-annonce …",
+    no_overview: "Pas de description disponible.",
+    rating_tooltip: "Note des utilisateurs TMDB ({votes} votes)",
+    overview_more: "Plus",
+    overview_less: "Moins",
+    empty_watchlist: "Aucun film en favori pour le moment. Allez dans l'onglet “Ajouter un film” ou “Au cinéma” pour commencer.",
+    empty_archive: "Aucun film archivé pour le moment. Marquez comme vu dans la vue détaillée pour le déplacer dans l'archive.",
+    available: "Disponible sur : {list}",
+    search_placeholder: "Entrez le titre du film …",
+    filter_placeholder: "Cherchez dans cette liste …",
+    no_filter_results: "Aucun film trouvé dans cette liste.",
+    persons_for: "Taggé pour",
+    poster_size_label: "Taille de l'affiche",
+    poster_size_small: "Petite",
+    poster_size_medium: "Moyenne",
+    poster_size_large: "Grande",
+    poster_enlarge: "Agrandir l'affiche",
+    columns_label: "Colonnes",
+    show_header_label: "Afficher la barre de titre (logo et nom)",
+    clear_input: "Effacer la saisie",
+    columns_auto: "Auto",
+    err_persons: "Impossible d'enregistrer les personnes.",
+    data_source: "Source: themoviedb.org (API gratuite)",
+    searching: "Recherche …",
+    no_results: "Aucun résultat.",
+    added: "Ajouté",
+    add: "Ajouter",
+    back: "‹ Retour à la liste",
+    loading_movie: "Chargement du film …",
+    mark_unwatched: "Marquer comme non vu",
+    mark_watched: "Marquer comme vu",
+    unarchive: "Sortir de l'archive",
+    archive: "Archiver",
+    remove: "Retirer des favoris",
+    confirm_remove: "Vraiment retirer « {title} » des favoris ?",
+    confirm_remove_yes: "Retirer",
+    cancel: "Annuler",
+    available_on_title: "Disponible sur",
+    loading_availability: "Recherche de disponibilités …",
+    cat_flatrate: "Streaming (abonnement)",
+    cat_free: "Gratuit",
+    cat_ads: "Gratuit avec publicité",
+    cat_rent: "Louer",
+    cat_buy: "Acheter",
+    no_availability_region: "Pas de disponibilité en streaming en {region} pour le moment.",
+    no_availability: "Pas de disponibilité en streaming pour le moment.",
+    hint_providers: "Astuce: Renseignez vos services de streaming depuis les paramètres de l'intégration.",
+    all_options_link: "Voir toutes les options sur TMDB",
+    attribution_suffix: " · Données de JustWatch, via TMDB.",
+    attribution_only: "Info de disponibilité depuis JustWatch, via TMDB.",
+    movie_fallback: "Film",
+    added_toast: "“{title}” a été ajouté à vos favoris.",
+    err_load_list: "Impossible de charger les favoris. Est-ce que l'intégration a été configurée ?",
+    err_search: "Échec de la recherche.",
+    err_add: "Impossible d'ajouter le film.",
+    err_remove: "Impossible de supprimer le film.",
+    err_load_movie: "Impossible de charger le film.",
+    err_watched: "Impossible de changer le statut de visionnage.",
+    err_archived: "Impossible de changer le statut d'archive.",
+    err_not_configured: "L'intégration n'est pas configurée.",
+    err_not_found: "Ce film n'est pas dans vos favoris.",
+    err_tmdb: "Erreur de communication avec themoviedb.org. Consulter les journaux de Home Assistant pour plus de détails.",
+    editor_text: "La largeur et la hauteur peuvent être configurées dans l'onglet “Mise en page”. La région et vos services de streaming se règlent sous Paramètres → Appareils et services → HA MoviesDB → Configurer.",
+    card_description: "Films favoris utilisant themoviedb.org comme source de données – incluant la disponibilité sur les plateformes de streaming.",
   },
 };
 
@@ -310,14 +427,6 @@ const STYLES = `
     margin: 0;
   }
 
-  .sprocket-rule {
-    height: 10px;
-    background-image: radial-gradient(circle, var(--tmdb-border) 2.5px, transparent 2.6px);
-    background-size: 16px 10px;
-    background-position: 8px center;
-    opacity: 0.7;
-  }
-
   .tabs {
     display: flex;
     gap: 4px;
@@ -349,7 +458,10 @@ const STYLES = `
     position: relative;
     flex: 1 1 auto;
     min-height: 120px;
-    max-height: 520px;
+    max-height: var(--body-max, max(520px, calc(100dvh - 280px)));
+    /* Die Obergrenze gilt inklusive Innenabstand, sonst wird sie um dessen
+       Höhe überschritten. */
+    box-sizing: border-box;
     overflow-y: auto;
     padding: 16px 20px 20px 20px;
   }
@@ -434,6 +546,37 @@ const STYLES = `
   }
   .result-row:hover { border-color: var(--tmdb-accent); }
 
+  .poster-missing {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 1px dashed var(--tmdb-border);
+    color: var(--tmdb-text-muted);
+  }
+  .poster-missing svg { width: 40%; max-width: 48px; height: auto; opacity: 0.6; }
+
+  .input-wrap { position: relative; flex: 1; display: flex; }
+  .input-wrap input[type="text"] { padding-right: 34px; }
+  .input-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--tmdb-text-muted);
+    font-size: 18px;
+    line-height: 24px;
+    cursor: pointer;
+  }
+  .input-clear[hidden] { display: none; }
+  .input-clear:hover { color: var(--tmdb-text); background: var(--tmdb-border); }
+
   .poster {
     width: 42px;
     height: 60px;
@@ -463,7 +606,7 @@ const STYLES = `
   button.pill:hover,
   a.pill:hover { border-color: var(--tmdb-accent); }
   .button-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .mode-switch { display: flex; gap: 8px; margin-bottom: 10px; }
+  .mode-switch { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
   button.pill.active { background: var(--tmdb-accent); color: var(--tmdb-bg); }
   button.pill:disabled { opacity: 0.5; cursor: default; }
   button.pill.danger { background: transparent; color: var(--tmdb-text-muted); }
@@ -616,14 +759,94 @@ const STYLES = `
     line-height: 1.4;
     margin-top: 8px;
   }
-  .back-link {
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin-top: 6px;
+    font-size: 12px;
     color: var(--tmdb-text-muted);
-    font-size: 13px;
-    cursor: pointer;
-    margin-bottom: 10px;
-    display: inline-block;
   }
-  .back-link:hover { color: var(--tmdb-accent); }
+  .facts .rating { color: var(--tmdb-accent); font-weight: 600; }
+  .genres { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .genre-chip {
+    background: var(--tmdb-surface-alt);
+    border: 1px solid var(--tmdb-border);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 11px;
+    color: var(--tmdb-text-muted);
+  }
+  .detail-overview {
+    font-size: 13.5px;
+    line-height: 1.5;
+    margin: 0 0 14px 0;
+    overflow-wrap: anywhere;
+  }
+  .detail-overview.clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .overview-toggle {
+    display: block;
+    background: none;
+    border: none;
+    padding: 0;
+    margin: -8px 0 14px 0;
+    color: var(--tmdb-accent);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .back-link {
+    margin-bottom: 12px;
+    display: block;
+  }
+  button.pill.neutral {
+    background: transparent;
+    color: var(--tmdb-text-muted);
+    border-color: var(--tmdb-border);
+  }
+  button.pill.neutral:hover { color: var(--tmdb-accent); border-color: var(--tmdb-accent); }
+
+  .confirm-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .confirm-dialog {
+    background: var(--tmdb-surface);
+    border: 1px solid var(--tmdb-border);
+    border-radius: 12px;
+    padding: 20px;
+    max-width: 340px;
+    width: 100%;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  }
+  .confirm-text {
+    font-size: 15px;
+    line-height: 1.4;
+    margin-bottom: 18px;
+    overflow-wrap: anywhere;
+  }
+  .confirm-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  button.pill.danger-solid {
+    background: #c0504d;
+    color: #fff;
+  }
+  button.pill.danger-solid:hover { border-color: #e88b8b; }
 
   .section-title {
     font-family: ${HEADLINE_FONT};
@@ -632,12 +855,19 @@ const STYLES = `
     margin: 18px 0 8px 0;
   }
 
-  .provider-group { margin-bottom: 12px; }
+  /* Kategorie-Name und Logos stehen in einer Zeile (bricht bei vielen Logos um) */
+  .provider-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 8px;
+  }
   .provider-group .label {
     font-size: 12px;
     font-weight: 600;
     color: var(--tmdb-text-muted);
-    margin-bottom: 6px;
+    min-width: 92px;
   }
   .provider-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .provider-logo {
@@ -685,6 +915,20 @@ const STYLES = `
   .provider-attribution a { color: var(--tmdb-text-muted); }
 `;
 
+// Die Vorschau im Dialog "Karte hinzufügen" erzeugt die Karte direkt in
+// <hui-card-picker> und setzt dabei NICHT die Eigenschaft "preview" (die ist im
+// Dashboard-Bearbeitungsmodus dagegen für echte Karten true). Deshalb erkennen
+// wir den Dialog über die Elternkette.
+function inCardPicker(el) {
+  let n = el;
+  for (let i = 0; i < 60 && n; i++) {
+    if (n.tagName === "HUI-CARD-PICKER") return true;
+    const root = n.getRootNode && n.getRootNode();
+    n = n.parentElement || (root && root.host) || null;
+  }
+  return false;
+}
+
 class HaMoviesDbCard extends HTMLElement {
   constructor() {
     super();
@@ -696,6 +940,7 @@ class HaMoviesDbCard extends HTMLElement {
     this._searching = false;
     this._listFilter = "";
     this._cinemaMode = "nowplaying";
+    this._newSource = "cinema"; // "cinema" oder die TMDB-ID eines Streamingdienstes
     this._cinema = {
       nowplaying: { items: null, region: "", loading: false, loadedAt: 0 },
       upcoming: { items: null, region: "", loading: false, loadedAt: 0 },
@@ -710,6 +955,8 @@ class HaMoviesDbCard extends HTMLElement {
     this._settings = { region: "", providers: [], persons: [] };
     this._personFilter = [];
     this._posterOverlay = false;
+    this._confirmRemove = null;
+    this._overviewExpanded = false;
     this._columns = null;
     this._error = null;
     this._successMessage = null;
@@ -732,6 +979,107 @@ class HaMoviesDbCard extends HTMLElement {
       this._loadTracked();
       this._loadSettings();
     }
+  }
+
+  connectedCallback() {
+    // Erste Darstellung lief evtl. vor dem Einhängen - im Karten-Dialog neu zeichnen.
+    if (this._initialized && inCardPicker(this)) this._render();
+    this._onWindowResize = () => this._scheduleFitHeight();
+    window.addEventListener("resize", this._onWindowResize);
+    // Die Position der Karte steht erst fest, wenn Home Assistant das Dashboard
+    // fertig aufgebaut hat - deshalb nach dem Anhängen mehrfach nachmessen.
+    this._fitTimers = [200, 800, 2000].map((ms) =>
+      setTimeout(() => this._scheduleFitHeight(), ms)
+    );
+    if (typeof ResizeObserver !== "undefined") {
+      this._fitObserver = new ResizeObserver(() => this._scheduleFitHeight());
+      this._fitObserver.observe(document.documentElement);
+    }
+    this._scheduleFitHeight();
+  }
+
+  disconnectedCallback() {
+    if (this._onWindowResize) {
+      window.removeEventListener("resize", this._onWindowResize);
+      this._onWindowResize = null;
+    }
+    (this._fitTimers || []).forEach(clearTimeout);
+    this._fitTimers = null;
+    if (this._fitObserver) {
+      this._fitObserver.disconnect();
+      this._fitObserver = null;
+    }
+  }
+
+  _scheduleFitHeight() {
+    if (this._fitFrame) return;
+    this._fitFrame = requestAnimationFrame(() => {
+      this._fitFrame = null;
+      this._fitHeight();
+    });
+  }
+
+  // Die Karte soll bis zum unteren Fensterrand reichen, ohne dass die Seite
+  // dadurch scrollt. Dafür wird die Obergrenze des Inhaltsbereichs aus der
+  // tatsächlichen Position der Karte im Fenster berechnet, statt einen festen
+  // Wert zu schätzen (Kopfzeile, Tabs und Dashboard-Ränder sind je nach
+  // Ansicht unterschiedlich hoch). Das gilt auch in der Panel-Ansicht: Home
+  // Assistant gibt der Karte dort keine feste Höhe vor.
+  _fitHeight() {
+    const root = this.shadowRoot;
+    const card = root && root.querySelector(".card");
+    const body = root && root.querySelector(".body");
+    if (!card || !body || !this.isConnected) return;
+
+    // Oberkante des Inhaltsbereichs relativ zum Anfang der Seite: gescrollte
+    // Container werden zurückgerechnet, sonst würde das Ergebnis vom
+    // aktuellen Scrollstand abhängen. Das Dokument selbst zählt nur einmal.
+    let top = body.getBoundingClientRect().top;
+    for (let node = body; node; ) {
+      node = node.assignedSlot || node.parentNode || node.host;
+      if (node && node.scrollTop && node !== document.documentElement) top += node.scrollTop;
+    }
+    top += window.scrollY;
+    // Alles unterhalb des Inhaltsbereichs (Fußzeile, Rahmen) gehört zur Karte.
+    // Gemessen wird bis zur Fußzeile, nicht bis zum Kartenrand: Füllt die Karte
+    // eine vorgegebene Fläche (Panel-Ansicht), wäre darunter sonst Leerraum
+    // mitgezählt.
+    const bodyBottom = body.getBoundingClientRect().bottom;
+    const footer = root.querySelector(".tmdb-attribution");
+    const below = footer
+      ? footer.getBoundingClientRect().bottom - bodyBottom + 2 // + Kartenrahmen
+      : card.getBoundingClientRect().bottom - bodyBottom;
+    // Rand unter der Karte: Reicht die Karte bis zum Fensterrand, füllt sie die
+    // Fläche selbst aus (Panel-Ansicht) und braucht keinen Rand. Sonst lässt
+    // Home Assistant unter den Karten Abstand.
+    const fillsWindow = Math.abs(this.getBoundingClientRect().bottom - window.innerHeight) < 2;
+    const reserve = fillsWindow ? 0 : 32;
+    const available = Math.floor(window.innerHeight - top - below - reserve);
+    const value = Math.max(520, available);
+    if (this._lastBodyMax !== value) {
+      this._lastBodyMax = value;
+      this.style.setProperty("--body-max", `${value}px`);
+    }
+    // Messwerte zur Fehlersuche (im Browser unter Elemente am Kartenknoten sichtbar).
+    this.dataset.fit = JSON.stringify({
+      top: Math.round(top),
+      below: Math.round(below),
+      reserve,
+      inner: window.innerHeight,
+      max: value,
+      fillsWindow,
+    });
+  }
+
+  // Home Assistant setzt isPanel auf true, wenn die Karte in einem Dashboard
+  // mit Panel-Ansicht (eine einzelne Karte, volle Fläche) angezeigt wird.
+  set isPanel(value) {
+    this._isPanel = !!value;
+    this.toggleAttribute("panel", this._isPanel);
+  }
+
+  get isPanel() {
+    return !!this._isPanel;
   }
 
   getCardSize() {
@@ -901,23 +1249,52 @@ class HaMoviesDbCard extends HTMLElement {
     this._render();
   }
 
+  // Zustand einer Listenquelle (Kino-Modus oder Streamingdienst), bei Bedarf angelegt
+  _cinemaState(source) {
+    if (!this._cinema[source]) {
+      this._cinema[source] = { items: null, region: "", loading: false, loadedAt: 0 };
+    }
+    return this._cinema[source];
+  }
+
+  _cinemaKind(source) {
+    return source.startsWith("provider:") ? "provider" : source;
+  }
+
+  // Aktuell im Reiter "Neu" gewählte Quelle (ein nicht mehr konfigurierter Dienst fällt aufs Kino zurück)
+  _activeNewSource() {
+    if (this._newSource !== "cinema") {
+      const known = (this._settings.providers || []).some((p) => p.provider_id === this._newSource);
+      if (known) return `provider:${this._newSource}`;
+    }
+    return this._cinemaMode;
+  }
+
   async _loadCinema(source, force = false) {
     // Die Kinolisten ändern sich höchstens täglich - nicht bei jedem Wechsel
     // neu laden (das Backend cached zusätzlich).
-    const state = this._cinema[source];
+    const state = this._cinemaState(source);
     const fresh = Date.now() - state.loadedAt < 30 * 60 * 1000;
     if (state.loading || (!force && state.items !== null && fresh)) return;
     state.loading = true;
     this._render();
     try {
-      const type = source === "upcoming" ? "upcoming" : "now_playing";
-      const res = await this._hass.callWS({ type: `${DOMAIN}/${type}` });
+      let res;
+      if (source.startsWith("provider:")) {
+        res = await this._hass.callWS({
+          type: `${DOMAIN}/discover_streaming`,
+          provider_id: Number(source.slice("provider:".length)),
+        });
+      } else {
+        const type = source === "upcoming" ? "upcoming" : "now_playing";
+        res = await this._hass.callWS({ type: `${DOMAIN}/${type}` });
+      }
       state.items = res.results || [];
       state.region = res.region || "";
       state.loadedAt = Date.now();
       this._error = null;
     } catch (err) {
-      this._error = this._errText(err, `err_${source}`);
+      this._error = this._errText(err, `err_${this._cinemaKind(source)}`);
       state.items = state.items || [];
     }
     state.loading = false;
@@ -926,14 +1303,22 @@ class HaMoviesDbCard extends HTMLElement {
 
   async _addMovie(movieId, source = "search") {
     this._error = null;
+    // Wurde aus der Vorschau hinzugefügt, geht es automatisch zurück zur Liste
+    // bzw. zu den Suchergebnissen (die bleiben stehen), statt die Suche zu leeren.
+    const fromPreview = !!this._preview;
     try {
-      const list = source === "search" ? this._searchResults : this._cinema[source].items;
+      const list = source === "search" ? this._searchResults : this._cinemaState(source).items;
       const item = list ? list.find((r) => r.movie_id === movieId) : null;
       await this._hass.callWS({ type: `${DOMAIN}/add_movie`, movie_id: movieId });
       await this._loadTracked();
       this._successMessage = this._t("added_toast", {
         title: item ? item.title : this._t("movie_fallback"),
       });
+      if (fromPreview) {
+        this._preview = null;
+        this._overviewExpanded = false;
+        this._scrollOverride = this._listScroll;
+      }
       this._render();
       clearTimeout(this._successTimeout);
       clearTimeout(this._successFadeTimeout);
@@ -943,7 +1328,7 @@ class HaMoviesDbCard extends HTMLElement {
       }, 700);
       this._successTimeout = setTimeout(() => {
         this._successMessage = null;
-        if (source === "search") {
+        if (source === "search" && !fromPreview) {
           clearTimeout(this._searchDebounce);
           this._searchQuery = "";
           this._searchResults = null;
@@ -954,6 +1339,27 @@ class HaMoviesDbCard extends HTMLElement {
       this._error = this._errText(err, "err_add");
       this._render();
     }
+  }
+
+  // Entfernen verlangt eine Bestätigung, damit ein versehentlicher Klick
+  // nicht sofort den Eintrag löscht.
+  _askRemove(movieId, title) {
+    this._confirmRemove = { movieId, title };
+    this._onConfirmKeydown = (e) => {
+      if (e.key === "Escape") this._cancelRemove();
+    };
+    document.addEventListener("keydown", this._onConfirmKeydown);
+    this._render();
+  }
+
+  _cancelRemove() {
+    this._confirmRemove = null;
+    this._overviewExpanded = false;
+    if (this._onConfirmKeydown) {
+      document.removeEventListener("keydown", this._onConfirmKeydown);
+      this._onConfirmKeydown = null;
+    }
+    this._render();
   }
 
   async _removeMovie(movieId) {
@@ -970,6 +1376,7 @@ class HaMoviesDbCard extends HTMLElement {
   }
 
   async _openMovie(movieId) {
+    this._overviewExpanded = false;
     this._selectedMovieId = movieId;
     this._detail = null;
     this._render();
@@ -1090,7 +1497,6 @@ class HaMoviesDbCard extends HTMLElement {
     // Browser-Erweiterungen mit eigenem MutationObserver).
     const card = this._el("div", "card");
     card.appendChild(this._renderHeader());
-    card.appendChild(this._el("div", "sprocket-rule"));
 
     const body = this._el("div", "body");
     if (this._error) {
@@ -1124,6 +1530,35 @@ class HaMoviesDbCard extends HTMLElement {
       card.appendChild(overlay);
     }
 
+    if (this._confirmRemove) {
+      const overlay = this._el("div", "confirm-overlay");
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) this._cancelRemove();
+      });
+      const dialog = this._el("div", "confirm-dialog");
+      const text = this._el("div", "confirm-text");
+      text.textContent = this._t("confirm_remove", { title: this._confirmRemove.title || "" });
+      dialog.appendChild(text);
+      const buttons = this._el("div", "confirm-buttons");
+      const cancel = document.createElement("button");
+      cancel.className = "pill neutral";
+      cancel.textContent = this._t("cancel");
+      cancel.addEventListener("click", () => this._cancelRemove());
+      const yes = document.createElement("button");
+      yes.className = "pill danger-solid";
+      yes.textContent = this._t("confirm_remove_yes");
+      yes.addEventListener("click", () => {
+        const id = this._confirmRemove.movieId;
+        this._cancelRemove();
+        this._removeMovie(id);
+      });
+      buttons.appendChild(cancel);
+      buttons.appendChild(yes);
+      dialog.appendChild(buttons);
+      overlay.appendChild(dialog);
+      card.appendChild(overlay);
+    }
+
     if (this._successMessage) {
       const toast = this._el("div", "toast");
       toast.textContent = this._successMessage;
@@ -1141,6 +1576,8 @@ class HaMoviesDbCard extends HTMLElement {
     } else {
       root.appendChild(card);
     }
+
+    this._scheduleFitHeight();
 
     body.scrollTop = savedScrollTop;
 
@@ -1160,6 +1597,7 @@ class HaMoviesDbCard extends HTMLElement {
   _renderHeader() {
     const wrap = this._el("div");
     const header = this._el("div", "header");
+    const showHeader = this._config.show_header !== false;
     const titleRow = this._el("div", "header-title");
     const icon = document.createElement("img");
     icon.src = `/${DOMAIN}/ha-moviesdb-icon.png`;
@@ -1169,7 +1607,7 @@ class HaMoviesDbCard extends HTMLElement {
     h1.textContent = "HA MoviesDB";
     titleRow.appendChild(h1);
     header.appendChild(titleRow);
-    wrap.appendChild(header);
+    if (showHeader) wrap.appendChild(header);
 
     if (!this._selectedMovieId && !this._preview) {
       const activeCount = this._tracked.filter((m) => !m.archived).length;
@@ -1199,7 +1637,7 @@ class HaMoviesDbCard extends HTMLElement {
       tabNowPlaying.addEventListener("click", () => {
         this._activeTab = "nowplaying";
         this._render();
-        this._loadCinema(this._cinemaMode);
+        this._loadCinema(this._activeNewSource());
       });
       const tabSearch = this._el("div", "tab" + (this._activeTab === "search" ? " active" : ""));
       tabSearch.textContent = this._t("tab_search");
@@ -1239,9 +1677,17 @@ class HaMoviesDbCard extends HTMLElement {
       return wrap;
     }
 
+    // Vorschau im Dialog "Karte hinzufügen": genau ein Eintrag (am liebsten mit
+    // Poster und Personen), ohne Filter und Spaltenwahl.
+    const inPicker = inCardPicker(this);
+    if (inPicker) {
+      const withPersons = list.find((x) => x.image && (x.persons || []).length);
+      list = [withPersons || list.find((x) => x.image) || list[0]];
+    }
+
     // Filter über Watchlist und Archiv hinweg geteilt (Titel, ohne Groß-/Kleinschreibung)
     // Nur bei langen Listen (oder aktivem Filter, damit er sichtbar bleibt)
-    if (list.length > LIST_FILTER_MIN_ITEMS || this._listFilter) {
+    if (!inPicker && (list.length > LIST_FILTER_MIN_ITEMS || this._listFilter)) {
       const row = this._el("div", "search-row");
       const input = document.createElement("input");
       input.type = "text";
@@ -1252,7 +1698,12 @@ class HaMoviesDbCard extends HTMLElement {
         this._listFilter = e.target.value;
         this._render();
       });
-      row.appendChild(input);
+      row.appendChild(
+        this._clearableInput(input, () => {
+          this._listFilter = "";
+          this._render();
+        })
+      );
       wrap.appendChild(row);
     }
 
@@ -1272,7 +1723,7 @@ class HaMoviesDbCard extends HTMLElement {
       );
     }
     toolbar.appendChild(this._renderColumnsSwitch());
-    wrap.appendChild(toolbar);
+    if (!inPicker) wrap.appendChild(toolbar);
 
     const needle = this._listFilter.trim().toLowerCase();
     if (needle) {
@@ -1305,10 +1756,7 @@ class HaMoviesDbCard extends HTMLElement {
       cardEl.addEventListener("click", () => this._openMovie(m.movie_id));
 
       const posterWrap = this._el("div", "poster-wrap");
-      const img = document.createElement("img");
-      img.className = "poster";
-      img.loading = "lazy";
-      if (m.image) img.src = m.image;
+      const img = this._posterEl(m.image);
       posterWrap.appendChild(img);
       if (columns === "1" && m.image) {
         // Listenansicht: Klick auf das Poster vergrößert es, der Rest der Kachel öffnet die Details
@@ -1330,9 +1778,11 @@ class HaMoviesDbCard extends HTMLElement {
       title.textContent = m.title || m.movie_id;
       info.appendChild(title);
 
-      if (m.release_year) {
+      const tileRating = this._ratingText(m.rating, m.votes);
+      if (m.release_year || tileRating) {
         const badge = this._el("div", "status-badge");
-        badge.textContent = m.release_year;
+        badge.textContent = [m.release_year, tileRating].filter(Boolean).join(" · ");
+        if (tileRating) badge.title = this._t("rating_tooltip", { votes: m.votes });
         info.appendChild(badge);
       }
 
@@ -1376,7 +1826,14 @@ class HaMoviesDbCard extends HTMLElement {
         }
       }, 500);
     });
-    row.appendChild(input);
+    row.appendChild(
+      this._clearableInput(input, () => {
+        clearTimeout(this._searchDebounce);
+        this._searchQuery = "";
+        this._searchResults = null;
+        this._render();
+      })
+    );
     wrap.appendChild(row);
 
     const hint = this._el("div", "hint");
@@ -1407,35 +1864,68 @@ class HaMoviesDbCard extends HTMLElement {
 
   _renderCinema() {
     const wrap = this._el("div");
-    const source = this._cinemaMode;
-    const state = this._cinema[source];
+    const source = this._activeNewSource();
+    const state = this._cinemaState(source);
+    const kind = this._cinemaKind(source);
+    const providers = this._settings.providers || [];
 
-    // Umschalter "Derzeit" / "Demnächst" (Standard: Derzeit)
-    const modes = this._el("div", "mode-switch");
-    for (const mode of ["nowplaying", "upcoming"]) {
-      const btn = document.createElement("button");
-      btn.className = "pill" + (mode === source ? " active" : "");
-      btn.textContent = this._t(`mode_${mode}`);
-      btn.addEventListener("click", () => {
-        if (this._cinemaMode === mode) return;
-        this._cinemaMode = mode;
-        this._render();
-        this._loadCinema(mode);
-      });
-      modes.appendChild(btn);
+    // Quellen-Filter: "Kino" plus die eigenen Streamingdienste
+    if (providers.length) {
+      const sources = this._el("div", "mode-switch");
+      const entries = [["cinema", this._t("source_cinema")]].concat(
+        providers.map((p) => [p.provider_id, p.provider_name])
+      );
+      for (const [id, label] of entries) {
+        const btn = document.createElement("button");
+        btn.className = "pill" + (this._newSource === id || (kind !== "provider" && id === "cinema") ? " active" : "");
+        btn.textContent = label;
+        btn.addEventListener("click", () => {
+          if (this._newSource === id) return;
+          this._newSource = id;
+          this._render();
+          this._loadCinema(this._activeNewSource());
+        });
+        sources.appendChild(btn);
+      }
+      wrap.appendChild(sources);
     }
-    wrap.appendChild(modes);
+
+    // Im Kino: Umschalter "Derzeit" / "Demnächst" (Standard: Derzeit)
+    if (kind !== "provider") {
+      const modes = this._el("div", "mode-switch");
+      for (const mode of ["nowplaying", "upcoming"]) {
+        const btn = document.createElement("button");
+        btn.className = "pill" + (mode === source ? " active" : "");
+        btn.textContent = this._t(`mode_${mode}`);
+        btn.addEventListener("click", () => {
+          if (this._cinemaMode === mode) return;
+          this._cinemaMode = mode;
+          this._render();
+          this._loadCinema(mode);
+        });
+        modes.appendChild(btn);
+      }
+      wrap.appendChild(modes);
+    }
 
     const hint = this._el("div", "hint");
     const region = state.region || this._settings.region;
-    hint.textContent = region
-      ? this._t(`${source === "upcoming" ? "upcoming" : "nowplaying"}_hint`, { region })
-      : this._t(`${source === "upcoming" ? "upcoming" : "nowplaying"}_hint_generic`);
+    if (kind === "provider") {
+      const provider = providers.find((p) => `provider:${p.provider_id}` === source);
+      const name = provider ? provider.provider_name : "";
+      hint.textContent = region
+        ? this._t("provider_hint", { provider: name, region })
+        : this._t("provider_hint_generic", { provider: name });
+    } else {
+      hint.textContent = region
+        ? this._t(`${source === "upcoming" ? "upcoming" : "nowplaying"}_hint`, { region })
+        : this._t(`${source === "upcoming" ? "upcoming" : "nowplaying"}_hint_generic`);
+    }
     wrap.appendChild(hint);
 
     if (state.loading && !(state.items && state.items.length)) {
       const loading = this._el("div", "loading");
-      loading.textContent = this._t(`loading_${source}`);
+      loading.textContent = this._t(`loading_${kind}`);
       wrap.appendChild(loading);
       return wrap;
     }
@@ -1446,7 +1936,7 @@ class HaMoviesDbCard extends HTMLElement {
 
     if (!state.items.length) {
       const empty = this._el("div", "empty");
-      empty.textContent = this._t(`empty_${source}`);
+      empty.textContent = this._t(`empty_${kind}`);
       wrap.appendChild(empty);
       return wrap;
     }
@@ -1474,10 +1964,7 @@ class HaMoviesDbCard extends HTMLElement {
     for (const r of items) {
       const row2 = this._el("div", "result-row");
       row2.addEventListener("click", () => this._openPreview(r, source));
-      const img = document.createElement("img");
-      img.className = "poster";
-      img.loading = "lazy";
-      if (r.image) img.src = r.image;
+      const img = this._posterEl(r.image);
       row2.appendChild(img);
 
       const info = this._el("div", "result-info");
@@ -1485,6 +1972,7 @@ class HaMoviesDbCard extends HTMLElement {
       t.textContent = r.title;
       const m = this._el("div", "result-meta");
       m.textContent = this._resultMeta(r, source);
+      if (this._ratingText(r.rating, r.votes)) m.title = this._t("rating_tooltip", { votes: r.votes });
       info.appendChild(t);
       info.appendChild(m);
       row2.appendChild(info);
@@ -1496,10 +1984,13 @@ class HaMoviesDbCard extends HTMLElement {
     return list;
   }
 
-  _resultMeta(r, source) {
-    return (source === "nowplaying" || source === "upcoming") && r.release_date
-      ? this._fmtDate(r.release_date)
-      : [r.release_year].filter(Boolean).join(" · ");
+  _resultMeta(r, source, withRating = true) {
+    const base =
+      (source === "nowplaying" || source === "upcoming" || source.startsWith("provider:")) && r.release_date
+        ? this._fmtDate(r.release_date)
+        : [r.release_year].filter(Boolean).join(" · ");
+    const rating = withRating ? this._ratingText(r.rating, r.votes) : "";
+    return [base, rating].filter(Boolean).join(" · ");
   }
 
   _renderAddButton(r, source, isTracked) {
@@ -1523,9 +2014,23 @@ class HaMoviesDbCard extends HTMLElement {
     const body = this.shadowRoot.querySelector(".body");
     this._listScroll = body ? body.scrollTop : 0;
     this._scrollOverride = 0;
-    this._preview = { item, source };
+    this._overviewExpanded = false;
+    this._preview = { item, source, info: null };
     this._render();
     this._loadTrailer(item.movie_id);
+    this._loadPreviewDetails(item.movie_id);
+  }
+
+  // Zusatzinfos zur Vorschau (Laufzeit, Bewertung, Genres, Streaming): kommen
+  // direkt von TMDB, bei einem Fehler bleibt die Vorschau bei den Suchdaten.
+  async _loadPreviewDetails(movieId) {
+    try {
+      const info = await this._hass.callWS({ type: `${DOMAIN}/preview_movie`, movie_id: movieId });
+      if (this._preview && this._preview.item.movie_id === movieId) this._preview.info = info;
+    } catch (err) {
+      // ignorieren
+    }
+    this._render();
   }
 
   _closePreview() {
@@ -1550,17 +2055,16 @@ class HaMoviesDbCard extends HTMLElement {
   }
 
   _renderPreview() {
-    const { item, source } = this._preview;
+    const { item, source, info } = this._preview;
     const wrap = this._el("div");
-    const back = this._el("div", "back-link");
-    back.textContent = this._t("back");
-    back.addEventListener("click", () => this._closePreview());
-    wrap.appendChild(back);
+    wrap.appendChild(this._backButton(() => this._closePreview()));
 
     const header = this._el("div", "detail-header");
-    const img = document.createElement("img");
-    img.className = "poster";
-    if (item.image) img.src = item.image;
+    const img = this._posterEl(item.image);
+    if (item.image) {
+      img.title = this._t("poster_enlarge");
+      img.addEventListener("click", () => this._setPosterOverlay(item.image));
+    }
     header.appendChild(img);
 
     const meta = this._el("div", "meta");
@@ -1568,8 +2072,29 @@ class HaMoviesDbCard extends HTMLElement {
     h2.textContent = item.title;
     meta.appendChild(h2);
     const metaLine = this._el("div", "result-meta");
-    metaLine.textContent = this._resultMeta(item, source);
+    metaLine.textContent = [this._resultMeta(item, source, false), info ? this._fmtRuntime(info.runtime) : ""]
+      .filter(Boolean)
+      .join(" · ");
     meta.appendChild(metaLine);
+
+    const ratingText = info ? this._ratingText(info.rating, info.votes) : "";
+    if (ratingText) {
+      const facts = this._el("div", "facts");
+      const r = this._el("span", "rating");
+      r.textContent = ratingText;
+      r.title = this._t("rating_tooltip", { votes: info.votes });
+      facts.appendChild(r);
+      meta.appendChild(facts);
+    }
+    if (info && (info.genres || []).length) {
+      const genres = this._el("div", "genres");
+      for (const g of info.genres) {
+        const chip = this._el("span", "genre-chip");
+        chip.textContent = g;
+        genres.appendChild(chip);
+      }
+      meta.appendChild(genres);
+    }
 
     const btnRow = this._el("div", "button-row");
     const isTracked = this._tracked.some((m) => m.movie_id === item.movie_id);
@@ -1593,25 +2118,61 @@ class HaMoviesDbCard extends HTMLElement {
       meta.appendChild(loading);
     }
 
-    const overview = this._el("div", "overview");
-    overview.textContent = item.overview || this._t("no_overview");
-    meta.appendChild(overview);
-
     header.appendChild(meta);
     wrap.appendChild(header);
+
+    const overviewText = (info && info.overview) || item.overview || this._t("no_overview");
+    const long = overviewText.length > 240;
+    const clamped = long && !this._overviewExpanded;
+    const ov = this._el("p", "detail-overview" + (clamped ? " clamped" : ""));
+    ov.textContent = overviewText;
+    wrap.appendChild(ov);
+    if (long) {
+      const toggle = document.createElement("button");
+      toggle.className = "overview-toggle";
+      toggle.textContent = this._t(this._overviewExpanded ? "overview_less" : "overview_more");
+      toggle.addEventListener("click", () => {
+        this._overviewExpanded = !this._overviewExpanded;
+        this._render();
+      });
+      wrap.appendChild(toggle);
+    }
+
+    // Streaming nur zeigen, wenn es etwas gibt: Filme im Kino oder noch nicht
+    // erschienene Filme haben meist keins, ein leerer Block wäre nur verwirrend.
+    const providers = info && info.watch_providers;
+    if (providers && PROVIDER_CATEGORY_ORDER.some((c) => (providers[c] || []).length)) {
+      wrap.appendChild(this._renderWatchProviders(providers));
+    }
     return wrap;
+  }
+
+  _backToList() {
+    this._selectedMovieId = null;
+    this._detail = null;
+    this._render();
+  }
+
+  // "Zurück"-Schaltfläche (als Button statt Textlink, damit sie auch auf dem
+  // Handy gut zu treffen ist)
+  _backButton(onClick) {
+    const row = this._el("div", "back-link");
+    const btn = document.createElement("button");
+    btn.className = "pill neutral";
+    btn.textContent = this._t("back");
+    btn.addEventListener("click", onClick);
+    row.appendChild(btn);
+    return row;
+  }
+
+  // TMDB-Nutzerbewertung als Prozentwert ("★ 78 %"), leer ohne Stimmen
+  _ratingText(rating, votes) {
+    return rating > 0 && votes > 0 ? `★ ${Math.round(rating * 10)} %` : "";
   }
 
   _renderDetail() {
     const wrap = this._el("div");
-    const back = this._el("div", "back-link");
-    back.textContent = this._t("back");
-    back.addEventListener("click", () => {
-      this._selectedMovieId = null;
-      this._detail = null;
-      this._render();
-    });
-    wrap.appendChild(back);
+    wrap.appendChild(this._backButton(() => this._backToList()));
 
     if (!this._detail) {
       const loading = this._el("div", "loading");
@@ -1622,10 +2183,8 @@ class HaMoviesDbCard extends HTMLElement {
 
     const d = this._detail;
     const header = this._el("div", "detail-header");
-    const img = document.createElement("img");
-    img.className = "poster";
+    const img = this._posterEl(d.image);
     if (d.image) {
-      img.src = d.image;
       img.title = this._t("poster_enlarge");
       img.addEventListener("click", () => this._setPosterOverlay(d.image));
     }
@@ -1640,6 +2199,25 @@ class HaMoviesDbCard extends HTMLElement {
       .filter(Boolean)
       .join(" · ");
     meta.appendChild(metaLine);
+
+    const ratingText = this._ratingText(d.rating, d.votes);
+    if (ratingText) {
+      const facts = this._el("div", "facts");
+      const r = this._el("span", "rating");
+      r.textContent = ratingText;
+      r.title = this._t("rating_tooltip", { votes: d.votes });
+      facts.appendChild(r);
+      meta.appendChild(facts);
+    }
+    if ((d.genres || []).length) {
+      const genres = this._el("div", "genres");
+      for (const g of d.genres) {
+        const chip = this._el("span", "genre-chip");
+        chip.textContent = g;
+        genres.appendChild(chip);
+      }
+      meta.appendChild(genres);
+    }
 
     const btnRow = this._el("div");
     btnRow.style.display = "flex";
@@ -1662,7 +2240,7 @@ class HaMoviesDbCard extends HTMLElement {
     const removeBtn = document.createElement("button");
     removeBtn.className = "pill danger";
     removeBtn.textContent = this._t("remove");
-    removeBtn.addEventListener("click", () => this._removeMovie(d.movie_id));
+    removeBtn.addEventListener("click", () => this._askRemove(d.movie_id, d.title));
     btnRow.appendChild(removeBtn);
 
     meta.appendChild(btnRow);
@@ -1678,25 +2256,32 @@ class HaMoviesDbCard extends HTMLElement {
       meta.appendChild(personsRow);
     }
 
-    if (d.overview) {
-      const overview = this._el("div", "overview");
-      overview.textContent = d.overview;
-      meta.appendChild(overview);
-    }
-
     header.appendChild(meta);
     wrap.appendChild(header);
 
+    if (d.overview) {
+      const long = d.overview.length > 240;
+      const clamped = long && !this._overviewExpanded;
+      const ov = this._el("p", "detail-overview" + (clamped ? " clamped" : ""));
+      ov.textContent = d.overview;
+      wrap.appendChild(ov);
+      if (long) {
+        const toggle = document.createElement("button");
+        toggle.className = "overview-toggle";
+        toggle.textContent = this._t(this._overviewExpanded ? "overview_less" : "overview_more");
+        toggle.addEventListener("click", () => {
+          this._overviewExpanded = !this._overviewExpanded;
+          this._render();
+        });
+        wrap.appendChild(toggle);
+      }
+    }
+
     wrap.appendChild(this._renderWatchProviders(d.watch_providers));
 
-    const backBottom = this._el("div", "back-link");
+    const backBottom = this._backButton(() => this._backToList());
     backBottom.style.marginTop = "16px";
-    backBottom.textContent = this._t("back");
-    backBottom.addEventListener("click", () => {
-      this._selectedMovieId = null;
-      this._detail = null;
-      this._render();
-    });
+    backBottom.style.marginBottom = "0";
     wrap.appendChild(backBottom);
 
     return wrap;
@@ -1817,6 +2402,44 @@ class HaMoviesDbCard extends HTMLElement {
     return wrap;
   }
 
+  // Platzhalter, wenn TMDB kein Poster liefert (sonst bliebe ein leeres Feld)
+  _posterEl(image) {
+    if (image) {
+      const img = document.createElement("img");
+      img.className = "poster";
+      img.loading = "lazy";
+      img.src = image;
+      return img;
+    }
+    const ph = this._el("div", "poster poster-missing");
+    ph.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5M16 4v5"/>' +
+      '<path d="m10 13 4 2.5-4 2.5z"/></svg>';
+    return ph;
+  }
+
+  // Eingabefeld mit "x"-Button zum Leeren (nur sichtbar, wenn Text drin steht)
+  _clearableInput(input, onClear) {
+    const wrap = this._el("div", "input-wrap");
+    wrap.appendChild(input);
+    const btn = this._el("button", "input-clear");
+    btn.type = "button";
+    btn.textContent = "×";
+    btn.title = this._t("clear_input");
+    btn.setAttribute("aria-label", this._t("clear_input"));
+    // Fokus im Eingabefeld behalten (Re-Render stellt ihn wieder her)
+    btn.addEventListener("mousedown", (e) => e.preventDefault());
+    btn.addEventListener("click", onClear);
+    btn.hidden = !input.value;
+    input.addEventListener("input", () => {
+      btn.hidden = !input.value;
+    });
+    wrap.appendChild(btn);
+    return wrap;
+  }
+
   _el(tag, className) {
     const e = document.createElement(tag);
     if (className) e.className = className;
@@ -1846,6 +2469,11 @@ class HaMoviesDbCardEditor extends HTMLElement {
     root.querySelector("p").textContent = translate(lang, "editor_text");
     for (const label of root.querySelectorAll("label")) {
       const key = label.dataset.key;
+      if (key === "show_header") {
+        label.querySelector("span").textContent = translate(lang, "show_header_label");
+        label.querySelector("input").checked = this._config.show_header !== false;
+        continue;
+      }
       label.firstChild.textContent = translate(lang, `${key}_label`) + " ";
       const select = label.querySelector("select");
       for (const option of select.options) {
@@ -1882,11 +2510,21 @@ class HaMoviesDbCardEditor extends HTMLElement {
       <label data-key="columns">x <select>
         ${COLUMN_CHOICES.map((c) => `<option value="${c}"></option>`).join("")}
       </select></label>
+      <label data-key="show_header" class="check"><input type="checkbox"> <span></span></label>
       <label data-key="poster_size">x <select>
         ${Object.keys(POSTER_SIZES).map((c) => `<option value="${c}"></option>`).join("")}
       </select></label>
     `;
-    for (const label of root.querySelectorAll("label")) {
+    root.querySelector('label[data-key="show_header"] input').addEventListener("change", (e) => {
+      const config = { ...this._config };
+      if (e.target.checked) delete config.show_header;
+      else config.show_header = false;
+      this._config = config;
+      this.dispatchEvent(
+        new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true })
+      );
+    });
+    for (const label of root.querySelectorAll("label:not(.check)")) {
       const key = label.dataset.key;
       label.querySelector("select").addEventListener("change", (e) => {
         const config = { ...this._config };
@@ -1921,7 +2559,7 @@ if (!window.customCards.some((c) => c.type === "ha-moviesdb-card")) {
     type: "ha-moviesdb-card",
     name: "HA MoviesDB",
     description: translate(detectLang(null), "card_description"),
-    preview: false,
+    preview: true,
   });
 }
 })();

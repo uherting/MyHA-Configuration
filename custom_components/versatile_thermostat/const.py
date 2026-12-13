@@ -41,7 +41,7 @@ from .vtherm_state import VThermState  # pylint: disable=unused-import
 _LOGGER = get_vtherm_logger(__name__)
 
 CONFIG_VERSION = 2
-CONFIG_MINOR_VERSION = 4
+CONFIG_MINOR_VERSION = 5
 
 DEVICE_MANUFACTURER = "JMCOLLIN"
 DEVICE_MODEL = "Versatile Thermostat"
@@ -188,30 +188,23 @@ CONF_VALVE_3 = "valve_entity3_id"
 CONF_VALVE_4 = "valve_entity4_id"
 
 CONF_AUTO_TPI_MODE = "auto_tpi_mode"
-CONF_AUTO_TPI_LEARNING_TYPE = "auto_tpi_learning_type"
-AUTO_TPI_LEARNING_TYPE_DISCOVERY = "discovery"
-AUTO_TPI_LEARNING_TYPE_FINE_TUNING = "fine_tuning"
-CONF_AUTO_TPI_LEARNING_TYPES = [
-    AUTO_TPI_LEARNING_TYPE_DISCOVERY,
-    AUTO_TPI_LEARNING_TYPE_FINE_TUNING,
-]
-CONF_AUTO_TPI_ENABLE_ADVANCED_SETTINGS = "auto_tpi_enable_advanced_settings"
 CONF_AUTO_TPI_HEATER_HEATING_TIME = "heater_heating_time"
-CONF_AUTO_TPI_HEATER_COOLING_TIME = "heater_cooling_time"
-CONF_AUTO_TPI_CALCULATION_METHOD = "auto_tpi_calculation_method"
-AUTO_TPI_METHOD_AVG = "average"
-AUTO_TPI_METHOD_EMA = "ema"
-CONF_AUTO_TPI_CALCULATION_METHODS = [AUTO_TPI_METHOD_AVG, AUTO_TPI_METHOD_EMA]
-CONF_AUTO_TPI_EMA_ALPHA = "auto_tpi_ema_alpha"
-CONF_AUTO_TPI_AVG_INITIAL_WEIGHT = "auto_tpi_avg_initial_weight"
-
-CONF_AUTO_TPI_HEATING_POWER = "auto_tpi_heating_rate"
-CONF_AUTO_TPI_COOLING_POWER = "auto_tpi_cooling_rate"
-CONF_AUTO_TPI_AGGRESSIVENESS = "auto_tpi_aggressiveness"
-
-CONF_AUTO_TPI_EMA_DECAY_RATE = "auto_tpi_ema_decay_rate"
 CONF_AUTO_TPI_CONTINUOUS_KEXT = "auto_tpi_continuous_kext"
-CONF_AUTO_TPI_CONTINUOUS_KEXT_ALPHA = "auto_tpi_continuous_kext_alpha"
+
+# Auto TPI configuration keys that are no longer used (removed by the config entry migration)
+OBSOLETE_AUTO_TPI_KEYS = [
+    "auto_tpi_learning_type",
+    "auto_tpi_enable_advanced_settings",
+    "heater_cooling_time",
+    "auto_tpi_calculation_method",
+    "auto_tpi_ema_alpha",
+    "auto_tpi_avg_initial_weight",
+    "auto_tpi_heating_rate",
+    "auto_tpi_cooling_rate",
+    "auto_tpi_aggressiveness",
+    "auto_tpi_ema_decay_rate",
+    "auto_tpi_continuous_kext_alpha",
+]
 
 
 # Global params into configuration.yaml
@@ -273,6 +266,24 @@ AUTO_START_STOP_STOP_MODES = [
     AUTO_START_STOP_STOP_MODE_DRY,
 ]
 
+# ─── Auto-start/stop delegation to an external plugin ────────────────────────
+# Stable name under which an external plugin registers its feature manager. The
+# thermostat's ``auto_start_stop_manager`` access point resolves this name first
+# so that the arbitration (state_manager.py) follows the actual decision owner.
+CONF_AUTO_START_STOP_STABLE_NAME = "auto_start_stop"
+
+# Stable name of the heating failure detection. A plugin registered under this
+# name replaces the core detection; otherwise get_feature_manager returns the core one.
+HEATING_FAILURE_DETECTION_STABLE_NAME = "heating_failure_detection"
+
+# Config-entry data key stamped on a thermostat entry once its auto-start/stop
+# feature has been handed over to the external plugin. The value identifies the
+# plugin that performed the migration.
+CONF_AUTO_START_STOP_MIGRATED_BY = "auto_start_stop_migrated_by"
+CONF_AUTO_START_STOP_ENTITY_IDS = "auto_start_stop_entity_ids"
+# The plugin identifier written into the marker above.
+AUTO_START_STOP_MIGRATED_BY_VTHERM_AUTO_START_STOP = "vtherm_auto_start_stop"
+
 HVAC_OFF_REASON_NAME = "hvac_off_reason"
 HVAC_MODE_REASON_NAME = "hvac_mode_reason"
 HVAC_OFF_REASON_MANUAL = "hvac_off_manual"
@@ -290,8 +301,6 @@ HVAC_OFF_REASONS = Literal[  # pylint: disable=invalid-name
 # The hvac_mode_reason set when the auto-start/stop feature applies a non-off stop mode
 HVAC_MODE_REASON_AUTO_START_STOP_FAN_ONLY = "hvac_fan_only_auto_start_stop"
 HVAC_MODE_REASON_AUTO_START_STOP_DRY = "hvac_dry_auto_start_stop"
-# Internal cause for commands issued while following an underlying setpoint.
-COMMAND_CAUSE_UNDERLYING_TRACKING = "underlying_tracking"
 # Maps the stop mode applied by the auto-start/stop feature to the related hvac_mode_reason
 AUTO_START_STOP_HVAC_MODE_REASONS = {
     AUTO_START_STOP_STOP_MODE_FAN_ONLY: HVAC_MODE_REASON_AUTO_START_STOP_FAN_ONLY,
@@ -390,7 +399,6 @@ ALL_CONF = (
         CONF_TPI_THRESHOLD_LOW,
         CONF_TPI_THRESHOLD_HIGH,
         CONF_AUTO_TPI_HEATER_HEATING_TIME,
-        CONF_AUTO_TPI_HEATER_COOLING_TIME,
         CONF_PRESENCE_SENSOR,
         CONF_MINIMAL_ACTIVATION_DELAY,
         CONF_MINIMAL_DEACTIVATION_DELAY,
@@ -434,16 +442,7 @@ ALL_CONF = (
         CONF_MAX_OPENING_DEGREES,
         CONF_MAX_CLOSING_DEGREE,
         CONF_OPENING_THRESHOLD_DEGREE,
-        CONF_AUTO_TPI_CALCULATION_METHOD,
-        CONF_AUTO_TPI_EMA_ALPHA,
-        CONF_AUTO_TPI_AVG_INITIAL_WEIGHT,
-        CONF_AUTO_TPI_HEATING_POWER,
-        CONF_AUTO_TPI_COOLING_POWER,
-        CONF_AUTO_TPI_EMA_DECAY_RATE,
         CONF_AUTO_TPI_CONTINUOUS_KEXT,
-        CONF_AUTO_TPI_CONTINUOUS_KEXT_ALPHA,
-        CONF_AUTO_TPI_LEARNING_TYPE,
-        CONF_AUTO_TPI_ENABLE_ADVANCED_SETTINGS,
         CONF_SYNC_DEVICE_INTERNAL_TEMP,
         CONF_SYNC_WITH_CALIBRATION,
         CONF_USE_HEATING_FAILURE_DETECTION_FEATURE,
@@ -503,11 +502,7 @@ CONF_WINDOW_ACTIONS = [
     CONF_WINDOW_ECO_TEMP,
 ]
 
-SUPPORT_FLAGS = (
-    ClimateEntityFeature.TARGET_TEMPERATURE
-    | ClimateEntityFeature.TURN_OFF
-    | ClimateEntityFeature.TURN_ON
-)
+SUPPORT_FLAGS = ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.TURN_OFF | ClimateEntityFeature.TURN_ON
 
 SERVICE_SET_PRESENCE = "set_presence"
 SERVICE_SET_SAFETY = "set_safety"
@@ -519,7 +514,6 @@ SERVICE_LOCK = "lock"
 SERVICE_UNLOCK = "unlock"
 SERVICE_SET_TPI_PARAMETERS = "set_tpi_parameters"
 SERVICE_SET_AUTO_TPI_MODE = "set_auto_tpi_mode"
-SERVICE_AUTO_TPI_CALIBRATE_CAPACITY = "auto_tpi_calibrate_capacity"
 AUTO_TPI_EVENT = "versatile_thermostat_auto_tpi_event"
 SERVICE_SET_TIMED_PRESET = "set_timed_preset"
 SERVICE_CANCEL_TIMED_PRESET = "cancel_timed_preset"
@@ -533,9 +527,14 @@ DEFAULT_SAFETY_DEFAULT_ON_PERCENT = 0.1
 DEFAULT_REPAIR_INCORRECT_STATE = False
 REPAIR_MAX_ATTEMPTS = 5
 REPAIR_MIN_DELAY_AFTER_INIT_SEC = 30
+REPAIR_COMMAND_GRACE_SEC = 10
 
 # Central boiler keep-alive defaults
 DEFAULT_KEEP_ALIVE_BOILER_DELAY_SEC = 0
+
+# The synchronized device temperature is written again after this delay even if the room temperature did not change,
+# because some devices drop an external temperature that is not refreshed (SONOFF TRVZB after about 2 hours)
+SYNC_DEVICE_TEMP_REFRESH_SEC = 30 * 60
 
 # Heating failure detection defaults
 DEFAULT_HEATING_FAILURE_THRESHOLD = 0.9  # 90%
@@ -581,24 +580,18 @@ MSG_TARGET_TEMP_TIMED_PRESET = "target_temp_timed_preset"
 MSG_NOT_INITIALIZED = "not_initialized"
 MSG_UNDERLYING_UNAVAILABLE = "underlying_unavailable"
 
+
 #  A special regulation parameter suggested by @Maia here: https://github.com/jmcollin78/versatile_thermostat/discussions/154
 class RegulationParamSlow:
     """Light parameters for slow latency regulation"""
 
-    kp: float = (
-        0.2  # 20% of the current internal regulation offset are caused by the current difference of target temperature and room temperature
-    )
-    ki: float = (
-        0.8 / 288.0
-    )  # 80% of the current internal regulation offset are caused by the average offset of the past 24 hours
-    k_ext: float = (
-        1.0 / 25.0
-    )  # this will add 1°C to the offset when it's 25°C colder outdoor than indoor
+    kp: float = 0.2  # 20% of the current internal regulation offset are caused by the current difference of target temperature and room temperature
+    ki: float = 0.8 / 288.0  # 80% of the current internal regulation offset are caused by the average offset of the past 24 hours
+    k_ext: float = 1.0 / 25.0  # this will add 1°C to the offset when it's 25°C colder outdoor than indoor
     offset_max: float = 2.0  # limit to a final offset of -2°C to +2°C
-    accumulated_error_threshold: float = (
-        2.0 * 288
-    )  # this allows up to 2°C long term offset in both directions
+    accumulated_error_threshold: float = 2.0 * 288  # this allows up to 2°C long term offset in both directions
     overheat_protection: bool = True
+
 
 class RegulationParamLight:
     """Light parameters for regulation"""
@@ -647,6 +640,7 @@ class RegulationParamVeryStrong:
     offset_max: float = 8
     accumulated_error_threshold: float = 80
     overheat_protection: bool = True
+
 
 def send_vtherm_event(hass, event_type: EventType, entity, data: dict):
     """Send an event"""

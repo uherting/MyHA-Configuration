@@ -12,7 +12,6 @@
   description: "This automation handles L2 TRV open window conditions"
   mode: single
   max_exceeded: silent
-
   initial_state: true
   # --------------------- TRIGGER ---------------------
   triggers:

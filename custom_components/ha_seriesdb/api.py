@@ -155,6 +155,9 @@ class TMDBClient:
             {
                 "season_number": s.get("season_number"),
                 "episode_count": s.get("episode_count", 0),
+                "overview": s.get("overview") or "",
+                "year": (s.get("air_date") or "")[:4],
+                "rating": s.get("vote_average") or 0,
             }
             for s in series.get("seasons", [])
             if s.get("season_number") is not None
@@ -167,12 +170,22 @@ class TMDBClient:
             "status": series.get("status", ""),
             "network": networks[0]["name"] if networks else "",
             "year": year,
+            "genres": [g["name"] for g in series.get("genres") or [] if g.get("name")],
+            "rating": series.get("vote_average") or 0,
+            "votes": series.get("vote_count") or 0,
             "_seasons": seasons,
             "language": self._language,
         }
 
     async def async_get_episodes(self, series_id: str) -> list[dict[str, Any]]:
         """Holt alle Episoden einer Serie (eine Anfrage pro Staffel)."""
+        _, episodes = await self.async_get_series_with_episodes(series_id)
+        return episodes
+
+    async def async_get_series_with_episodes(
+        self, series_id: str
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """Holt Serien-Infos und alle Episoden mit einer einzigen /tv-Anfrage."""
         series = await self.async_get_series(series_id)
         episodes: list[dict[str, Any]] = []
         for season in series.get("_seasons", []):
@@ -194,11 +207,14 @@ class TMDBClient:
                         "episode_number": ep.get("episode_number", 0),
                         "name": ep.get("name") or f"Episode {ep.get('episode_number', '?')}",
                         "aired": ep.get("air_date") or "",
+                        "rating": ep.get("vote_average") or 0,
+                        "votes": ep.get("vote_count") or 0,
+                        "runtime": ep.get("runtime") or 0,
                         "overview": ep.get("overview") or "",
                         "image": _image_url(ep.get("still_path"), TMDB_STILL_SIZE),
                     }
                 )
-        return episodes
+        return series, episodes
 
     async def async_get_watch_providers(self, series_id: str, region: str) -> dict[str, Any]:
         """Holt die Streaming-Verfügbarkeit einer Serie für eine Region.

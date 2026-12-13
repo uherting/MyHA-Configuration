@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant, callback
 
 from .auto_pause import AutoPauseError
 from .backup_health import ATTEST_KINDS, backup_health
-from .battery_care import BatteryError
+from .battery_care import BatteryError, merged_types
 from .battery_forecast import battery_forecast
 from .const import DOMAIN
 from .db_health import growth
@@ -23,6 +23,7 @@ from .exceptions import GRACE_MAX as VACATION_GRACE_MAX
 from .exceptions import KEYWORD_MAX as VACATION_KEYWORD_MAX
 from .exceptions import KINDS as EXCEPTION_KINDS
 from .exceptions import NOTE_MAX as EXCEPTION_NOTE_MAX
+from .exceptions import PATTERN_ON as EXCEPTION_PATTERN_ON
 from .exceptions import REVIEW_CHOICES as EXCEPTION_REVIEW_CHOICES
 from .exceptions import SCOPES as EXCEPTION_SCOPES
 from .exceptions import clean_rule, preview
@@ -35,7 +36,7 @@ from .inventory import InventoryScanner
 from .issues import async_sync_flapping_issue
 from .lifecycle import timeline
 from .maintenance import check_configuration, preflight_report
-from .marks import GRACE_DEFAULT, GRACE_MAX
+from .marks import GRACE_DEFAULT, GRACE_MAX, NOT_SEEN_MAX
 from .marks import KINDS as MARK_KINDS
 from .marks import OBJECT_TYPES as MARK_TYPES
 from .notes import NoteError
@@ -148,7 +149,11 @@ def websocket_set_policy(
 
 @websocket_api.require_admin
 @websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/set_policy_limit", vol.Required("limit"): int}
+    {
+        vol.Required("type"): f"{DOMAIN}/set_policy_limit",
+        vol.Required("limit"): int,
+        vol.Optional("rule", default="state_rate"): str,
+    }
 )
 @callback
 @with_scanner
@@ -158,13 +163,13 @@ def websocket_set_policy_limit(
     msg: dict[str, Any],
     scanner: InventoryScanner,
 ) -> None:
-    """Set the daily limit of the state-changes rule. Only Housekeeper's own setting changes."""
+    """Set the limit of a rule. Only Housekeeper's own setting changes."""
     try:
-        scanner.policies.set_limit(msg["limit"])
+        scanner.policies.set_limit(msg["limit"], msg["rule"])
     except ValueError as err:
         connection.send_error(msg["id"], "invalid_format", f"Not accepted: {err}")
         return
-    connection.send_result(msg["id"], {"limit": scanner.policies.limit})
+    connection.send_result(msg["id"], {"limit": scanner.policies.limits[msg["rule"]]})
 
 
 @websocket_api.require_admin
@@ -307,6 +312,20 @@ async def websocket_battery_trend(
     connection.send_result(msg["id"], _versioned(result))
 
 
+def _battery_types_reply(scanner: InventoryScanner) -> dict[str, Any]:
+    """The types the panel takes over as they are: those of Battery Notes must stay in."""
+    objects = (scanner.snapshot or {}).get("objects", [])
+    ids = [
+        o["object_id"]
+        for o in objects
+        if o["object_type"] == "entity" and o.get("device_class") == "battery"
+    ]
+    return {
+        "types": merged_types(objects, ids, scanner.batteries.types),
+        "custom_types": scanner.batteries.custom_types,
+    }
+
+
 @websocket_api.require_admin
 @websocket_api.websocket_command(
     {
@@ -330,12 +349,33 @@ def websocket_battery_type_set(
         connection.send_error(msg["id"], "invalid_format", f"Not accepted: {err}")
         return
     scanner.announce_changes()  # the card's shopping list follows the type
-    connection.send_result(
-        msg["id"],
-        _versioned(
-            {"types": scanner.batteries.types, "custom_types": scanner.batteries.custom_types}
-        ),
-    )
+    connection.send_result(msg["id"], _versioned(_battery_types_reply(scanner)))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/battery_class_set",
+        vol.Required("entity_id"): str,
+        vol.Required("volt_class"): str,
+    }
+)
+@callback
+@with_scanner
+def websocket_battery_class_set(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    scanner: InventoryScanner,
+) -> None:
+    """Set the class of a battery in volts (empty = back to the guess). Only Housekeeper's list changes."""
+    try:
+        scanner.batteries.set_volt_class(msg["entity_id"], msg["volt_class"])
+    except BatteryError as err:
+        connection.send_error(msg["id"], "invalid_format", f"Not accepted: {err}")
+        return
+    scanner.announce_changes()  # the card follows the new limit
+    connection.send_result(msg["id"], _versioned({"volt_classes": scanner.batteries.volt_classes}))
 
 
 @websocket_api.require_admin
@@ -362,12 +402,7 @@ def websocket_battery_custom_type(
         connection.send_error(msg["id"], "invalid_format", f"Not accepted: {err}")
         return
     scanner.announce_changes()  # a renamed type changes the types of the batteries that use it
-    connection.send_result(
-        msg["id"],
-        _versioned(
-            {"types": scanner.batteries.types, "custom_types": scanner.batteries.custom_types}
-        ),
-    )
+    connection.send_result(msg["id"], _versioned(_battery_types_reply(scanner)))
 
 
 @websocket_api.require_admin
@@ -484,6 +519,8 @@ def websocket_note_set(
     scanner: InventoryScanner,
 ) -> None:
     """Save or delete an entry of the logbook. Only Housekeeper's own list changes."""
+    if panel_session_only(hass, connection, msg):
+        return
     try:
         user = connection.user.id if connection.user else None
         if msg["action"] == "save":
@@ -641,6 +678,8 @@ async def websocket_lifecycle(
             int, vol.Range(min=0, max=GRACE_MAX)
         ),
         vol.Optional("auto_clear", default=False): bool,
+        vol.Optional("restart_wait", default=False): bool,
+        vol.Optional("unseen_days"): vol.All(int, vol.Range(min=0, max=NOT_SEEN_MAX)),
     }
 )
 @callback
@@ -652,6 +691,8 @@ def websocket_mark_set(
     scanner: InventoryScanner,
 ) -> None:
     """Tell Housekeeper what to expect of an entity or device. Only its own list changes."""
+    if panel_session_only(hass, connection, msg):
+        return
     error = scanner.set_mark(
         msg["object_type"],
         msg["object_id"],
@@ -664,6 +705,8 @@ def websocket_mark_set(
         grace=msg["grace_minutes"],
         source=msg.get("source"),
         auto_clear=msg["auto_clear"],
+        restart=msg["restart_wait"],
+        unseen_days=msg.get("unseen_days"),
     )
     if error:
         connection.send_error(msg["id"], error, f"Mark not set: {error}")
@@ -675,7 +718,8 @@ def websocket_mark_set(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/set_stale_limit",
-        vol.Required("entity_id"): str,
+        vol.Exclusive("entity_id", "target"): str,
+        vol.Exclusive("entity_ids", "target"): vol.All([str], vol.Length(min=1, max=200)),
         vol.Required("hours"): vol.Any(None, vol.All(int, vol.Range(min=0, max=8760))),
     }
 )
@@ -688,7 +732,8 @@ async def websocket_set_stale_limit(
     scanner: InventoryScanner,
 ) -> None:
     """Set after how many hours without a new report one sensor counts as silent (0 = never)."""
-    error = await scanner.set_stale_limit(msg["entity_id"], msg["hours"])
+    ids = msg.get("entity_ids") or ([msg["entity_id"]] if "entity_id" in msg else [])
+    error = await scanner.set_stale_limits(ids, msg["hours"])
     if error:
         connection.send_error(msg["id"], error, f"Limit not set: {error}")
         return
@@ -796,6 +841,18 @@ async def websocket_exceptions(
         }
         return [{"id": v, "name": v} for v in sorted(v for v in values if v)]
 
+    def integrations() -> list[dict[str, str]]:
+        """Every integration an entity or a config entry belongs to, with its name where one is known."""
+        names: dict[str, str] = {}
+        for item in snapshot.get("objects", []):
+            if item["object_type"] == "config_entry" and item.get("domain"):
+                names.setdefault(item["domain"], item.get("integration_name") or item["name"] or "")
+        ids = {i["platform"] for i in entities if i.get("platform")} | set(names)
+        return [
+            {"id": i, "name": f"{names[i]} ({i})" if names.get(i) and names[i] != i else i}
+            for i in sorted(ids, key=str.casefold)
+        ]
+
     store = scanner.exceptions
     connection.send_result(
         msg["id"],
@@ -823,7 +880,7 @@ async def websocket_exceptions(
             ],
             "areas": pick("area"),
             "labels": pick("label"),
-            "integrations": distinct("platform"),
+            "integrations": integrations(),
             "domains": distinct("domain"),
             "days_max": EXCEPTION_DAYS_MAX,
         },
@@ -833,6 +890,7 @@ async def websocket_exceptions(
 _RULE_SCHEMA = {
     vol.Optional("id"): str,
     vol.Required("kind"): vol.In(EXCEPTION_KINDS),
+    vol.Optional("on"): vol.Any(None, vol.In(EXCEPTION_PATTERN_ON)),
     vol.Optional("targets", default=list): [str],
     vol.Optional("action", default="hide"): vol.In(EXCEPTION_ACTIONS),
     vol.Optional("days"): vol.Any(None, vol.All(int, vol.Range(min=1, max=EXCEPTION_DAYS_MAX))),
@@ -841,6 +899,7 @@ _RULE_SCHEMA = {
     vol.Optional("note", default=""): vol.All(str, vol.Length(max=EXCEPTION_NOTE_MAX)),
     vol.Optional("review_days", default=0): vol.In((0, *EXCEPTION_REVIEW_CHOICES)),
     vol.Optional("review_at"): vol.Any(None, str),
+    vol.Optional("only"): vol.Any(None, "unknown"),
 }
 
 
@@ -917,6 +976,8 @@ def websocket_exceptions_set(
     scanner: InventoryScanner,
 ) -> None:
     """Replace the exception rules. Only Housekeeper's own list changes."""
+    if panel_session_only(hass, connection, msg):
+        return
     error = scanner.set_exceptions(msg["rules"])
     if error:
         connection.send_error(msg["id"], error, f"Rules not saved: {error}")
@@ -942,6 +1003,8 @@ def websocket_mark_clear(
     scanner: InventoryScanner,
 ) -> None:
     """Take a mark away again."""
+    if panel_session_only(hass, connection, msg):
+        return
     scanner.clear_mark(
         msg["object_type"],
         msg["object_id"],
@@ -1088,6 +1151,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_notify_set)
     websocket_api.async_register_command(hass, websocket_battery_type_set)
     websocket_api.async_register_command(hass, websocket_battery_custom_type)
+    websocket_api.async_register_command(hass, websocket_battery_class_set)
     websocket_api.async_register_command(hass, websocket_battery_kind_set)
     websocket_api.async_register_command(hass, websocket_battery_replaced)
     websocket_api.async_register_command(hass, websocket_lifecycle)
