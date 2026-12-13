@@ -1,5 +1,8 @@
 # this script starts the local standalone ESPHome dashboard
 
+echo "Please use the script 'espdash' instead. This script is deprecated and will be removed in future versions."
+exit 0
+
 BNAME=$(basename $0 .sh)
 DNAME=$(dirname $0)
 if [ "$DNAME" == "." ];then
@@ -25,4 +28,7 @@ else
 fi
 
 # create a container and start it. if the container is stopped it will be removed (--rm)
-sudo docker run --rm --net=host -v "${BUILD_DIR_FOR_DOCKER}":/config ${ADDITIONAL_USB} -it esphome/esphome
+sudo docker run --rm --net=host \
+  -v "${BUILD_DIR_FOR_DOCKER}":/config \
+  ${ADDITIONAL_USB} \
+  -it esphome/esphome

@@ -21,8 +21,8 @@
         then:
           # - logger.log: "ESPHome: within script tb_03_click_dbl action."
 
-          - switch.toggle: _SSR01
-
+          # - switch.toggle: _SSR01
+          - lambda: "id(${ssr01_id}).turn_on();"
 ####################################################################
 # EOF
 ####################################################################

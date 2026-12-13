@@ -6,11 +6,11 @@
   - id: ssr_script_pir_01
     mode: restart
     then:
-      # - logger.log: "Turning SSR01 on anyway automation."
+      # ESP_LOGD("binary_sensor", "l2kitchen01: PIR #01 detected motion, switching SSR01 on.");
       - switch.turn_on: ${ssr01_id}
       - delay: !secret DELAY_02MIN
       - switch.turn_off: ${ssr01_id}
-      # - logger.log: "Turning SSR01 off anyway automation."
+      # ESP_LOGD("binary_sensor", "l2kitchen01: switching SSR01 off.");
 
 ####################################################################
 # EOF
