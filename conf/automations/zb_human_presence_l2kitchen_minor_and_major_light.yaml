@@ -49,6 +49,7 @@
           then:
             - action: switch.turn_on
               entity_id: switch.l2storage01_l2_kitchen01_ssr_09
+
 # ############################################################
 # L2 Kitchen minor/major off after there is no motion for x minutes
 # ############################################################
