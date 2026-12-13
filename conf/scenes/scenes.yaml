@@ -16,3 +16,4 @@
     switch.zb_plug_l2_kitchen_microwave: "off"
     switch.zb_plug_l2_kitchen_kettle: "off"
     switch.zb_plug_l2_kitchen_coffeemachine: "off"
+    light.wled_corridor: "off"
