@@ -23,9 +23,15 @@
   condition: []
   # --------------------- ACTIONS ---------------------
   action:
-    # ------------------- zb_plug_l2_lounge_light_corner on -------------------
+    # ------------------- WLED on -------------------
     - action: light.turn_on
       entity_id: light.wled_corridor
+    - if:
+        - condition: state
+          entity_id: input_boolean.light_l2_corridor_major_light_on_with_presence_any_time
+          state: "on"
+      then:
+        - delay: 1s
 
 # ############################################################
 # WLED L2Corridor off after there is no motion for x minutes
@@ -43,9 +49,15 @@
         minutes: 1
   # --------------------- ACTIONS ---------------------
   action:
-    # --------------------- SSR OFF ---------------------
+    # --------------------- WLED OFF ---------------------
     - action: light.turn_off
       entity_id: light.wled_corridor
+    - if:
+        - condition: state
+          entity_id: input_boolean.light_l2_corridor_major_light_on_with_presence_any_time
+          state: "on"
+      then:
+        - delay: 1s
 # ############################################################
 #  END OF FILE
 # ############################################################
