@@ -8,19 +8,27 @@
     mode: restart
     then:
       # ESP_LOGD("binary_sensor", "l2kitchen01: PIR #01 detected motion, switching SSR01 on.");
+
       # SSR_01 (kitchen minor light)
       - switch.turn_on: ${ssr01_id}
+
       # SSR_09 (kitchen main light, which is connected to l2storage01
-      - homeassistant.action:
-          action: switch.turn_on
-          data:
-            entity_id: "switch.l2storage01_l2_kitchen01_ssr_09"
+      # - homeassistant.action:
+      #     action: switch.turn_on
+      #     data:
+      #       entity_id: "switch.l2storage01_l2_kitchen01_ssr_09"
+
+      # the light will stay on for x minutes, then it will be turned off
       - delay: !secret DELAY_02MIN
+
+      # SSR_01 (kitchen minor light)
       - switch.turn_off: ${ssr01_id}
-      - homeassistant.action:
-          action: switch.turn_off
-          data:
-            entity_id: "switch.l2storage01_l2_kitchen01_ssr_09"
+
+      # SSR_09 (kitchen main light, which is connected to l2storage01
+      # - homeassistant.action:
+      #     action: switch.turn_off
+      #     data:
+      #       entity_id: "switch.l2storage01_l2_kitchen01_ssr_09"
       # ESP_LOGD("binary_sensor", "l2kitchen01: switching SSR01 off.");
 
 ####################################################################
