@@ -26,6 +26,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .api import TMDBError
+from .util import title_sort_key
 from .const import (
     CONF_PERSON_IDS,
     DOMAIN,
@@ -61,7 +62,7 @@ def build_export(store) -> dict[str, Any]:
                 "persons": list(movie.get("persons", [])),
             }
         )
-    movie_list.sort(key=lambda m: (m["title"] or "").casefold())
+    movie_list.sort(key=lambda m: title_sort_key(m["title"]))
     return {
         "format": EXPORT_FORMAT,
         "version": EXPORT_VERSION,

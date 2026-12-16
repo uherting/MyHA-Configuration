@@ -2,7 +2,7 @@
 // integration, with their image, link and buttons. Data comes from the integration's
 // WebSocket commands (notification_history/list and /subscribe), not from an entity.
 
-const CARD_VERSION = "0.7.0";
+const CARD_VERSION = "0.8.0";
 
 const I18N = {
   en: {
@@ -245,6 +245,8 @@ class NotificationHistoryCard extends HTMLElement {
       this._error = null;
       this._items = beforeId ? [...(this._items || []), ...res.notifications] : res.notifications;
       this._more = res.more;
+      // Buttons of older notifications are refused by the server (option action_hours): not shown.
+      this._actionMaxAge = typeof res.action_max_age === "number" ? res.action_max_age : null;
     } catch (e) {
       this._error = e;
     }
@@ -419,9 +421,13 @@ class NotificationHistoryCard extends HTMLElement {
     for (const a of n.actions || []) {
       if (a.action === "REPLY") continue;
       if (a.action === "URI" && a.uri) add({ url: this._local(a.uri), label: a.title, icon: "mdi:open-in-new" });
-      else if (a.action !== "URI") add({ action: a.action, label: a.title, icon: "mdi:gesture-tap-button", record: n.id });
+      else if (a.action !== "URI" && !this._actionExpired(n)) add({ action: a.action, label: a.title, icon: "mdi:gesture-tap-button", record: n.id });
     }
     return out;
+  }
+
+  _actionExpired(n) {
+    return this._actionMaxAge != null && Date.now() / 1000 - (Number(n.ts) || 0) > this._actionMaxAge;
   }
 
   _targetName(n) {

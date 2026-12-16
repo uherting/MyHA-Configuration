@@ -20,6 +20,7 @@ from homeassistant.helpers.start import async_at_started
 
 from .backfill import async_fetch_past
 from .const import (
+    DEFAULT_ACTION_HOURS,
     DELETED_GRACE,
     EVENT_ACTION,
     EVENT_CLEARED,
@@ -51,12 +52,14 @@ class HistoryManager:
         targets: list[str],
         logbook: bool,
         persistent: bool = False,
+        action_hours: int = DEFAULT_ACTION_HOURS,
     ) -> None:
         self.hass = hass
         self.store = store
         self.targets = set(targets)  # empty: every target that is not excluded
         self.logbook = logbook
         self.persistent = persistent
+        self.action_hours = action_hours
         self._unsubs: list[Callable[[], None]] = []
         self._purge_later: Callable[[], None] | None = None
 

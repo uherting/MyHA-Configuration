@@ -9,9 +9,13 @@ CONF_MAX_COUNT = "max_count"
 CONF_LOGBOOK = "logbook"
 CONF_PERSISTENT = "persistent"
 CONF_DELETED_DAYS = "deleted_days"
+CONF_ACTION_HOURS = "action_hours"
 
 DEFAULT_MAX_DAYS = 90
 DEFAULT_MAX_COUNT = 500
+# A notification's buttons can be run from the history for this many hours after it was sent
+# (0: never). An old "Open the gate?" must not stay one tap away for months.
+DEFAULT_ACTION_HOURS = 24
 
 # A deleted notification is never removed for good less than this many seconds after
 # it was deleted, even with deleted_days = 0: time for Undo, or to restore a wrong tap.

@@ -24,6 +24,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .api import TMDBError
+from .util import title_sort_key
 from .const import (
     CONF_PERSON_IDS,
     CONF_PROVIDER_IDS,
@@ -304,7 +305,7 @@ async def ws_list_tracked(hass: HomeAssistant, connection: websocket_api.ActiveC
                 "available_on": _available_on(movie, provider_ids),
             }
         )
-    movies.sort(key=lambda m: (m["title"] or "").lower())
+    movies.sort(key=lambda m: title_sort_key(m["title"]))
     connection.send_result(msg["id"], {"movies": movies})
 
 

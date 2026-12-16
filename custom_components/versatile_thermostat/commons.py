@@ -4,16 +4,17 @@
 
 import logging
 import math
+from collections.abc import Mapping
 from typing import Any
 from vtherm_api.log_collector import get_vtherm_logger
-import warnings
 
 from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.template import is_template_string
+from homeassistant.helpers.typing import UNDEFINED
 
-from .const import ServiceConfigurationError, DOMAIN
+from .const import ServiceConfigurationError, DOMAIN, DEFAULT_STEP_TEMPERATURE
 
 _LOGGER = get_vtherm_logger(__name__)
 
@@ -21,6 +22,38 @@ _LOGGER = get_vtherm_logger(__name__)
 def is_finite_number(value: Any) -> bool:
     """True for a finite int or float (a bool is not a number here)"""
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def read_device_model(device_info: Any) -> Any:
+    """Return the model declared by a device info, whatever shape it has.
+
+    ``Entity.device_info`` is a ``DeviceInfo`` for most integrations but is
+    still a plain mapping for some of them, and a ``ChildDeviceInfo``, which
+    has no model field at all, for a sub device. Reading the model as an
+    attribute only works for the first shape, so the shapes are told apart
+    here once instead of at each call site. ``Any`` because a plain mapping
+    holds whatever its integration put in it.
+    """
+    if device_info is None:
+        return None
+    model = device_info.get("model") if isinstance(device_info, Mapping) else getattr(device_info, "model", None)
+    return None if model is UNDEFINED else model
+
+
+def sanitize_temperature_step(value: Any) -> float:
+    """Return a usable temperature step.
+
+    A step that is not a strictly positive number cannot be used by the
+    temperature entities (a zero step makes the frontend compute NaN values)
+    so stored configurations holding one fall back to the default step.
+    A value stored as a numeric string is accepted, like the configuration
+    forms do when they coerce the user input.
+    """
+    try:
+        step = float(value)
+    except (TypeError, ValueError):
+        return DEFAULT_STEP_TEMPERATURE
+    return step if math.isfinite(step) and step > 0 else DEFAULT_STEP_TEMPERATURE
 
 
 def round_to_nearest(n: float, x: float) -> float:
@@ -150,23 +183,6 @@ def check_and_extract_service_configuration(service_config) -> dict:
         "check_and_extract_service_configuration(%s) gives '%s'", service_config, ret
     )
     return ret
-
-
-def deprecated(message):
-    """A decorator to indicate that the method/attribut is deprecated"""
-
-    def decorator(func):
-        def wrapper(*args, **kwargs):
-            warnings.warn(
-                f"{func.__name__} is deprecated: {message}",
-                DeprecationWarning,
-                stacklevel=2,
-            )
-            return func(*args, **kwargs)
-
-        return wrapper
-
-    return decorator
 
 
 def write_event_log(logger: logging.Logger, vtherm: "BaseThermostat", message: str):

@@ -56,7 +56,7 @@ from homeassistant.const import (
 )
 
 from .const import *  # pylint: disable=wildcard-import, unused-wildcard-import
-from .commons import write_event_log
+from .commons import write_event_log, sanitize_temperature_step
 from .commons_type import ConfigData
 
 from .config_schema import *  # pylint: disable=wildcard-import, unused-wildcard-import
@@ -126,8 +126,6 @@ class BaseThermostat(ClimateEntity, RestoreEntity, Generic[T]):
 
         super().__init__()
 
-        # To remove some silly warning event if code is fixed
-        self._enable_turn_on_off_backwards_compatibility = False
         self._is_removed = False
         self._is_startup_done = False
 
@@ -390,6 +388,10 @@ class BaseThermostat(ClimateEntity, RestoreEntity, Generic[T]):
         self._attr_max_temp = float(entry_infos.get(CONF_TEMP_MAX, 0.0))
         self._attr_min_temp = float(entry_infos.get(CONF_TEMP_MIN, 0.0))
         if (step := entry_infos.get(CONF_STEP_TEMPERATURE)) is not None:
+            # A stored step of 0 (accepted by past versions) makes the frontend
+            # compute NaN when it rounds a value, so it is clamped back to a
+            # usable step instead of being exposed as is.
+            step = sanitize_temperature_step(step)
             self._attr_target_temperature_step = step
             if self._unit == UnitOfTemperature.FAHRENHEIT:
                 if step % 1 == 0:
@@ -466,6 +468,19 @@ class BaseThermostat(ClimateEntity, RestoreEntity, Generic[T]):
             self,
             self.unique_id,
         )
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Let Home Assistant change the entity_id in place.
+
+        The thermostat listens only to other entities. The central boiler sensors
+        listen to the entity_id of each thermostat they count: they listen again to
+        the current entity_ids.
+        """
+        super().async_entity_id_changed(old_entity_id)
+        if self.is_used_by_central_boiler:
+            api = VersatileThermostatAPI.get_vtherm_api(self.hass)
+            self.hass.async_create_task(api.central_boiler_manager.reload_central_boiler_binary_listener())
 
     async def async_added_to_hass(self):
         """Run when entity about to be added."""
@@ -1030,8 +1045,8 @@ class BaseThermostat(ClimateEntity, RestoreEntity, Generic[T]):
         return self._ac_mode
 
     @property
-    def temperature_unit(self) -> str:
-        """Return the unit of measurement."""
+    def native_temperature_unit(self) -> str:
+        """Return the unit of measurement of the native temperatures."""
         return self._unit
 
     @property
@@ -1100,9 +1115,19 @@ class BaseThermostat(ClimateEntity, RestoreEntity, Generic[T]):
         return self._is_used_by_central_boiler
 
     @property
-    def target_temperature(self) -> float | None:
-        """Return the temperature we try to reach."""
+    def native_target_temperature(self) -> float | None:
+        """Return the temperature we try to reach, in the native unit."""
         return self._state_manager.current_state.target_temperature
+
+    @property
+    def target_temperature(self) -> float | None:
+        """Return the temperature we try to reach.
+
+        VTherm public name, part of the plugin contract declared in vtherm_api:
+        plugins read it on the runtime. It is served by the native_* member so
+        that the entity never provides a name deprecated by Home Assistant.
+        """
+        return self.native_target_temperature
 
     @property
     def regulated_target_temperature(self) -> float | None:
@@ -1200,9 +1225,19 @@ class BaseThermostat(ClimateEntity, RestoreEntity, Generic[T]):
         return len(self.device_actives)
 
     @property
-    def current_temperature(self) -> float | None:
-        """Return the sensor temperature."""
+    def native_current_temperature(self) -> float | None:
+        """Return the sensor temperature, in the native unit."""
         return self._cur_temp
+
+    @property
+    def current_temperature(self) -> float | None:
+        """Return the sensor temperature.
+
+        VTherm public name, part of the plugin contract declared in vtherm_api:
+        plugins read it on the runtime. It is served by the native_* member so
+        that the entity never provides a name deprecated by Home Assistant.
+        """
+        return self.native_current_temperature
 
     @property
     def current_outdoor_temperature(self) -> float | None:
@@ -1920,7 +1955,7 @@ class BaseThermostat(ClimateEntity, RestoreEntity, Generic[T]):
                 # Apply temperature
                 if self._state_manager.current_state.is_target_temperature_changed:
                     _LOGGER.info("%s - Applying new target temperature: %s", self, self.target_temperature)
-                    self._attr_target_temperature = self.target_temperature
+                    self._attr_native_target_temperature = self._state_manager.current_state.target_temperature
                     # Reset auto_start_stop switch delay to allow immediate restart when target temp changes
                     if self.auto_start_stop_manager:
                         self.auto_start_stop_manager.reset_switch_delay()
@@ -1946,7 +1981,7 @@ class BaseThermostat(ClimateEntity, RestoreEntity, Generic[T]):
                         await self.power_manager.set_overpowering(False)
 
                 if changed:
-                    transition_force = self._state_manager.current_state.is_hvac_mode_changed and self.is_over_climate and self.have_valve_regulation
+                    transition_force = self._state_manager.current_state.is_hvac_mode_changed and (self.is_over_valve or (self.is_over_climate and self.have_valve_regulation))
                     force = force or transition_force
                     self.recalculate(force=force)
                     self.reset_last_change_time_from_vtherm()
@@ -2287,7 +2322,7 @@ class BaseThermostat(ClimateEntity, RestoreEntity, Generic[T]):
                 "is_controlled_by_central_mode": self.is_controlled_by_central_mode,
                 "target_temperature_step": self.target_temperature_step,
                 "timezone": str(self._current_tz),
-                "temperature_unit": self.temperature_unit,
+                "temperature_unit": self.native_temperature_unit,
                 "is_used_by_central_boiler": self.is_used_by_central_boiler,
                 "max_on_percent": self._max_on_percent,
                 "have_valve_regulation": self.have_valve_regulation,
@@ -2714,13 +2749,11 @@ class BaseThermostat(ClimateEntity, RestoreEntity, Generic[T]):
     ##
     ## For testing purpose
     ##
-    # @deprecated
     def _set_now(self, now: datetime):
         """Set the now timestamp. This is only for tests purpose
         This method should be replaced by the vthermAPI equivalent"""
         VersatileThermostatAPI.get_vtherm_api(self._hass)._set_now(now)  # pylint: disable=protected-access
 
-    # @deprecated
     @property
     def now(self) -> datetime:
         """Get now. The local datetime or the overloaded _set_now date

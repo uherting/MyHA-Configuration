@@ -111,7 +111,9 @@ def ws_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg
             more = True
             break
         out.append(_public(record))
-    connection.send_result(msg["id"], {"notifications": out, "more": more})
+    connection.send_result(
+        msg["id"], {"notifications": out, "more": more, "action_max_age": manager.action_hours * 3600}
+    )
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe", **FILTERS})
@@ -180,6 +182,10 @@ def ws_run_action(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
     action = next((a for a in record.get("actions", []) if a["action"] == msg["action"]), None)
     if action is None or action["action"] in ("URI", "REPLY"):
         connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, "This button cannot be run from the history")
+        return
+    # An old notification's button (an "Open the gate?" from last month) is not run any more.
+    if time.time() - float(record.get("ts") or 0) > manager.action_hours * 3600:
+        connection.send_error(msg["id"], "expired", "This notification is too old for its buttons to be run")
         return
     event_data: dict[str, Any] = {"action": action["action"], "source": "notification_history"}
     if record.get("tag"):

@@ -10,12 +10,14 @@
           "max_count": "Keep at most (notifications)",
           "deleted_days": "Keep deleted notifications for (days)",
           "logbook": "Also write a line to the logbook",
-          "persistent": "Also record persistent notifications (the sidebar bell)"
+          "persistent": "Also record persistent notifications (the sidebar bell)",
+          "action_hours": "Buttons can be run from the history for (hours)"
         },
         "data_description": {
           "targets": "Leave empty to record every notify target, except those that write to a log or a file.",
           "persistent": "Notifications shown in the sidebar bell, from automations or integrations, from now on. Only administrators see them in the card.",
-          "deleted_days": "Counted from the deletion (✕ in the card). Empty: deleted notifications are purged like the others. 0: removed for good about 10 minutes after the deletion (time to undo or restore). Until then, “Show deleted” brings them back."
+          "deleted_days": "Counted from the deletion (✕ in the card). Empty: deleted notifications are purged like the others. 0: removed for good about 10 minutes after the deletion (time to undo or restore). Until then, “Show deleted” brings them back.",
+          "action_hours": "Buttons of a notification (actions sent back to Home Assistant, as the app would) can be run from the card for this long after it was sent. 0: never. Links are not concerned."
         }
       }
     },
@@ -33,12 +35,14 @@
           "max_count": "Keep at most (notifications)",
           "deleted_days": "Keep deleted notifications for (days)",
           "logbook": "Also write a line to the logbook",
-          "persistent": "Also record persistent notifications (the sidebar bell)"
+          "persistent": "Also record persistent notifications (the sidebar bell)",
+          "action_hours": "Buttons can be run from the history for (hours)"
         },
         "data_description": {
           "targets": "Leave empty to record every notify target, except those that write to a log or a file.",
           "persistent": "Notifications shown in the sidebar bell, from automations or integrations, from now on. Only administrators see them in the card.",
-          "deleted_days": "Counted from the deletion (✕ in the card). Empty: deleted notifications are purged like the others. 0: removed for good about 10 minutes after the deletion (time to undo or restore). Until then, “Show deleted” brings them back."
+          "deleted_days": "Counted from the deletion (✕ in the card). Empty: deleted notifications are purged like the others. 0: removed for good about 10 minutes after the deletion (time to undo or restore). Until then, “Show deleted” brings them back.",
+          "action_hours": "Buttons of a notification (actions sent back to Home Assistant, as the app would) can be run from the card for this long after it was sent. 0: never. Links are not concerned."
         }
       }
     }

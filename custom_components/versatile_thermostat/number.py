@@ -6,7 +6,7 @@ from vtherm_api.log_collector import get_vtherm_logger
 
 # from homeassistant.const import EVENT_HOMEASSISTANT_START
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant, CoreState  # , callback
+from homeassistant.core import HomeAssistant, CoreState, callback
 
 from homeassistant.components.number import (
     NumberEntity,
@@ -15,7 +15,6 @@ from homeassistant.components.number import (
     DOMAIN as NUMBER_DOMAIN,
     DEFAULT_MAX_VALUE,
     DEFAULT_MIN_VALUE,
-    DEFAULT_STEP,
 )
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.config_entries import ConfigEntry
@@ -25,6 +24,7 @@ from homeassistant.util import slugify
 
 from .vtherm_central_api import VersatileThermostatAPI
 from .base_entity import VersatileThermostatBaseEntity
+from .commons import sanitize_temperature_step
 
 from .const import (
     DOMAIN,
@@ -203,6 +203,16 @@ class ActivateBoilerThresholdNumber(
             model=DOMAIN,
         )
 
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Let Home Assistant change the entity_id in place.
+
+        The central boiler manager listens to the entity_id of this entity:
+        registering again makes it listen to the new one.
+        """
+        super().async_entity_id_changed(old_entity_id)
+        VersatileThermostatAPI.get_vtherm_api(self._hass).central_boiler_manager.register_central_boiler_activation_number_threshold(self)
+
     @overrides
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -270,6 +280,16 @@ class ActivateBoilerPowerThresholdNumber(NumberEntity, RestoreEntity):  # pylint
             model=DOMAIN,
         )
 
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Let Home Assistant change the entity_id in place.
+
+        The central boiler manager listens to the entity_id of this entity:
+        registering again makes it listen to the new one.
+        """
+        super().async_entity_id_changed(old_entity_id)
+        VersatileThermostatAPI.get_vtherm_api(self._hass).central_boiler_manager.register_central_boiler_power_activation_threshold(self)
+
     @overrides
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -333,7 +353,9 @@ class CentralConfigTemperatureNumber(
         self._attr_device_class = NumberDeviceClass.TEMPERATURE
         self._attr_native_unit_of_measurement = hass.config.units.temperature_unit
 
-        self._attr_native_step = entry_infos.get(CONF_STEP_TEMPERATURE, 0.5)
+        self._attr_native_step = sanitize_temperature_step(
+            entry_infos.get(CONF_STEP_TEMPERATURE)
+        )
         self._attr_native_min_value = entry_infos.get(CONF_TEMP_MIN)
         self._attr_native_max_value = entry_infos.get(CONF_TEMP_MAX)
 
@@ -369,6 +391,11 @@ class CentralConfigTemperatureNumber(
             manufacturer=DEVICE_MANUFACTURER,
             model=DOMAIN,
         )
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Let Home Assistant change the entity_id in place: nothing here is keyed on it."""
+        super().async_entity_id_changed(old_entity_id)
 
     @overrides
     async def async_added_to_hass(self) -> None:
@@ -479,6 +506,11 @@ class TemperatureNumber(  # pylint: disable=abstract-method
     def icon(self) -> str | None:
         return PRESET_ICON_MAPPING[self._preset_name]
 
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Let Home Assistant change the entity_id in place: nothing here is keyed on it."""
+        super().async_entity_id_changed(old_entity_id)
+
     @overrides
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -500,7 +532,9 @@ class TemperatureNumber(  # pylint: disable=abstract-method
     @overrides
     def my_climate_is_initialized(self):
         """Called when the associated climate is initialized"""
-        self._attr_native_step = self.my_climate.target_temperature_step
+        self._attr_native_step = sanitize_temperature_step(
+            self.my_climate.target_temperature_step
+        )
         self._attr_native_min_value = self.my_climate.min_temp
         self._attr_native_max_value = self.my_climate.max_temp
         return
@@ -547,7 +581,7 @@ class TemperatureNumber(  # pylint: disable=abstract-method
         """The unit of measurement"""
         if not self.my_climate:
             return self.hass.config.units.temperature_unit
-        return self.my_climate.temperature_unit
+        return self.my_climate.native_temperature_unit
 
     def init_min_max_step(self, entry_infos=None):
         """Initialize min, max and step value from config or from central config"""
@@ -555,15 +589,17 @@ class TemperatureNumber(  # pylint: disable=abstract-method
             vthermapi: VersatileThermostatAPI = VersatileThermostatAPI.get_vtherm_api()
             central_config = vthermapi.find_central_configuration()
             if central_config:
-                self._attr_native_step = central_config.data.get(CONF_STEP_TEMPERATURE)
+                self._attr_native_step = sanitize_temperature_step(
+                    central_config.data.get(CONF_STEP_TEMPERATURE)
+                )
                 self._attr_native_min_value = central_config.data.get(CONF_TEMP_MIN)
                 self._attr_native_max_value = central_config.data.get(CONF_TEMP_MAX)
 
                 return
 
         if entry_infos:
-            self._attr_native_step = entry_infos.get(
-                CONF_STEP_TEMPERATURE, DEFAULT_STEP
+            self._attr_native_step = sanitize_temperature_step(
+                entry_infos.get(CONF_STEP_TEMPERATURE)
             )
             self._attr_native_min_value = entry_infos.get(
                 CONF_TEMP_MIN, DEFAULT_MIN_VALUE

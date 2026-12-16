@@ -95,6 +95,7 @@ const TRANSLATIONS = {
     loading_movie: "Lade Film …",
     mark_unwatched: "Als ungesehen markieren",
     mark_watched: "Als gesehen markieren",
+    watched_badge: "Gesehen",
     unarchive: "Aus Archiv zurückholen",
     archive: "Ins Archiv verschieben",
     remove: "Aus Watchlist entfernen",
@@ -184,6 +185,7 @@ const TRANSLATIONS = {
     loading_movie: "Loading movie …",
     mark_unwatched: "Mark as unwatched",
     mark_watched: "Mark as watched",
+    watched_badge: "Watched",
     unarchive: "Restore from archive",
     archive: "Move to archive",
     remove: "Remove from watchlist",
@@ -273,6 +275,7 @@ const TRANSLATIONS = {
     loading_movie: "Chargement du film …",
     mark_unwatched: "Marquer comme non vu",
     mark_watched: "Marquer comme vu",
+    watched_badge: "Vu",
     unarchive: "Sortir de l'archive",
     archive: "Archiver",
     remove: "Retirer des favoris",
@@ -712,6 +715,25 @@ const STYLES = `
     white-space: nowrap;
     background: rgba(79, 178, 134, 0.18);
     color: var(--tmdb-watched);
+  }
+
+  .badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .watched-badge {
+    display: inline-block;
+    align-self: flex-start;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--tmdb-text-muted);
   }
 
   .available-badge {
@@ -1328,11 +1350,8 @@ class HaMoviesDbCard extends HTMLElement {
       }, 700);
       this._successTimeout = setTimeout(() => {
         this._successMessage = null;
-        if (source === "search" && !fromPreview) {
-          clearTimeout(this._searchDebounce);
-          this._searchQuery = "";
-          this._searchResults = null;
-        }
+        // Die Suche bleibt stehen, damit mehrere Treffer nacheinander
+        // hinzugefügt werden können (#6).
         this._render();
       }, 1000);
     } catch (err) {
@@ -1779,12 +1798,26 @@ class HaMoviesDbCard extends HTMLElement {
       info.appendChild(title);
 
       const tileRating = this._ratingText(m.rating, m.votes);
+      // Jahr/Bewertung und der Gesehen-Haken stehen in einer Zeile (#7).
+      const badges = this._el("div", "badge-row");
       if (m.release_year || tileRating) {
         const badge = this._el("div", "status-badge");
         badge.textContent = [m.release_year, tileRating].filter(Boolean).join(" · ");
         if (tileRating) badge.title = this._t("rating_tooltip", { votes: m.votes });
-        info.appendChild(badge);
+        badges.appendChild(badge);
       }
+
+      // Gesehen und archiviert sind getrennte Zustände: nur ein Haken,
+      // damit er auch in schmalen Kacheln in die Zeile passt.
+      if (m.watched_at) {
+        const seen = this._el("div", "watched-badge");
+        seen.textContent = "✓";
+        seen.title = this._t("watched_badge");
+        seen.setAttribute("role", "img");
+        seen.setAttribute("aria-label", this._t("watched_badge"));
+        badges.appendChild(seen);
+      }
+      if (badges.childElementCount) info.appendChild(badges);
 
       if (m.available_on && m.available_on.length) {
         const avail = this._el("div", "available-badge");

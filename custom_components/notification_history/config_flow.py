@@ -10,12 +10,14 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
 from .const import (
+    CONF_ACTION_HOURS,
     CONF_DELETED_DAYS,
     CONF_LOGBOOK,
     CONF_MAX_COUNT,
     CONF_MAX_DAYS,
     CONF_PERSISTENT,
     CONF_TARGETS,
+    DEFAULT_ACTION_HOURS,
     DEFAULT_MAX_COUNT,
     DEFAULT_MAX_DAYS,
     DOMAIN,
@@ -50,6 +52,11 @@ def _schema(hass: HomeAssistant, current: dict[str, Any]) -> vol.Schema:
             ): selector.NumberSelector(
                 selector.NumberSelectorConfig(min=0, max=3650, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="d")
             ),
+            vol.Required(
+                CONF_ACTION_HOURS, default=current.get(CONF_ACTION_HOURS, DEFAULT_ACTION_HOURS)
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=0, max=8760, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="h")
+            ),
             vol.Required(CONF_LOGBOOK, default=current.get(CONF_LOGBOOK, False)): selector.BooleanSelector(),
             vol.Required(CONF_PERSISTENT, default=current.get(CONF_PERSISTENT, False)): selector.BooleanSelector(),
         }
@@ -63,6 +70,7 @@ def _clean(user_input: dict[str, Any]) -> dict[str, Any]:
         CONF_MAX_COUNT: int(user_input[CONF_MAX_COUNT]),
         CONF_LOGBOOK: bool(user_input[CONF_LOGBOOK]),
         CONF_PERSISTENT: bool(user_input.get(CONF_PERSISTENT, False)),
+        CONF_ACTION_HOURS: int(user_input.get(CONF_ACTION_HOURS, DEFAULT_ACTION_HOURS)),
     }
     if user_input.get(CONF_DELETED_DAYS) not in (None, ""):
         options[CONF_DELETED_DAYS] = int(user_input[CONF_DELETED_DAYS])

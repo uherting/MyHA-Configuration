@@ -70,6 +70,8 @@ class ThermostatOverClimate(BaseThermostat[UnderlyingClimate]):
         self._auto_regulation_dtemp: float | None = None
         self._auto_regulation_period_min: int | None = None
         self._last_regulation_change: datetime | None = None
+        # True after a regulation calculated (not sent) while auto-stopped: the next send is forced
+        self._regulated_while_stopped: bool = False
         # The fan mode configured in configEntry
         self._auto_fan_mode: str | None = None
         # The current fan mode (could be change by service call)
@@ -216,13 +218,17 @@ class ThermostatOverClimate(BaseThermostat[UnderlyingClimate]):
 
         self.stop_recalculate_later()
 
+        # When the auto-start/stop owner stopped the VTherm and asks to keep regulating,
+        # the regulation is calculated but not sent, so that the restart uses an up-to-date target
+        compute_only = False
         if self.vtherm_hvac_mode == VThermHvacMode_OFF:
-            _LOGGER.debug(
-                "%s - don't send regulated temperature cause VTherm is off ", self
-            )
-            # In this case, reset the timer of last regulation change to avoid time delta too high
-            self._last_regulation_change = self.now
-            return
+            if not self.keeps_regulating_when_stopped:
+                _LOGGER.debug("%s - don't send regulated temperature cause VTherm is off ", self)
+                # In this case, reset the timer of last regulation change to avoid time delta too high
+                self._last_regulation_change = self.now
+                return
+            compute_only = True
+            self._regulated_while_stopped = True
 
         if self.target_temperature is None:
             _LOGGER.warning(
@@ -232,7 +238,7 @@ class ThermostatOverClimate(BaseThermostat[UnderlyingClimate]):
             )
             return
 
-        if self.vtherm_hvac_mode not in (VThermHvacMode_HEAT, VThermHvacMode_COOL):
+        if not compute_only and self.vtherm_hvac_mode not in (VThermHvacMode_HEAT, VThermHvacMode_COOL):
             _LOGGER.debug(
                 "%s - auto-regulation is disabled cause VTherm hvac_mode is %s (not heat nor cool). Sending the raw target temperature",
                 self,
@@ -258,6 +264,12 @@ class ThermostatOverClimate(BaseThermostat[UnderlyingClimate]):
             # Reset the timer of last regulation change to avoid time delta too high
             self._last_regulation_change = self.now
             return
+
+        if not compute_only and self._regulated_while_stopped:
+            # First regulated send after a stop which kept regulating: send the up-to-date target at once,
+            # without waiting for the regulation period (the last calculation reset its timer)
+            self._regulated_while_stopped = False
+            force = True
 
         _LOGGER.info(
             "%s - Calling ThermostatClimate._send_regulated_temperature force=%s",
@@ -296,7 +308,8 @@ class ThermostatOverClimate(BaseThermostat[UnderlyingClimate]):
         else:
             new_regulated_temp = self.target_temperature
 
-        if self._setpoint_modifiers:
+        # Setpoint modifiers may keep state about what was sent: they only see values which are sent
+        if self._setpoint_modifiers and not compute_only:
             new_regulated_temp = self._adjust_regulated_temperature(new_regulated_temp, regulation_step, _command_cause)
 
         _LOGGER.info(
@@ -323,6 +336,15 @@ class ThermostatOverClimate(BaseThermostat[UnderlyingClimate]):
                 offset_temp = device_temp - self.current_temperature
 
             target_temp = under.clamp_sent_value(round_to_nearest(new_regulated_temp + offset_temp, regulation_step))
+
+            if compute_only:
+                _LOGGER.debug(
+                    "%s - VTherm is stopped but keeps regulating. The target %.2f is not sent to %s",
+                    self,
+                    target_temp,
+                    under.entity_id,
+                )
+                continue
 
             if not force and target_temp == under.last_sent_temperature:
                 continue
@@ -641,6 +663,11 @@ class ThermostatOverClimate(BaseThermostat[UnderlyingClimate]):
             self._auto_activated_fan_mode,
             self._auto_deactivated_fan_mode,
         )
+
+    @callback
+    def async_entity_id_changed(self, old_entity_id: str) -> None:
+        """Let Home Assistant change the entity_id in place: nothing here is keyed on it."""
+        super().async_entity_id_changed(old_entity_id)
 
     @overrides
     async def async_added_to_hass(self):
@@ -1046,6 +1073,27 @@ class ThermostatOverClimate(BaseThermostat[UnderlyingClimate]):
         return self._regulated_target_temp
 
     @property
+    def keeps_regulating_when_stopped(self) -> bool:
+        """True when the VTherm is off because of auto-start/stop and the owner of
+        the auto-start/stop decision asks to keep the regulation calculated (not sent).
+
+        The owner (the core manager or a plugin registered under the stable name
+        ``auto_start_stop``) opts in with a ``keep_regulating_when_stopped`` attribute
+        which is True. A missing attribute means False.
+
+        Only an ``off`` stop mode keeps regulating. With a ``fan_only`` or ``dry`` stop
+        mode the device stays active and receives the raw target, as before.
+        Setpoint modifiers are not called while regulating stopped (nothing is sent),
+        and the first regulated send after the restart is forced. The PI integral keeps
+        following the room while stopped (bounded by its threshold as usual): opting in
+        accepts that the restart setpoint reflects the drift during the stop.
+        """
+        if self.vtherm_hvac_mode != VThermHvacMode_OFF or self.hvac_off_reason != HVAC_OFF_REASON_AUTO_START_STOP:
+            return False
+        manager = self.auto_start_stop_manager
+        return manager is not None and getattr(manager, "keep_regulating_when_stopped", False) is True
+
+    @property
     def underlying_fan_modes(self) -> list[str] | None:
         """Return the fan modes exposed by the underlying climate(s)."""
         return self.fan_modes
@@ -1147,8 +1195,8 @@ class ThermostatOverClimate(BaseThermostat[UnderlyingClimate]):
         return None
 
     @property
-    def temperature_unit(self) -> str:
-        """Return the unit of measurement."""
+    def native_temperature_unit(self) -> str:
+        """Return the unit of measurement of the native temperatures."""
         return self.hass.config.units.temperature_unit
 
     @property
@@ -1160,10 +1208,10 @@ class ThermostatOverClimate(BaseThermostat[UnderlyingClimate]):
         return self._support_flags
 
     @property
-    def target_temperature_high(self) -> float | None:
+    def native_target_temperature_high(self) -> float | None:
         """Return the highbound target temperature we try to reach.
 
-        Requires ClimateEntityFeature.TARGET_TEMPERATURE_RANGE.
+        In the native unit. Requires ClimateEntityFeature.TARGET_TEMPERATURE_RANGE.
         """
         if self.underlying_entity(0):
             return self.underlying_entity(0).target_temperature_high
@@ -1171,10 +1219,10 @@ class ThermostatOverClimate(BaseThermostat[UnderlyingClimate]):
         return None
 
     @property
-    def target_temperature_low(self) -> float | None:
+    def native_target_temperature_low(self) -> float | None:
         """Return the lowbound target temperature we try to reach.
 
-        Requires ClimateEntityFeature.TARGET_TEMPERATURE_RANGE.
+        In the native unit. Requires ClimateEntityFeature.TARGET_TEMPERATURE_RANGE.
         """
         if self.underlying_entity(0):
             return self.underlying_entity(0).target_temperature_low

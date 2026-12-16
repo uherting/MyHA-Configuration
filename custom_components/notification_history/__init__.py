@@ -11,12 +11,14 @@ from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
+    CONF_ACTION_HOURS,
     CONF_DELETED_DAYS,
     CONF_LOGBOOK,
     CONF_MAX_COUNT,
     CONF_MAX_DAYS,
     CONF_PERSISTENT,
     CONF_TARGETS,
+    DEFAULT_ACTION_HOURS,
     DEFAULT_MAX_COUNT,
     DEFAULT_MAX_DAYS,
     DOMAIN,
@@ -73,6 +75,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         list(options.get(CONF_TARGETS, [])),
         bool(options.get(CONF_LOGBOOK)),
         bool(options.get(CONF_PERSISTENT)),
+        int(options.get(CONF_ACTION_HOURS, DEFAULT_ACTION_HOURS)),
     )
     hass.data[DOMAIN] = manager
     await manager.async_start()
