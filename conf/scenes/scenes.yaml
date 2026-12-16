@@ -17,3 +17,12 @@
     switch.zb_plug_l2_kitchen_kettle: "off"
     switch.zb_plug_l2_kitchen_coffeemachine: "off"
     light.wled_corridor: "off"
+    automation.wled_l2corridor_on_when_zb_humanpresence_detected: "off"
+    input_boolean.light_l2_kitchen_main_light_on_with_presence_any_time: "off"
+
+- name: "Good morning"
+  id: ""
+  icon: mdi:weather-night
+  entities:
+    automation.wled_l2corridor_on_when_zb_humanpresence_detected: "on"
+    input_boolean.light_l2_kitchen_main_light_on_with_presence_any_time: "on"
