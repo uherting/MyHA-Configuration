@@ -1,0 +1,105 @@
+add_parcel:
+  fields:
+    number:
+      required: true
+      selector:
+        text:
+    carrier:
+      default: auto
+      selector:
+        select:
+          options: ["auto", "dhl", "dpd", "gls", "hermes", "hes", "post_at", "ups", "other"]
+    name:
+      selector:
+        text:
+    owner:
+      selector:
+        text:
+    outgoing:
+      default: false
+      selector:
+        boolean:
+remove_parcel:
+  fields:
+    number:
+      required: true
+      selector:
+        text:
+rename_parcel:
+  fields:
+    number:
+      required: true
+      selector:
+        text:
+    name:
+      selector:
+        text:
+mark_delivered:
+  fields:
+    number:
+      required: true
+      selector:
+        text:
+set_tracking_number:
+  fields:
+    number:
+      required: true
+      selector:
+        text:
+    tracking_number:
+      selector:
+        text:
+    carrier:
+      default: auto
+      selector:
+        select:
+          options: ["auto", "dhl", "dpd", "gls", "hermes", "hes", "ups"]
+set_outgoing:
+  fields:
+    number:
+      required: true
+      selector:
+        text:
+    outgoing:
+      required: true
+      selector:
+        boolean:
+refresh:
+  fields:
+    number:
+      selector:
+        text:
+track_17track:
+  fields:
+    number:
+      required: true
+      selector:
+        text:
+set_gift:
+  fields:
+    number:
+      selector:
+        text:
+    open_parcels:
+      default: false
+      selector:
+        boolean:
+    gift:
+      required: true
+      selector:
+        boolean:
+    gift_for:
+      selector:
+        entity:
+          domain: person
+          multiple: true
+set_owner:
+  fields:
+    number:
+      required: true
+      selector:
+        text:
+    person:
+      required: true
+      selector:
+        text:

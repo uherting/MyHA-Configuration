@@ -1,0 +1,431 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Parcel Tracker",
+        "description": "The DHL API key is optional: without it, DHL parcels come from the DHL mails via the mail import; with it you get the live status (place, history, time window). The key is free at developer.dhl.com (API \"Shipment Tracking – Unified\") and can be added later. The postcode (optional, e.g. 10115) lets DHL return more details and GLS the tracking history.",
+        "data": {
+          "dhl_api_key": "DHL API key (optional)",
+          "country": "Country",
+          "postcode": "Postcode (optional)",
+          "keep_delivered_days": "Hide delivered parcels after (days)"
+        },
+        "data_description": {
+          "country": "Decides how many digits the postcode has and which GLS lookup is asked.",
+          "postcode": "Germany: 5 digits (e.g. 10115). Austria and Switzerland: 4 digits (e.g. 1010).",
+          "keep_delivered_days": "Counts from the delivery: 1 keeps the parcel for 24 hours. 0 shows it only on the day of delivery; it goes at midnight."
+        }
+      },
+      "reauth_confirm": {
+        "title": "DHL API key rejected",
+        "description": "Enter a valid DHL API key.",
+        "data": {"dhl_api_key": "DHL API key"}
+      }
+    },
+    "error": {
+      "invalid_key": "DHL rejected this API key.",
+      "cannot_connect": "Couldn't reach DHL. Try again later.",
+      "invalid_postcode": "Enter a 5-digit postcode.",
+      "invalid_postcode_4": "Enter a 4-digit postcode."
+    },
+    "abort": {
+      "single_instance_allowed": "Parcel Tracker is already set up.",
+      "reauth_successful": "API key updated."
+    },
+    "create_entry": {
+      "default": "Reload the page once, then add the “Paket Tracker” card to your dashboard."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Paket Tracker",
+        "menu_options": {"settings": "Settings", "persons": "Persons"}
+      },
+      "settings": {
+        "title": "Parcel Tracker options",
+        "data": {
+          "dhl_api_key": "DHL API key (optional)",
+          "dhl_api_key_remove": "Remove DHL API key",
+          "track17_api_key": "17track API key (optional)",
+          "track17_api_key_remove": "Remove 17track API key",
+          "country": "Country",
+          "postcode": "Postcode (optional)",
+          "keep_delivered_days": "Hide delivered parcels after (days)"
+        },
+        "data_description": {
+          "country": "Decides how many digits the postcode has and which GLS lookup is asked.",
+          "postcode": "Germany: 5 digits (e.g. 10115). Austria and Switzerland: 4 digits (e.g. 1010).",
+          "keep_delivered_days": "Counts from the delivery: 1 keeps the parcel for 24 hours. 0 shows it only on the day of delivery; it goes at midnight.",
+          "dhl_api_key": "Without a key, DHL parcels come from the DHL mails via the mail import; with it you get the live status. Leave empty to keep the saved key.",
+          "dhl_api_key_remove": "Tick and save to delete the saved DHL key. The tick wins, even if a new key is typed in the field above.",
+          "track17_api_key": "Free key from api.17track.net (200 numbers once). Only used when you ask for it on the card. Leave empty to keep the saved key.",
+          "track17_api_key_remove": "Tick and save to delete the saved 17track key. The tick wins, even if a new key is typed in the field above."
+        },
+        "sections": {
+          "privacy": {
+            "name": "Privacy",
+            "description": "What is read from the parcel mails and how a parcel is named. Applies to every mail, also without the IMAP mail import.",
+            "data": {
+              "hide_names": "Hide names",
+              "read_otp": "Read delivery codes (one-time passwords)",
+              "plain_names": "Take sender names from DHL mails without the check"
+            },
+            "data_description": {
+              "hide_names": "Parcels are only named after the carrier (e.g. “DHL-Paket”, “Amazon-Bestellung”) – on the card, in the calendar, in the sensors and in the notifications. For gifts on a shared dashboard. A name you typed in yourself stays visible; the stored names are not changed.",
+              "read_otp": "The card shows a code only after a tap and a confirmation. It never goes into the history.",
+              "plain_names": "A DHL subject “Ihre … Sendung …” names the parcel after the name in it, also for a small shop or a private person. Names of private people can then show up on the card, in the calendar, in the sensors and in the notifications. Off by default. “Hide names” still wins: it shows only the carrier name."
+            }
+          },
+          "mail": {
+            "name": "Mail import (optional)",
+            "description": "Reads parcel mails from a dedicated mailbox via IMAP. Only enter a mailbox that receives nothing but parcel mails – never your main mailbox.",
+            "data": {
+              "mail_enabled": "Mail import enabled",
+              "imap_host": "IMAP server",
+              "imap_port": "Port",
+              "imap_security": "Connection",
+              "imap_user": "Username",
+              "imap_password": "Password",
+              "imap_folder": "Folder",
+              "move_processed": "Move processed mails to folders",
+              "delete_processed_days": "Delete recognised mails after (days)",
+              "mail_interval": "Check mailbox every (minutes)"
+            },
+            "data_description": {
+              "mail_enabled": "Switching it off removes the saved username and password.",
+              "imap_port": "Usual ports: 993 encrypted, 143 unencrypted. Choosing another connection does not change the port.",
+              "imap_security": "\"Encrypted (TLS, default)\" fits every mail provider. The other two are only for a mail server in your own network, e.g. a self-hosted server with a self-signed certificate: with a provider on the internet the password could be read or the server impersonated.",
+              "imap_user": "Leave empty to keep the saved username.",
+              "imap_password": "Leave empty to keep the saved password.",
+              "imap_folder": "The folder of the mailbox that is read – only this one. Keep \"INBOX\" for a dedicated parcel mailbox. A folder of your main mailbox works too, but then Home Assistant knows the password of that whole mailbox. Leave empty to keep the stored folder.",
+              "move_processed": "Folders Paket-Tracker-Verarbeitet and Paket-Tracker-Nicht-erkannt.",
+              "delete_processed_days": "Permanently deletes mails in the folder Paket-Tracker-Verarbeitet once they are this many days old (arrival date), at most once a day. Only this folder, never the folder read and never Paket-Tracker-Nicht-erkannt. Works only with “Move processed mails to folders”. 0 = off."
+            }
+          },
+          "ups": {
+            "name": "UPS live status (optional)",
+            "description": "Asks the official UPS Track API for UPS parcels. Create an app with the product \"Tracking\" on developer.ups.com and enter its Client ID and Secret. Without them, UPS parcels come from mails only.",
+            "data": {
+              "ups_enabled": "UPS API enabled",
+              "ups_client_id": "Client ID",
+              "ups_client_secret": "Client secret",
+              "ups_monthly_budget": "Monthly budget (UPS requests)"
+            },
+            "data_description": {
+              "ups_enabled": "Switching it off removes the saved Client ID and secret.",
+              "ups_client_id": "Leave empty to keep the saved Client ID.",
+              "ups_client_secret": "Leave empty to keep the saved secret.",
+              "ups_monthly_budget": "0–10000. When used up, UPS parcels come from mails only until the month ends. 0 switches the API off."
+            }
+          },
+          "notify": {
+            "name": "Notifications (optional)",
+            "description": "Sends a notification to the chosen targets when a parcel changes its status – no automation needed. The text only names the parcel, the carrier and the status; the delivery code, the full tracking number and addresses are never part of it.",
+            "data": {
+              "notify_enabled": "Notifications enabled",
+              "notify_targets": "Targets",
+              "notify_events": "Events"
+            },
+            "data_description": {
+              "notify_enabled": "Switches itself on with the first target. Switching it off removes the chosen targets.",
+              "notify_targets": "Notify entities (e.g. the Home Assistant app on your phone) and classic notify services such as Pushover, listed as “Dienst notify.…”. Without a target nothing is sent.",
+              "notify_events": "The events you are notified about."
+            }
+          },
+          "gift": {
+            "name": "Gift mode (optional)",
+            "description": "Who may see what is inside a gift.",
+            "data": {
+              "gift_viewers": "Who may see gifts?"
+            },
+            "data_description": {
+              "gift_viewers": "Only these people see what is inside a parcel in gift mode. Wall tablets and children's phones need a user of their own in Home Assistant."
+            }
+          }
+        }
+      },
+      "persons": {
+        "title": "Persons",
+        "description": "Pick a person to set up their addresses and notifications. Parcels whose mail names no person or several persons belong to the choice below.",
+        "data": {
+          "configured_person": "Person set up",
+          "person": "Person",
+          "default_owner": "Unclear parcels belong to",
+          "shared_addresses": "Shared addresses (belong to everyone)"
+        },
+        "data_description": {
+          "configured_person": "Change or remove a person set up here, also one no longer in Home Assistant.",
+          "person": "Set up a new person. Leave both empty to only save the fields below.",
+          "default_owner": "Everyone (as before) or one of the persons set up here.",
+          "shared_addresses": "Addresses that belong to several persons, e.g. family@… Parcels to these addresses belong to everyone."
+        }
+      },
+      "person": {
+        "title": "Person",
+        "description": "Addresses and notifications of {person}.",
+        "data": {
+          "addresses": "Addresses (one per line)",
+          "notify_targets": "Notify",
+          "remove": "Remove person"
+        },
+        "data_description": {
+          "addresses": "The person's own mail address, their forwarding address (e.g. parcels+name@…) or the sender address when forwarding by hand. To remove all addresses, remove the person.",
+          "notify_targets": "Notifications about this person's parcels only go here. Empty: to the general targets.",
+          "remove": "Removes the addresses and notifications of this person."
+        }
+      }
+    },
+    "error": {
+      "invalid_key": "DHL rejected this API key.",
+      "cannot_connect": "Couldn't reach DHL. Try again later.",
+      "invalid_postcode": "Enter a 5-digit postcode.",
+      "invalid_postcode_4": "Enter a 4-digit postcode.",
+      "imap_auth": "The mail server rejected username or password.",
+      "imap_cannot_connect": "Couldn't reach the mail server. Check the server name, port and connection.",
+      "imap_certificate": "The mail server's certificate was not accepted. For your own server in the home network: choose the connection \"Encrypted, don't verify the certificate\".",
+      "imap_login_disabled": "The mail server accepts no login without encryption. Choose \"Encrypted, don't verify the certificate\" (usually port 993) or allow plain-text logins on the server.",
+      "imap_password_missing": "Enter the mailbox password.",
+      "folder_not_found": "This folder doesn't exist in the mailbox.",
+      "host_required": "Enter the IMAP server of your mail provider.",
+      "folder_reserved": "Paket Tracker files mails into this folder. Choose another folder to read.",
+      "ups_auth": "UPS rejected Client ID or Secret.",
+      "ups_cannot_connect": "Couldn't reach UPS. Try again later.",
+      "ups_secret_missing": "Enter the UPS Client Secret.",
+      "track17_invalid_key": "17track rejected this API key.",
+      "track17_cannot_connect": "Couldn't reach 17track. Try again later.",
+      "notify_no_target": "Choose at least one target for the notifications.",
+      "address_twice": "An address already belongs to another person or to the shared addresses.",
+      "address_invalid": "An entry is not a mail address."
+    }
+  },
+  "issues": {
+    "dhl_auth": {
+      "title": "DHL API key rejected",
+      "description": "DHL no longer accepts the API key. Open the Parcel Tracker integration and enter a new key."
+    },
+    "carrier_broken": {
+      "title": "{carrier} tracking not working",
+      "description": "Every {carrier} request failed for 24 hours. The carrier may have changed its website. Check for an update of Parcel Tracker."
+    },
+    "imap_auth": {
+      "title": "Parcel mailbox login rejected",
+      "description": "The mail server no longer accepts the login for the parcel mailbox. Open the Parcel Tracker options and enter the current password."
+    },
+    "imap_insecure": {
+      "title": "Parcel mailbox is read without verified encryption",
+      "description": "The parcel mailbox is read without verified encryption (connection \"Encrypted, don't verify the certificate\" or \"Unencrypted\"), and the mail server doesn't look like one in your own network. The password could be read or the server impersonated on the way – use these connections only in your own network. Choose \"Encrypted (TLS, default)\" in the Parcel Tracker options. If the server is in your own network after all, you can ignore this notice."
+    },
+    "amazon_unrecognized": {
+      "title": "Amazon mails not recognised",
+      "description": "Parcel Tracker couldn't read the last 5 Amazon mails. Amazon may have changed its mail layout. Check for an update of Parcel Tracker; mails from the mailbox are in the folder Paket-Tracker-Nicht-erkannt."
+    },
+    "ups_auth": {
+      "title": "UPS credentials rejected",
+      "description": "UPS no longer accepts the Client ID or Secret. Open the Parcel Tracker options and check them. Until then UPS parcels come from mails only."
+    },
+    "ups_budget": {
+      "title": "UPS monthly budget used up",
+      "description": "Parcel Tracker used all UPS requests allowed for this month. UPS parcels come from mails only until the month ends; this notice disappears on the 1st. Raise the budget in the options if needed."
+    },
+    "track17_auth": {
+      "title": "17track API key rejected",
+      "description": "17track no longer accepts the API key. Parcel Tracker makes no 17track requests until you enter a valid key in the options or reload the integration."
+    },
+    "track17_quota_low": {
+      "title": "17track quota almost used up",
+      "description": "Only {remain} of your 17track numbers are left. Each parcel you send to 17track uses one; parcels already sent keep updating."
+    },
+    "track17_quota_exhausted": {
+      "title": "17track quota used up",
+      "description": "All 17track numbers are used. New parcels can't be sent to 17track; parcels already sent keep updating."
+    },
+    "card_resource_yaml": {
+      "title": "Add the Paket Tracker card to the dashboard resources",
+      "description": "The dashboard resources are managed in YAML, so Parcel Tracker cannot add its card by itself. Add this entry (replacing an older `/local/parcel_tracker/…` entry, if there is one) under `lovelace:` → `resources:` in configuration.yaml and restart Home Assistant:\n\n```yaml\n- url: {url}\n  type: module\n```\n\nThis notice disappears once the card is listed there."
+    }
+  },
+  "exceptions": {
+    "gift_mode_not_allowed": {"message": "Only someone who may see gifts can turn off the gift mode."},
+    "gift_not_allowed": {"message": "Only someone who may see gifts can make a gift visible again."},
+    "gift_remove_not_allowed": {"message": "Only someone who may see gifts can delete a gift."},
+    "gift_rename_not_allowed": {"message": "Only someone who may see gifts can rename a gift."},
+    "gift_owner_not_allowed": {"message": "Only someone who may see gifts can change who a gift belongs to."},
+    "gift_tracking_not_allowed": {"message": "Only someone who may see gifts can add a tracking number to a gift."},
+    "gift_outgoing": {"message": "A sent parcel cannot be a gift."},
+    "outgoing_order": {"message": "A shop order cannot be marked as sent."},
+    "owner_unknown": {"message": "This person is not set up in Paket Tracker."},
+    "gift_target": {"message": "Give either a tracking number or choose all open parcels."},
+    "gift_for_unknown": {"message": "Choose existing persons for gift_for."},
+    "gift_for_no_gift": {"message": "gift_for needs gift turned on."},
+    "duplicate": {"message": "This parcel is already in the list."},
+    "amazon": {"message": "Amazon tracking numbers (TBA…) can't be tracked directly. Forward the Amazon mails to the parcel mailbox instead."},
+    "empty": {"message": "Enter a tracking number."},
+    "unknown_carrier": {"message": "Unknown carrier."},
+    "not_tracked": {"message": "This parcel isn't in the list."},
+    "already_delivered": {"message": "This parcel is already delivered."},
+    "cancelled": {"message": "This order was cancelled, nothing more is coming."},
+    "not_an_order": {"message": "Only a shop order (Amazon, eBay, AliExpress, Eventim) takes a tracking number."},
+    "has_tracking": {"message": "This order's tracking number came by mail or with a merged parcel and can't be changed."},
+    "no_carrier": {"message": "No carrier knows this number. Check it, or choose the carrier."},
+    "own_number": {"message": "This is the order's own number, not the carrier's."},
+    "not_a_carrier_parcel": {"message": "This number belongs to another order or a sent parcel."},
+    "other_owner": {"message": "This number belongs to a parcel of another person."},
+    "track17_off": {"message": "No 17track API key set. Add one in the Parcel Tracker options."},
+    "track17_carrier": {"message": "17track couldn't recognise the carrier of this number."},
+    "track17_quota": {"message": "Your 17track quota is used up."},
+    "track17_auth": {"message": "17track rejected the API key. Check it in the Parcel Tracker options."},
+    "track17_unavailable": {"message": "Couldn't reach 17track. Try again later."},
+    "track17_not_possible": {"message": "This parcel can't be sent to 17track (delivered, or no carrier number yet)."}
+  },
+  "device_automation": {
+    "trigger_type": {
+      "ordered": "Order placed",
+      "announced": "Parcel announced",
+      "in_transit": "Parcel is in transit",
+      "at_delivery_depot": "Parcel is at the delivery depot",
+      "out_for_delivery": "Parcel is out for delivery",
+      "arriving_soon": "Parcel is arriving soon",
+      "awaiting_pickup": "Parcel is ready for pickup",
+      "delivered": "Parcel was delivered",
+      "exception": "Problem with a parcel",
+      "cancelled": "Order cancelled",
+      "status_changed": "Parcel status changed"
+    }
+  },
+  "entity": {
+    "switch": {
+      "gift_mode": {"name": "Gift mode"}
+    },
+    "sensor": {
+      "parcel": {
+        "state": {
+          "pre_transit": "Announced",
+          "in_transit": "In transit",
+          "at_delivery_depot": "At delivery depot",
+          "out_for_delivery": "Out for delivery",
+          "awaiting_pickup": "Ready for pickup",
+          "delivered": "Delivered",
+          "exception": "Problem",
+          "cancelled": "Cancelled",
+          "unknown": "Unknown"
+        }
+      },
+      "today": {"name": "Parcels today"},
+      "active": {"name": "Parcels on the way"},
+      "possible": {"name": "Parcels possible today"},
+      "delivered_today": {"name": "Parcels delivered today"},
+      "awaiting_pickup": {"name": "Parcels ready for pickup"},
+      "track17_quota": {"name": "17track quota"}
+    },
+    "calendar": {"deliveries": {"name": "Parcels"}}
+  },
+  "selector": {
+    "default_owner": {"options": {"all": "everyone"}},
+    "configured_person": {"options": {"stale": "no longer in Home Assistant"}},
+    "country": {
+      "options": {
+        "de": "Germany",
+        "at": "Austria",
+        "ch": "Switzerland"
+      }
+    },
+    "imap_security": {
+      "options": {
+        "ssl": "Encrypted (TLS, default)",
+        "ssl_noverify": "Encrypted, don't verify the certificate",
+        "plain": "Unencrypted"
+      }
+    },
+    "notify_events": {
+      "options": {
+        "ordered": "Ordered",
+        "announced": "Announced",
+        "in_transit": "In transit",
+        "at_delivery_depot": "At delivery depot",
+        "out_for_delivery": "Out for delivery",
+        "arriving_soon": "Arriving soon",
+        "awaiting_pickup": "Ready for pickup",
+        "delivered": "Delivered",
+        "exception": "Problem",
+        "cancelled": "Cancelled"
+      }
+    }
+  },
+  "services": {
+    "add_parcel": {
+      "name": "Add parcel",
+      "description": "Start tracking a parcel.",
+      "fields": {
+        "number": {"name": "Tracking number", "description": "As printed, spaces allowed."},
+        "carrier": {"name": "Carrier", "description": "auto, dhl, dpd, gls, hermes, hes (Hermes Einrichtungs Service), post_at (Österreichische Post), ups or other (via 17track, needs a 17track API key)."},
+        "name": {"name": "Name", "description": "Optional label."},
+        "owner": {"name": "Owner", "description": "Optional: the person the parcel belongs to (a person set up under Persons, such as person.anna, or all for everybody)."},
+        "outgoing": {"name": "Sent by me", "description": "On: you sent this parcel yourself. It counts in no counter and is not in the calendar; only its arrival at the recipient is notified."}
+      }
+    },
+    "remove_parcel": {
+      "name": "Remove parcel",
+      "description": "Stop tracking a parcel.",
+      "fields": {"number": {"name": "Tracking number", "description": "Parcel to remove."}}
+    },
+    "rename_parcel": {
+      "name": "Rename parcel",
+      "description": "Change a parcel's label.",
+      "fields": {
+        "number": {"name": "Tracking number", "description": "Parcel to rename."},
+        "name": {"name": "Name", "description": "New label, empty to clear."}
+      }
+    },
+    "mark_delivered": {
+      "name": "Mark as received",
+      "description": "Mark a parcel as received by hand: it counts as delivered from now on and stays so. For orders without a delivery mail and parcels whose \"delivered\" never arrives.",
+      "fields": {"number": {"name": "Tracking number", "description": "Parcel that has arrived."}}
+    },
+    "set_tracking_number": {
+      "name": "Add tracking number",
+      "description": "Give a shop order the carrier's tracking number (DHL, DPD …). A number not tracked yet is asked about from now on and can be changed until a mail names it; a parcel tracked under it is merged into the order.",
+      "fields": {
+        "number": {"name": "Order", "description": "Number of the order (as in the attribute number)."},
+        "tracking_number": {"name": "Tracking number", "description": "The carrier's tracking number. Empty: takes a number typed in away again."},
+        "carrier": {"name": "Carrier", "description": "auto, dhl, dpd, gls, hermes, hes (Hermes Einrichtungs Service) or ups."}
+      }
+    },
+    "set_outgoing": {
+      "name": "Set direction",
+      "description": "Mark a parcel as sent by you or as expected by you. Changes no status and sends no notification; a mail never changes a direction set this way. Not for shop orders and gifts.",
+      "fields": {
+        "number": {"name": "Tracking number", "description": "Parcel to change."},
+        "outgoing": {"name": "Sent by me", "description": "On: you sent the parcel. Off: it comes to you."}
+      }
+    },
+    "refresh": {
+      "name": "Refresh",
+      "description": "Poll now, including the mailbox if configured.",
+      "fields": {"number": {"name": "Tracking number", "description": "Empty for all parcels."}}
+    },
+    "set_gift": {
+      "name": "Mark as gift",
+      "description": "Mark a parcel, or all parcels not delivered yet, as a gift, or make it visible again (marking is open to everyone, only making it visible again is limited to people who may see gifts).",
+      "fields": {
+        "number": {"name": "Tracking number", "description": "Parcel to change. Leave empty when choosing all open parcels."},
+        "open_parcels": {"name": "All open parcels", "description": "Change every parcel that is not delivered yet instead of one."},
+        "gift": {"name": "Gift", "description": "On marks as gift, off makes it visible again."},
+        "gift_for": {"name": "Gift for", "description": "Persons the gift is for: they do not see it like someone who may see gifts, get no notification about it and cannot change it. Only with Gift on; an empty list removes the persons."}
+      }
+    },
+    "set_owner": {
+      "name": "Set owner",
+      "description": "Hand a parcel to a person, or to everybody. A mail never changes an owner set this way.",
+      "fields": {
+        "number": {"name": "Tracking number", "description": "Parcel to change."},
+        "person": {"name": "Person", "description": "A person set up under Persons (person.…) or all"}
+      }
+    },
+    "track_17track": {
+      "name": "Track via 17track",
+      "description": "Send a parcel to 17track to add place, time window and history. Uses 1 of your 17track numbers.",
+      "fields": {"number": {"name": "Tracking number", "description": "Parcel from the list."}}
+    }
+  }
+}

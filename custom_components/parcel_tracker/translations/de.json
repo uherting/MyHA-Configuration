@@ -1,0 +1,431 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Paket Tracker",
+        "description": "Der DHL-API-Key ist optional: Ohne Key kommen DHL-Pakete aus den DHL-Mails über den Mail-Import, mit Key gibt es den Live-Status (Ort, Verlauf, Zeitfenster). Den Key gibt es kostenlos bei developer.dhl.com (API „Shipment Tracking – Unified\"); er lässt sich auch später ergänzen. Die PLZ (optional, z. B. 10115) liefert DHL zusätzliche Details und GLS den Sendungsverlauf.",
+        "data": {
+          "dhl_api_key": "DHL-API-Key (optional)",
+          "country": "Land",
+          "postcode": "PLZ (optional)",
+          "keep_delivered_days": "Zugestellte Pakete ausblenden nach (Tagen)"
+        },
+        "data_description": {
+          "country": "Bestimmt, wie viele Ziffern die PLZ hat und welche GLS-Abfrage gefragt wird.",
+          "postcode": "Deutschland: 5 Ziffern (z. B. 10115). Österreich und Schweiz: 4 Ziffern (z. B. 1010).",
+          "keep_delivered_days": "Zählt ab der Zustellung: 1 heißt, das Paket bleibt 24 Stunden in der Liste. 0 zeigt es nur am Tag der Zustellung, um Mitternacht verschwindet es."
+        }
+      },
+      "reauth_confirm": {
+        "title": "DHL-API-Key abgelehnt",
+        "description": "Gib einen gültigen DHL-API-Key ein.",
+        "data": {"dhl_api_key": "DHL-API-Key"}
+      }
+    },
+    "error": {
+      "invalid_key": "DHL hat diesen API-Key abgelehnt.",
+      "cannot_connect": "DHL ist gerade nicht erreichbar. Versuch es später noch einmal.",
+      "invalid_postcode": "Gib eine 5-stellige PLZ ein.",
+      "invalid_postcode_4": "Gib eine 4-stellige PLZ ein."
+    },
+    "abort": {
+      "single_instance_allowed": "Paket Tracker ist bereits eingerichtet.",
+      "reauth_successful": "API-Key aktualisiert."
+    },
+    "create_entry": {
+      "default": "Seite einmal neu laden, dann im Dashboard die Karte „Paket Tracker“ hinzufügen."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Paket Tracker",
+        "menu_options": {"settings": "Einstellungen", "persons": "Personen"}
+      },
+      "settings": {
+        "title": "Paket Tracker – Optionen",
+        "data": {
+          "dhl_api_key": "DHL-API-Key (optional)",
+          "dhl_api_key_remove": "DHL-API-Key entfernen",
+          "track17_api_key": "17track-API-Key (optional)",
+          "track17_api_key_remove": "17track-API-Key entfernen",
+          "country": "Land",
+          "postcode": "PLZ (optional)",
+          "keep_delivered_days": "Zugestellte Pakete ausblenden nach (Tagen)"
+        },
+        "data_description": {
+          "country": "Bestimmt, wie viele Ziffern die PLZ hat und welche GLS-Abfrage gefragt wird.",
+          "postcode": "Deutschland: 5 Ziffern (z. B. 10115). Österreich und Schweiz: 4 Ziffern (z. B. 1010).",
+          "keep_delivered_days": "Zählt ab der Zustellung: 1 heißt, das Paket bleibt 24 Stunden in der Liste. 0 zeigt es nur am Tag der Zustellung, um Mitternacht verschwindet es.",
+          "dhl_api_key": "Ohne Key kommen DHL-Pakete aus den DHL-Mails über den Mail-Import, mit Key gibt es den Live-Status. Leer lassen behält den gespeicherten Key.",
+          "dhl_api_key_remove": "Häkchen setzen und speichern löscht den gespeicherten DHL-Key. Das Häkchen gewinnt, auch wenn oben ein neuer Key eingetragen ist.",
+          "track17_api_key": "Kostenloser Key von api.17track.net (einmalig 200 Nummern). Wird nur genutzt, wenn du es auf der Karte auslöst. Leer lassen behält den gespeicherten Key.",
+          "track17_api_key_remove": "Häkchen setzen und speichern löscht den gespeicherten 17track-Key. Das Häkchen gewinnt, auch wenn oben ein neuer Key eingetragen ist."
+        },
+        "sections": {
+          "privacy": {
+            "name": "Datenschutz",
+            "description": "Was aus den Paketmails gelesen und wie ein Paket benannt wird. Gilt für jede Mail, auch ohne den E-Mail-Import per IMAP.",
+            "data": {
+              "hide_names": "Namen ausblenden",
+              "read_otp": "Zustell-Codes (Einmalpasswörter) mitlesen",
+              "plain_names": "Absendernamen aus DHL-Mails ohne Firmenprüfung übernehmen"
+            },
+            "data_description": {
+              "hide_names": "Pakete heißen nur nach dem Paketdienst (z. B. „DHL-Paket“, „Amazon-Bestellung“) – auf der Karte, im Kalender, in den Sensoren und in den Benachrichtigungen. Für Geschenke auf einem gemeinsamen Dashboard. Ein selbst eingetippter Name bleibt sichtbar; die gespeicherten Namen werden nicht verändert.",
+              "read_otp": "Die Karte zeigt einen Code erst nach Tippen und Rückfrage. Er landet nie im Verlauf.",
+              "plain_names": "Der Betreff „Ihre … Sendung …“ von DHL benennt das Paket nach dem Namen darin, auch bei kleinen Shops und Privatpersonen. Dann können Namen von Privatpersonen auf Karte, Kalender, Sensoren und in Benachrichtigungen stehen. Standardmäßig aus. „Namen ausblenden“ hat Vorrang: Dann steht nur der Paketdienst-Name da."
+            }
+          },
+          "mail": {
+            "name": "E-Mail-Import (optional)",
+            "description": "Liest Paketmails per IMAP aus einem eigenen Paket-Postfach. Trag nur ein Postfach ein, das ausschließlich Paketmails bekommt – nie dein Hauptpostfach.",
+            "data": {
+              "mail_enabled": "E-Mail-Import aktiv",
+              "imap_host": "IMAP-Server",
+              "imap_port": "Port",
+              "imap_security": "Verbindung",
+              "imap_user": "Benutzername",
+              "imap_password": "Passwort",
+              "imap_folder": "Ordner",
+              "move_processed": "Verarbeitete Mails in Ordner verschieben",
+              "delete_processed_days": "Erkannte Mails löschen nach (Tagen)",
+              "mail_interval": "Postfach abfragen alle (Minuten)"
+            },
+            "data_description": {
+              "mail_enabled": "Ausschalten entfernt den gespeicherten Benutzernamen und das Passwort.",
+              "imap_port": "Üblich: 993 verschlüsselt, 143 unverschlüsselt. Eine andere Verbindung zu wählen ändert den Port nicht.",
+              "imap_security": "„Verschlüsselt (TLS, Standard)“ passt für jeden Mailanbieter. Die beiden anderen sind nur für einen Mailserver im eigenen Netz gedacht, z. B. einen selbst betriebenen Server mit selbstsigniertem Zertifikat: Bei einem Anbieter im Internet könnte jemand das Passwort mitlesen oder sich als der Server ausgeben.",
+              "imap_user": "Leer lassen behält den gespeicherten Benutzernamen.",
+              "imap_password": "Leer lassen behält das gespeicherte Passwort.",
+              "imap_folder": "Welcher Ordner des Postfachs gelesen wird – nur dieser eine. Lass „INBOX“ für das eigene Paket-Postfach stehen. Ein Ordner deines Hauptpostfachs geht auch, dann kennt Home Assistant aber das Passwort des ganzen Postfachs. Leer lassen behält den gespeicherten Ordner.",
+              "move_processed": "Ordner Paket-Tracker-Verarbeitet und Paket-Tracker-Nicht-erkannt.",
+              "delete_processed_days": "Löscht Mails im Ordner Paket-Tracker-Verarbeitet endgültig, sobald sie so viele Tage alt sind (Eingangsdatum), höchstens einmal am Tag. Nur dieser Ordner, nie der gelesene und nie Paket-Tracker-Nicht-erkannt. Wirkt nur mit „Verarbeitete Mails in Ordner verschieben“. 0 = aus."
+            }
+          },
+          "ups": {
+            "name": "UPS-Live-Status (optional)",
+            "description": "Fragt UPS-Pakete über die offizielle UPS Track API ab. Leg auf developer.ups.com eine App mit dem Produkt „Tracking“ an und trag Client-ID und Secret ein. Ohne sie kommen UPS-Pakete nur aus Mails.",
+            "data": {
+              "ups_enabled": "UPS-API aktiv",
+              "ups_client_id": "Client-ID",
+              "ups_client_secret": "Client-Secret",
+              "ups_monthly_budget": "Monatsbudget (UPS-Abfragen)"
+            },
+            "data_description": {
+              "ups_enabled": "Ausschalten entfernt die gespeicherte Client-ID und das Secret.",
+              "ups_client_id": "Leer lassen behält die gespeicherte Client-ID.",
+              "ups_client_secret": "Leer lassen behält das gespeicherte Secret.",
+              "ups_monthly_budget": "0–10000. Ist es verbraucht, kommen UPS-Pakete bis Monatsende nur aus Mails. 0 schaltet die API aus."
+            }
+          },
+          "notify": {
+            "name": "Benachrichtigungen (optional)",
+            "description": "Schickt bei einem Statuswechsel eine Benachrichtigung an die gewählten Ziele – ganz ohne eigene Automation. Der Text nennt nur Paket, Carrier und Status; Zustell-Code, vollständige Sendungsnummer und Adressen stehen nie darin.",
+            "data": {
+              "notify_enabled": "Benachrichtigungen aktiv",
+              "notify_targets": "Ziele",
+              "notify_events": "Ereignisse"
+            },
+            "data_description": {
+              "notify_enabled": "Schaltet sich mit dem ersten Ziel von selbst ein. Ausschalten entfernt die gewählten Ziele.",
+              "notify_targets": "Benachrichtigungs-Entitäten (z. B. die Home-Assistant-App auf dem Handy) und klassische Dienste wie Pushover, in der Liste als „Dienst notify.…“. Ohne Ziel wird nichts gesendet.",
+              "notify_events": "Bei welchen Ereignissen benachrichtigt wird."
+            }
+          },
+          "gift": {
+            "name": "Geschenkmodus (optional)",
+            "description": "Wer sehen darf, was in einem Geschenk steckt.",
+            "data": {
+              "gift_viewers": "Wer darf Geschenke sehen?"
+            },
+            "data_description": {
+              "gift_viewers": "Nur diese Personen sehen im Geschenkmodus, was in einem Paket ist. Wandtablets und Kinder-Handys brauchen einen eigenen Benutzer in Home Assistant."
+            }
+          }
+        }
+      },
+      "persons": {
+        "title": "Personen",
+        "description": "Wähle eine Person, um ihre Adressen und Benachrichtigungen einzurichten. Pakete, deren Mail keine oder mehrere Personen nennt, gehören der Auswahl unten.",
+        "data": {
+          "configured_person": "Eingerichtete Person",
+          "person": "Person",
+          "default_owner": "Unklare Pakete gehören",
+          "shared_addresses": "Gemeinsame Adressen (gehören allen)"
+        },
+        "data_description": {
+          "configured_person": "Eine hier eingerichtete Person ändern oder entfernen, auch eine, die es in Home Assistant nicht mehr gibt.",
+          "person": "Eine neue Person einrichten. Beide leer lassen, um nur die Felder darunter zu speichern.",
+          "default_owner": "Allen (wie bisher) oder einer der hier eingerichteten Personen.",
+          "shared_addresses": "Adressen, die mehreren Personen gehören, z. B. familie@… Pakete an diese Adressen gehören allen."
+        }
+      },
+      "person": {
+        "title": "Person",
+        "description": "Adressen und Benachrichtigungen von {person}.",
+        "data": {
+          "addresses": "Adressen (eine pro Zeile)",
+          "notify_targets": "Benachrichtigungen an",
+          "remove": "Person entfernen"
+        },
+        "data_description": {
+          "addresses": "Die eigene Mailadresse der Person, ihre Weiterleitungsadresse (z. B. pakete+name@…) oder die Absenderadresse beim Weiterleiten von Hand. Zum Entfernen aller Adressen die Person entfernen.",
+          "notify_targets": "Benachrichtigungen zu Paketen dieser Person gehen nur hierhin. Leer: an die allgemeinen Ziele.",
+          "remove": "Entfernt Adressen und Benachrichtigungen dieser Person."
+        }
+      }
+    },
+    "error": {
+      "invalid_key": "DHL hat diesen API-Key abgelehnt.",
+      "cannot_connect": "DHL ist gerade nicht erreichbar. Versuch es später noch einmal.",
+      "invalid_postcode": "Gib eine 5-stellige PLZ ein.",
+      "invalid_postcode_4": "Gib eine 4-stellige PLZ ein.",
+      "imap_auth": "Der Mailserver hat Benutzername oder Passwort abgelehnt.",
+      "imap_cannot_connect": "Der Mailserver ist nicht erreichbar. Prüf Servernamen, Port und Verbindung.",
+      "imap_certificate": "Das Zertifikat des Mailservers wurde nicht akzeptiert. Bei einem eigenen Server im Heimnetz: Verbindung „Verschlüsselt, Zertifikat nicht prüfen“ wählen.",
+      "imap_login_disabled": "Der Mailserver nimmt ohne Verschlüsselung keine Anmeldung an. „Verschlüsselt, Zertifikat nicht prüfen“ wählen (meist Port 993) oder die Klartext-Anmeldung am Server erlauben.",
+      "imap_password_missing": "Gib das Passwort des Postfachs ein.",
+      "folder_not_found": "Diesen Ordner gibt es im Postfach nicht.",
+      "host_required": "Trag den IMAP-Server deines Mailanbieters ein.",
+      "folder_reserved": "In diesen Ordner legt Paket Tracker die Mails ab. Wähl einen anderen Ordner zum Lesen.",
+      "ups_auth": "UPS hat Client-ID oder Secret abgelehnt.",
+      "ups_cannot_connect": "UPS ist gerade nicht erreichbar. Versuch es später noch einmal.",
+      "ups_secret_missing": "Gib das UPS-Client-Secret ein.",
+      "track17_invalid_key": "17track hat diesen API-Key abgelehnt.",
+      "track17_cannot_connect": "17track ist gerade nicht erreichbar. Versuch es später noch einmal.",
+      "notify_no_target": "Wähl mindestens ein Ziel für die Benachrichtigungen.",
+      "address_twice": "Eine Adresse gehört schon einer anderen Person oder zu den gemeinsamen Adressen.",
+      "address_invalid": "Ein Eintrag ist keine Mailadresse."
+    }
+  },
+  "issues": {
+    "dhl_auth": {
+      "title": "DHL-API-Key abgelehnt",
+      "description": "DHL akzeptiert den API-Key nicht mehr. Öffne die Integration Paket Tracker und gib einen neuen Key ein."
+    },
+    "carrier_broken": {
+      "title": "{carrier}-Sendungsverfolgung funktioniert nicht",
+      "description": "Seit 24 Stunden schlagen alle {carrier}-Abfragen fehl. Vermutlich hat der Carrier seine Seite geändert. Prüf, ob es ein Update für Paket Tracker gibt."
+    },
+    "imap_auth": {
+      "title": "Anmeldung am Paket-Postfach abgelehnt",
+      "description": "Der Mailserver akzeptiert die Anmeldung für das Paket-Postfach nicht mehr. Öffne die Optionen von Paket Tracker und gib das aktuelle Passwort ein."
+    },
+    "imap_insecure": {
+      "title": "Paket-Postfach wird ohne geprüfte Verschlüsselung abgefragt",
+      "description": "Das Paket-Postfach wird ohne geprüfte Verschlüsselung abgefragt (Verbindung „Verschlüsselt, Zertifikat nicht prüfen“ oder „Unverschlüsselt“), und der Mailserver sieht nicht nach einem Server im eigenen Netz aus. Unterwegs könnte jemand das Passwort mitlesen oder sich als der Server ausgeben – diese Verbindungen nur im eigenen Netz verwenden. Wähl in den Optionen von Paket Tracker „Verschlüsselt (TLS, Standard)“. Steht der Server doch im eigenen Netz, kannst du diesen Hinweis ignorieren."
+    },
+    "amazon_unrecognized": {
+      "title": "Amazon-Mails nicht erkannt",
+      "description": "Paket Tracker konnte die letzten 5 Amazon-Mails nicht lesen. Vermutlich hat Amazon das Mail-Format geändert. Prüf, ob es ein Update für Paket Tracker gibt; Mails aus dem Postfach liegen im Ordner Paket-Tracker-Nicht-erkannt."
+    },
+    "ups_auth": {
+      "title": "UPS-Zugangsdaten abgelehnt",
+      "description": "UPS akzeptiert Client-ID oder Secret nicht mehr. Öffne die Optionen von Paket Tracker und prüf sie. Bis dahin kommen UPS-Pakete nur aus Mails."
+    },
+    "ups_budget": {
+      "title": "UPS-Monatsbudget verbraucht",
+      "description": "Paket Tracker hat alle für diesen Monat erlaubten UPS-Abfragen verbraucht. UPS-Pakete kommen bis Monatsende nur aus Mails; der Hinweis verschwindet am 1. des nächsten Monats. Erhöh bei Bedarf das Budget in den Optionen."
+    },
+    "track17_auth": {
+      "title": "17track-API-Key abgelehnt",
+      "description": "17track akzeptiert den API-Key nicht mehr. Bis du in den Optionen einen gültigen Key einträgst oder die Integration neu lädst, fragt Paket Tracker 17track nicht mehr ab."
+    },
+    "track17_quota_low": {
+      "title": "17track-Kontingent fast verbraucht",
+      "description": "Nur noch {remain} 17track-Nummern übrig. Jedes Paket, das du an 17track schickst, verbraucht eine; bereits angemeldete Pakete werden weiter aktualisiert."
+    },
+    "track17_quota_exhausted": {
+      "title": "17track-Kontingent verbraucht",
+      "description": "Alle 17track-Nummern sind verbraucht. Neue Pakete lassen sich nicht mehr an 17track schicken; bereits angemeldete Pakete werden weiter aktualisiert."
+    },
+    "card_resource_yaml": {
+      "title": "Paket-Tracker-Karte als Dashboard-Ressource eintragen",
+      "description": "Die Dashboard-Ressourcen werden per YAML verwaltet, deshalb kann Paket Tracker die Karte nicht selbst eintragen. Ergänze in der configuration.yaml unter `lovelace:` → `resources:` diesen Eintrag (ersetze dabei einen älteren Eintrag mit `/local/parcel_tracker/…`, falls vorhanden) und starte Home Assistant neu:\n\n```yaml\n- url: {url}\n  type: module\n```\n\nDer Hinweis verschwindet, sobald die Karte dort eingetragen ist."
+    }
+  },
+  "exceptions": {
+    "gift_mode_not_allowed": {"message": "Nur wer Geschenke sehen darf, kann den Geschenkmodus ausschalten."},
+    "gift_not_allowed": {"message": "Nur wer Geschenke sehen darf, kann ein Geschenk wieder sichtbar machen."},
+    "gift_remove_not_allowed": {"message": "Nur wer Geschenke sehen darf, kann ein Geschenk löschen."},
+    "gift_rename_not_allowed": {"message": "Nur wer Geschenke sehen darf, kann ein Geschenk umbenennen."},
+    "gift_owner_not_allowed": {"message": "Nur wer Geschenke sehen darf, kann ändern, wem ein Geschenk gehört."},
+    "gift_tracking_not_allowed": {"message": "Nur wer Geschenke sehen darf, kann bei einem Geschenk eine Sendungsnummer eintragen."},
+    "gift_outgoing": {"message": "Ein versendetes Paket kann kein Geschenk sein."},
+    "outgoing_order": {"message": "Eine Bestellung lässt sich nicht als versendet markieren."},
+    "owner_unknown": {"message": "Diese Person ist im Paket Tracker nicht eingerichtet."},
+    "gift_target": {"message": "Gib entweder eine Sendungsnummer an oder wähle alle offenen Pakete."},
+    "gift_for_unknown": {"message": "Wähle bei gift_for vorhandene Personen."},
+    "gift_for_no_gift": {"message": "gift_for geht nur mit eingeschaltetem gift."},
+    "duplicate": {"message": "Dieses Paket ist schon in der Liste."},
+    "amazon": {"message": "Amazon-Nummern (TBA…) lassen sich nicht direkt verfolgen. Leite die Amazon-Mails ins Paket-Postfach weiter."},
+    "empty": {"message": "Gib eine Sendungsnummer ein."},
+    "unknown_carrier": {"message": "Unbekannter Carrier."},
+    "not_tracked": {"message": "Dieses Paket ist nicht in der Liste."},
+    "already_delivered": {"message": "Dieses Paket ist schon zugestellt."},
+    "cancelled": {"message": "Diese Bestellung ist storniert, es kommt nichts mehr."},
+    "not_an_order": {"message": "Eine Sendungsnummer lässt sich nur bei einer Bestellung (Amazon, eBay, AliExpress, Eventim) eintragen."},
+    "has_tracking": {"message": "Die Sendungsnummer dieser Bestellung kam per Mail oder mit einem zusammengeführten Paket und lässt sich nicht ändern."},
+    "no_carrier": {"message": "Zu dieser Nummer passt kein Paketdienst. Prüf die Nummer oder wähle den Paketdienst aus."},
+    "own_number": {"message": "Das ist die Nummer der Bestellung selbst, nicht die des Paketdienstes."},
+    "not_a_carrier_parcel": {"message": "Diese Nummer gehört zu einer anderen Bestellung oder einem versendeten Paket."},
+    "other_owner": {"message": "Diese Nummer gehört zum Paket einer anderen Person."},
+    "track17_off": {"message": "Kein 17track-API-Key eingetragen. Trag ihn in den Optionen von Paket Tracker ein."},
+    "track17_carrier": {"message": "17track hat den Carrier dieser Nummer nicht erkannt."},
+    "track17_quota": {"message": "Das 17track-Kontingent ist erschöpft."},
+    "track17_auth": {"message": "17track hat den API-Key abgelehnt. Prüf ihn in den Optionen von Paket Tracker."},
+    "track17_unavailable": {"message": "17track ist gerade nicht erreichbar. Versuch es später noch einmal."},
+    "track17_not_possible": {"message": "Dieses Paket lässt sich nicht an 17track schicken (zugestellt oder noch keine Sendungsnummer)."}
+  },
+  "device_automation": {
+    "trigger_type": {
+      "ordered": "Paket wurde bestellt",
+      "announced": "Paket wurde angekündigt",
+      "in_transit": "Paket ist unterwegs",
+      "at_delivery_depot": "Paket ist im Zustelldepot",
+      "out_for_delivery": "Paket ist in Zustellung",
+      "arriving_soon": "Paket kommt gleich",
+      "awaiting_pickup": "Paket liegt zur Abholung bereit",
+      "delivered": "Paket wurde zugestellt",
+      "exception": "Problem bei einem Paket",
+      "cancelled": "Bestellung wurde storniert",
+      "status_changed": "Paketstatus hat sich geändert"
+    }
+  },
+  "entity": {
+    "switch": {
+      "gift_mode": {"name": "Geschenkmodus"}
+    },
+    "sensor": {
+      "parcel": {
+        "state": {
+          "pre_transit": "Angekündigt",
+          "in_transit": "Unterwegs",
+          "at_delivery_depot": "Im Zustelldepot",
+          "out_for_delivery": "In Zustellung",
+          "awaiting_pickup": "Abholbereit",
+          "delivered": "Zugestellt",
+          "exception": "Problem",
+          "cancelled": "Storniert",
+          "unknown": "Unbekannt"
+        }
+      },
+      "today": {"name": "Pakete heute"},
+      "active": {"name": "Pakete unterwegs"},
+      "possible": {"name": "Pakete möglich"},
+      "delivered_today": {"name": "Pakete zugestellt heute"},
+      "awaiting_pickup": {"name": "Pakete abholbereit"},
+      "track17_quota": {"name": "17track-Kontingent"}
+    },
+    "calendar": {"deliveries": {"name": "Pakete"}}
+  },
+  "selector": {
+    "default_owner": {"options": {"all": "allen"}},
+    "configured_person": {"options": {"stale": "nicht mehr in Home Assistant"}},
+    "country": {
+      "options": {
+        "de": "Deutschland",
+        "at": "Österreich",
+        "ch": "Schweiz"
+      }
+    },
+    "imap_security": {
+      "options": {
+        "ssl": "Verschlüsselt (TLS, Standard)",
+        "ssl_noverify": "Verschlüsselt, Zertifikat nicht prüfen",
+        "plain": "Unverschlüsselt"
+      }
+    },
+    "notify_events": {
+      "options": {
+        "ordered": "Bestellt",
+        "announced": "Angekündigt",
+        "in_transit": "Unterwegs",
+        "at_delivery_depot": "Im Zustelldepot",
+        "out_for_delivery": "In Zustellung",
+        "arriving_soon": "Kommt gleich",
+        "awaiting_pickup": "Abholbereit",
+        "delivered": "Zugestellt",
+        "exception": "Problem",
+        "cancelled": "Storniert"
+      }
+    }
+  },
+  "services": {
+    "add_parcel": {
+      "name": "Paket hinzufügen",
+      "description": "Ein Paket verfolgen.",
+      "fields": {
+        "number": {"name": "Sendungsnummer", "description": "Wie aufgedruckt, Leerzeichen erlaubt."},
+        "carrier": {"name": "Carrier", "description": "auto, dhl, dpd, gls, hermes, hes (Hermes Einrichtungs Service), post_at (Österreichische Post), ups oder other (über 17track, braucht einen 17track-API-Key)."},
+        "name": {"name": "Name", "description": "Optionale Bezeichnung."},
+        "owner": {"name": "Besitzer", "description": "Optional: die Person, der das Paket gehört (eine unter Personen eingerichtete Person wie person.anna oder all für alle)."},
+        "outgoing": {"name": "Von mir verschickt", "description": "An: Du hast dieses Paket selbst verschickt. Es zählt in keinem Zähler und steht nicht im Kalender; gemeldet wird nur die Ankunft beim Empfänger."}
+      }
+    },
+    "remove_parcel": {
+      "name": "Paket entfernen",
+      "description": "Ein Paket nicht mehr verfolgen.",
+      "fields": {"number": {"name": "Sendungsnummer", "description": "Zu entfernendes Paket."}}
+    },
+    "rename_parcel": {
+      "name": "Paket umbenennen",
+      "description": "Bezeichnung eines Pakets ändern.",
+      "fields": {
+        "number": {"name": "Sendungsnummer", "description": "Umzubenennendes Paket."},
+        "name": {"name": "Name", "description": "Neue Bezeichnung, leer zum Entfernen."}
+      }
+    },
+    "mark_delivered": {
+      "name": "Als erhalten markieren",
+      "description": "Ein Paket von Hand als erhalten markieren: Es gilt ab jetzt als zugestellt und bleibt es. Für Bestellungen ohne Zustell-Mail und Pakete, deren „Zugestellt“ nie kommt.",
+      "fields": {"number": {"name": "Sendungsnummer", "description": "Paket, das angekommen ist."}}
+    },
+    "set_tracking_number": {
+      "name": "Sendungsnummer eintragen",
+      "description": "Einer Bestellung die Sendungsnummer des Paketdienstes (DHL, DPD …) geben. Eine neue Nummer wird ab jetzt abgefragt und lässt sich ändern, bis eine Mail sie nennt; ein Paket, das es unter der Nummer schon gibt, wird mit der Bestellung zusammengeführt.",
+      "fields": {
+        "number": {"name": "Bestellung", "description": "Nummer der Bestellung (wie im Attribut number)."},
+        "tracking_number": {"name": "Sendungsnummer", "description": "Die Sendungsnummer des Paketdienstes. Leer: eine eingetippte Nummer wieder entfernen."},
+        "carrier": {"name": "Carrier", "description": "auto, dhl, dpd, gls, hermes, hes (Hermes Einrichtungs Service) oder ups."}
+      }
+    },
+    "set_outgoing": {
+      "name": "Richtung festlegen",
+      "description": "Ein Paket als von dir verschickt oder als von dir erwartet markieren. Ändert keinen Status und schickt keine Benachrichtigung; eine Mail ändert eine so festgelegte Richtung nie. Nicht für Bestellungen und Geschenke.",
+      "fields": {
+        "number": {"name": "Sendungsnummer", "description": "Zu änderndes Paket."},
+        "outgoing": {"name": "Von mir verschickt", "description": "An: Du hast das Paket verschickt. Aus: Es kommt zu dir."}
+      }
+    },
+    "refresh": {
+      "name": "Aktualisieren",
+      "description": "Jetzt abfragen, auch das Postfach, falls eingerichtet.",
+      "fields": {"number": {"name": "Sendungsnummer", "description": "Leer für alle Pakete."}}
+    },
+    "set_gift": {
+      "name": "Als Geschenk markieren",
+      "description": "Ein Paket oder alle noch nicht zugestellten Pakete als Geschenk markieren oder wieder sichtbar machen (Markieren darf jeder, nur das Wiedersichtbarmachen ist auf Personen beschränkt, die Geschenke sehen dürfen).",
+      "fields": {
+        "number": {"name": "Sendungsnummer", "description": "Zu änderndes Paket. Leer lassen, wenn alle offenen Pakete gewählt sind."},
+        "open_parcels": {"name": "Alle offenen Pakete", "description": "Statt eines Pakets alle noch nicht zugestellten Pakete ändern."},
+        "gift": {"name": "Geschenk", "description": "An markiert als Geschenk, aus macht es wieder sichtbar."},
+        "gift_for": {"name": "Geschenk für", "description": "Personen, für die das Geschenk ist. Diese sehen es nicht wie jemand, der Geschenke sehen darf, bekommen keine Meldung dazu und können es nicht ändern. Nur mit Geschenk an; eine leere Liste entfernt die Personen."}
+      }
+    },
+    "set_owner": {
+      "name": "Besitzer setzen",
+      "description": "Gibt ein Paket einer Person oder allen. Eine Mail ändert einen so gesetzten Besitzer nie mehr.",
+      "fields": {
+        "number": {"name": "Sendungsnummer", "description": "Paket, das geändert wird."},
+        "person": {"name": "Person", "description": "Eine unter Personen eingerichtete Person (person.…) oder all"}
+      }
+    },
+    "track_17track": {
+      "name": "Über 17track verfolgen",
+      "description": "Schickt ein Paket an 17track, um Ort, Zeitfenster und Verlauf zu ergänzen. Verbraucht 1 deiner 17track-Nummern.",
+      "fields": {"number": {"name": "Sendungsnummer", "description": "Paket aus der Liste."}}
+    }
+  }
+}
