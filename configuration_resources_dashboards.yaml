@@ -96,11 +96,11 @@ resources:
   - url: /local/community/ha-appliance-card/ha-appliance-card.js?v=v4.22.0
     type: module
 
-  # Aliexpress Tracking Card
-  # - url: /local/community/../lovelace-aliexpress-package-card/aliexpress_package_card.js
-  #   type: module
+  # parcel_tracker card
+  - url: /parcel_tracker/parcel-tracker-card.js?v=0.3.70-0e4fd6b4
+    type: module
 
-  # Tankerkoenig
+    # Tankerkoenig
   # - url: /local/community/lovelace-tankerkoenig-card/tankerkoenig-card.js
   #   type: module
 
