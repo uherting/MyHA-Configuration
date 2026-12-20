@@ -1,0 +1,52 @@
+# ############################################################
+#
+#  switching scenes
+#
+# ############################################################
+
+# ############################################################
+#  Activate Good Night scene at 10:30 PM
+# ############################################################
+- alias: Activate Good Night scene at 10:30 PM
+  id: "01a2902f-2f65-77ac-81c7-50effbcfe9bd"
+  description: "Activate the Good Night scene at 10:30 PM"
+  mode: single
+  max_exceeded: silent
+
+  initial_state: true
+  # --------------------- TRIGGER ---------------------
+  triggers:
+    - trigger: time
+      at: "22:30:00"
+  # -------------------- CONDITIONS -------------------
+  conditions: []
+  # --------------------- ACTIONS ---------------------
+  actions:
+    - action: scene.turn_on
+      target:
+        entity_id: scene.good_night
+
+# ############################################################
+#  Activate Good Morning scene
+# ############################################################
+- alias: Activate Good Morning scene
+  id: "01a2902f-a541-7499-a1e2-217c975a31bc"
+  description: "Activate the Good Morning scene"
+  mode: single
+  max_exceeded: silent
+
+  initial_state: true
+  # --------------------- TRIGGER ---------------------
+  triggers:
+    - trigger: time
+      at: "08:00:00"
+  # -------------------- CONDITIONS -------------------
+  conditions: []
+  # --------------------- ACTIONS ---------------------
+  actions:
+    - action: scene.turn_on
+      target:
+        entity_id: scene.good_morning
+# ############################################################
+#  END OF FILE
+# ############################################################

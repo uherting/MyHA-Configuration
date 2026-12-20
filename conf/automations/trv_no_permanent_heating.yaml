@@ -1,0 +1,46 @@
+# ############################################################
+#
+#  Automation for all TRVs
+#
+# ############################################################
+
+# ############################################################
+#  TRV boost workaround
+# ############################################################
+- alias: TRV boost workaround
+  id: "01a28f57-997e-7299-a7af-3949e980c65d"
+  description: "This automation handles L2 TRVs which report a hvac_mode of 'heat' for a certain time."
+  mode: single
+  max_exceeded: silent
+  initial_state: true
+  # --------------------- TRIGGER ---------------------
+  triggers:
+    - trigger: template
+      value_template: >
+        {{ states.climate
+          | selectattr('entity_id', 'search', 'trv')
+          | rejectattr('state', 'in', ['off', 'unavailable', 'unknown'])
+          | selectattr('attributes.hvac_action', 'in', ['heating'])
+          | list | count > 0 }}
+  # -------------------- CONDITIONS -------------------
+  condition: []
+  # --------------------- ACTIONS ---------------------
+  actions:
+    # ------------- AFFECTED TRVs GET CHECKED and SWITCHED TO AUTO ----------
+    - variables:
+        hot_trvs: >
+          {{ states.climate
+            | selectattr('entity_id', 'search', 'trv')
+            | rejectattr('state', 'in', ['off', 'unavailable', 'unknown'])
+            | selectattr('attributes.hvac_action', 'in', ['heating'])
+            | map(attribute='entity_id') | list }}
+    - repeat:
+        for_each: "{{ hot_trvs }}"
+        sequence:
+          # according to other automations
+          - action: script.trv_no_permanent_heating
+            data:
+              trv: "{{ repeat.item }}"
+# ############################################################
+#  END OF FILE
+# ############################################################

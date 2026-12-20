@@ -27,7 +27,7 @@
   condition: []
   # --------------------- ACTIONS ---------------------
   actions:
-    # ------------- TRV GETS SWITCHED OFF ----------
+    # ------------- AFFECTED TRVs GET SWITCHED OFF ----------
     - variables:
         hot_trvs: >
           {{ states.climate
@@ -43,13 +43,6 @@
           - action: script.trv_overheat_protection
             data:
               trv: "{{ repeat.item }}"
-          # according to duckduck ai:
-          # - action: script.turn_on
-          #   target:
-          #     entity_id: script.trv_overheat_protection
-          #   data:
-          #     variables:
-          #       trv: "{{ repeat.item }}"
 # ############################################################
 #  END OF FILE
 # ############################################################
