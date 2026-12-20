@@ -78,7 +78,10 @@ def _actions(data: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def targets_of(service: str, service_data: dict[str, Any]) -> list[str]:
-    """Targets of a notify call: `notify.<service>` or the entities of send_message."""
+    """Targets of a notify call: `notify.<service>` or the entities of send_message.
+
+    Device, area, floor and label targets are turned into entities before (targets.expand_send_message).
+    """
     if service == "send_message":
         return [e for e in _as_list(service_data.get("entity_id")) if e.startswith("notify.")]
     return [f"notify.{service}"]

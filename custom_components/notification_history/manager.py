@@ -34,7 +34,7 @@ from .const import (
 )
 from .normalize import normalize_call
 from .store import HistoryStore
-from .targets import _legacy_index, resolve
+from .targets import _legacy_index, expand_send_message, resolve
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -146,9 +146,10 @@ class HistoryManager:
         rows = await async_fetch_past(self.hass, self.store.max_days)
         filled = 0
         for ts, context_id, user_id, data in rows:
+            service = data.get("service", "")
             records, _ = normalize_call(
-                data.get("service", ""),
-                data.get("service_data") or {},
+                service,
+                expand_send_message(self.hass, service, data.get("service_data") or {}),
                 ts=ts,
                 context_id=context_id or f"past-{ts}",
                 user_id=user_id,
@@ -227,6 +228,7 @@ class HistoryManager:
         *,
         live: bool,
     ) -> list[dict[str, Any]]:
+        service_data = expand_send_message(self.hass, service, service_data)
         records, removals = normalize_call(service, service_data, ts=ts, context_id=context_id, user_id=user_id)
         if not records and not removals:
             return []

@@ -5,9 +5,11 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.target import TargetSelection, async_extract_referenced_entity_ids
 from homeassistant.util import slugify
 
 from .const import EXCLUDED_PLATFORMS, EXCLUDED_SERVICES
+from .normalize import _as_list
 
 NOTIFY_SERVICES = "notify_services"  # hass.data key of notify/legacy.py (a HassKey, i.e. a str)
 
@@ -78,6 +80,27 @@ def resolve(hass: HomeAssistant, target: str, index: dict[str, str] | None = Non
         )
     info["excluded"] = service in EXCLUDED_SERVICES or info["platform"] in EXCLUDED_PLATFORMS
     return info
+
+
+def expand_send_message(hass: HomeAssistant, service: str, service_data: dict[str, Any]) -> dict[str, Any]:
+    """Replace the device, area, floor and label targets of send_message by their notify entities.
+
+    Home Assistant's own helper is used, so the entities are those the call is delivered to.
+    Other services are returned unchanged.
+    """
+    if service != "send_message" or not any(
+        service_data.get(key) for key in ("device_id", "area_id", "floor_id", "label_id")
+    ):
+        return service_data
+    explicit = _as_list(service_data.get("entity_id"))
+    selected = async_extract_referenced_entity_ids(hass, TargetSelection({**service_data, "entity_id": explicit}))
+    registry = er.async_get(hass)
+    indirect = {
+        entity_id
+        for entity_id in selected.indirectly_referenced
+        if (entry := registry.async_get(entity_id)) is None or entry.disabled_by is None
+    }
+    return {**service_data, "entity_id": sorted(selected.referenced | indirect)}
 
 
 def available_targets(hass: HomeAssistant) -> list[dict[str, Any]]:
