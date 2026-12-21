@@ -1,0 +1,29 @@
+# ############################################################
+#
+#  test_ret_val
+#
+# ############################################################
+
+# --------------------------------------------------------------
+# test_ret_val
+# --------------------------------------------------------------
+test_ret_val:
+  alias: Test return value
+  description: Return the supplied trv value suffixed with ' processed'
+  mode: single
+  fields:
+    trv:
+      name: Value
+      description: Value to return with the processed suffix
+      required: true
+      example: Uwe
+  sequence:
+    - variables:
+        trv_2b_processed:
+          value: "{{ trv ~ ' processed' }}"
+    - stop: Return processed value
+      response_variable: trv_2b_processed
+
+# ############################################################
+#  END OF FILE
+# ############################################################
