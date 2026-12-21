@@ -34,7 +34,7 @@
             | selectattr('entity_id', 'search', 'trv')
             | rejectattr('state', 'in', ['off', 'unavailable', 'unknown'])
             | selectattr('attributes.current_temperature', 'is_number')
-            | selectattr('attributes.current_temperature', 'gt', 24)
+            | selectattr('attributes.current_temperature', 'gt', 22)
             | map(attribute='entity_id') | list }}
     - repeat:
         for_each: "{{ hot_trvs }}"
