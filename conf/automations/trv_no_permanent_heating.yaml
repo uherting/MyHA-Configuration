@@ -5,7 +5,8 @@
 # ############################################################
 
 # ############################################################
-#  TRV boost workaround
+#  This automation determines which TRVs have to be switched to
+#  HVAC mode to auto to avoid permanent heating.
 # ############################################################
 - alias: TRV boost workaround
   id: "01a28f57-997e-7299-a7af-3949e980c65d"
@@ -20,7 +21,7 @@
         {{ states.climate
           | selectattr('entity_id', 'search', 'trv')
           | rejectattr('state', 'in', ['off', 'unavailable', 'unknown'])
-          | selectattr('attributes.hvac_action', 'in', ['heating'])
+          | selectattr('state', 'in', ['heat'])
           | list | count > 0 }}
   # -------------------- CONDITIONS -------------------
   condition: []
@@ -32,15 +33,29 @@
           {{ states.climate
             | selectattr('entity_id', 'search', 'trv')
             | rejectattr('state', 'in', ['off', 'unavailable', 'unknown'])
-            | selectattr('attributes.hvac_action', 'in', ['heating'])
+            | selectattr('state', 'in', ['heat'])
             | map(attribute='entity_id') | list }}
+    - action: script.test_ret_val2
+      data:
+        trvs: "{{ hot_trvs }}"
+      response_variable: trv_2b_processed
+
     - repeat:
-        for_each: "{{ hot_trvs }}"
+        for_each: "{{ trv_2b_processed }}"
         sequence:
-          # according to other automations
-          - action: script.trv_no_permanent_heating
+          # switch the TRV off
+          - action: climate.set_hvac_mode
+            target:
+              entity_id: "{{ repeat.item }}"
             data:
-              trv: "{{ repeat.item }}"
+              hvac_mode: "auto"
+          # create a notification ala 'hvac_mode was changed from heat to auto'
+          - action: script.persis_notif_create
+            data:
+              msg_title: "TRV hvac_mode change"
+              msg_text: "The hvac_mode was changed from heat to auto on for {{ repeat.item }}."
+              msg_text_prefix: ""
+              msg_text_suffix: ""
 # ############################################################
 #  END OF FILE
 # ############################################################

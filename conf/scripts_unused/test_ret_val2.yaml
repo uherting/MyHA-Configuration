@@ -1,0 +1,38 @@
+# ############################################################
+#
+#  test_ret_val2
+#
+# ############################################################
+
+# --------------------------------------------------------------
+# test_ret_val2
+# --------------------------------------------------------------
+test_ret_val2:
+  alias: Test return value
+  description: Return the supplied trv value suffixed with ' processed'
+  mode: single
+  fields:
+    trvs:
+      name: Value
+      description: Value to return with the processed suffix
+      required: true
+      example: ["Jim", "Robert", "John"]
+  sequence:
+    #-------------------------------------------------------------
+    # which trvs are heating and need to be processed
+    #-------------------------------------------------------------
+    #-------------------------------------------------------------
+    # return variables
+    #-------------------------------------------------------------
+    - variables:
+        trvs_2b_processed:
+          value: "{{ trv ~ ' processed' }}"
+    #-------------------------------------------------------------
+    # stop
+    #-------------------------------------------------------------
+    - stop: Return processed value
+      response_variable: trvs_2b_processed
+
+# ############################################################
+#  END OF FILE
+# ############################################################

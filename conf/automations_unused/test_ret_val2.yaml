@@ -1,0 +1,38 @@
+# ############################################################
+#
+#  test_ret_val
+#
+# ############################################################
+
+# ############################################################
+#  test_ret_val
+# ############################################################
+- alias: test_ret_val
+  id: "01a2990b-3214-747d-895b-881793116bcd"
+  description: "This automation tests the return value functionality of scripts."
+  mode: single
+  max_exceeded: silent
+  initial_state: true
+  # --------------------- TRIGGER ---------------------
+  triggers:
+    - trigger: time
+      at: "19:01:00"
+  # -------------------- CONDITIONS -------------------
+  condition: []
+  # --------------------- ACTIONS ---------------------
+  # ------------- CALL SCRIPT AND GET RETURN VALUE ----------
+  actions:
+    - variables:
+        hot_trvs: >
+          {{ states.climate
+            | selectattr('entity_id', 'search', 'trv')
+            | rejectattr('state', 'in', ['off', 'unavailable', 'unknown'])
+            | selectattr('state', 'in', ['heat'])
+            | map(attribute='entity_id') | list }}
+    - action: script.test_ret_val2
+      data:
+        trvs: "{{ hot_trvs }}"
+      response_variable: trv_2b_processed
+# ############################################################
+#  END OF FILE
+# ############################################################

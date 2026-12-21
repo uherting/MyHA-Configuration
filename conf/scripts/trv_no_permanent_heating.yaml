@@ -5,53 +5,24 @@
 # ############################################################
 
 # --------------------------------------------------------------
-# This script switches TRVs HVAC mode to auto
+# This script determines which TRVs have to be switched to
+# HVAC mode to auto to avoid permanent heating.
 # --------------------------------------------------------------
 trv_no_permanent_heating:
   alias: TRV boost workaround (single device)
   mode: parallel
   max: 50
   fields:
-    trv:
+    trvs:
       description: Climate entity ID of the TRV
       example: climate.living_room_trv
   sequence:
-    # # store the current hvac_mode temporarily
-    # - variables:
-    #     original_mode: "{{ states(trv) }}"
-
     # switch the TRV off
     - action: climate.set_hvac_mode
       target:
         entity_id: "{{ trv }}"
       data:
         hvac_mode: "auto"
-
-    # create a notification ala 'hvac_mode was changed from heat to auto'
-    - service: script.persis_notif_create
-      data:
-        msg_title: "TRV hvac_mode change"
-        msg_text: "The hvac_mode was changed from heat to auto on for {{ trv }}."
-        msg_text_prefix: ""
-        msg_text_suffix: ""
-
-    # wait until current_temperature is below 23
-    - wait_template: >
-        {{ state_attr(trv, 'current_temperature') | float(99) < 23 }}
-
-    # # restore the stored hvac_mode
-    # - action: climate.set_hvac_mode
-    #   target:
-    #     entity_id: "{{ trv }}"
-    #   data:
-    #     hvac_mode: "{{ original_mode }}"
-    # # create a notification ala 'protection off'
-    # - service: script.persis_notif_create
-    #   data:
-    #     msg_title: "TRV overheat protection"
-    #     msg_text: "The TRV overheat protection was switched off for {{ trv }}."
-    #     msg_text_prefix: ""
-    #     msg_text_suffix: ""
 
 # ############################################################
 #  END OF FILE
