@@ -2,7 +2,7 @@
 // The robot drawing and its CSS, loaded by the card the first time it shows one.
 export default function defineDrawing(deps) {
 // A page still running the card of an earlier release: an arrow to reload.
-if (!deps || deps.__v !== "5.38.6") return { draw: () => '<div class="machine" style="display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.5">\u21bb</div>', css: "" };
+if (!deps || deps.__v !== "5.39.3") return { draw: () => '<div class="machine" style="display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.5">\u21bb</div>', css: "" };
 let { ARC_BUTTONS, ARC_COLORS, BATTERY_LAYOUTS, BBQ_LAYOUTS, BLANKET_COLORS, CAMERA_LAYOUTS, CHARGER_MODES, CO2_ALERT, CO2_COLORS, CO2_WARN, CONVECTOR_LAYOUTS, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FT_FLAVORS, GAS_COLORS, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MOWER_COLORS, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHADE_COLORS, SHELTER_COLORS, SOFA_COLORS, SOLAR_LAYOUTS, STAIR_MATERIALS, T, TANK_COLORS, TOASTER_LAYOUTS, TOOL_PACK_COLORS, TREE_PALETTES, TV_LIFT_LAYOUTS, VACUUM_COLORS, VEHICLE_COLORS, co2LevelOf, cvF, esc, hueFinishOf, ntPhotoArea, ntTint, numberOrNull, photoH, t, thsColor, zoneColumns } = deps;
 // Moving air: each line slides along its way and fades at both ends, so the
 // loop has no seam. Only transform and opacity move: the browser's compositor
@@ -449,6 +449,99 @@ const ROBOT_BOX_SKINS = {
   black: { f0: "#4a5158", f1: "#2b3035", side: "#1d2125", top: "#565d64", edge: "rgba(0,0,0,.5)", panel: "#383e44", bay: "#0f1114", bay2: "#24282c" },
   gold: { f0: "#ffffff", f1: "#e4e9ed", side: "#c9d1d7", top: "#f6f8f9", edge: "rgba(0,0,0,.2)", panel: "gold", bay: "#8e99a2", bay2: "#d3dae0" },
 };
+// The tall station (#175), Mova Z70 style: two panels over the robot's bay,
+// a crystal column down its right side with a light bar in it.
+const ROBOT_TOWER_SKINS = {
+  stone: { f0: "#5b5f64", f1: "#30343a", side: "#1c1f22", top: "#44484d", edge: "rgba(0,0,0,.55)", speck: "rgba(255,255,255,.13)", bay: "#0d0f11", bay2: "#25282c" },
+  black: { f0: "#3c4146", f1: "#202428", side: "#15181b", top: "#3a3f44", edge: "rgba(0,0,0,.55)", speck: "", bay: "#0d0f11", bay2: "#25282c" },
+  white: { f0: "#ffffff", f1: "#e1e6ea", side: "#c4ccd2", top: "#f3f5f7", edge: "rgba(0,0,0,.2)", speck: "", bay: "#2b3035", bay2: "#555c63" },
+};
+// The tanks a sensor tells the level of, as windows wide enough to read at the
+// card's size: the clean water in blue, orange when it runs low, the dirty in
+// brown. A tank without a sensor has no window.
+function robotTankWindows(r, clean, dirty) {
+  const win = (cls, [x, y, w, h], pct, low) => {
+    const lv = Math.max(10, Math.min(100, pct)) / 100 * (h - 1.6);
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2.2" fill="#1f252a" stroke="#8d979f" stroke-width=".7"/>`
+      + `<rect class="rbx-lv ${cls}${low ? " rbx-low" : ""}" x="${x + .8}" y="${(y + h - .8 - lv).toFixed(2)}" width="${w - 1.6}" height="${lv.toFixed(2)}" rx="${Math.min(1.5, lv / 2).toFixed(2)}"/>`
+      + `<path d="M${x + 1.8} ${y + 2.2} V${y + h - 2.6}" stroke="rgba(255,255,255,.35)" stroke-width=".7" stroke-linecap="round"/>`;
+  };
+  const c = r.cleanTank ? tankLevel(r.cleanTank, 75, 5) : null, d = r.dirtyTank ? tankLevel(r.dirtyTank, 20, 95) : null;
+  return (d !== null ? win("rbx-d", dirty, d, false) : "") + (c !== null ? win("rbx-c", clean, c, c <= 15) : "");
+}
+// Where each station shows them: the clean water's window, then the dirty's.
+const ROBOT_TANK_WINS = {
+  box: [[20.5, 13, 17, 18], [58.5, 13, 17, 18]],
+  roborock: [[38.5, 14, 16, 20], [20, 14, 16, 20]],
+  tower: [[21, 13, 17, 15.5], [51, 13, 17, 15.5]],
+};
+let robotTowerN = 0;
+function robotTowerHtml(color, wins = "") {
+  const c = ROBOT_TOWER_SKINS[color] || ROBOT_TOWER_SKINS.stone;
+  const g = `rtw${robotTowerN++}`;
+  const X0 = 17, X1 = 79, Y0 = 10, Y1 = 74, DX = 9, DY = -5.5, BT = 52, CX = 72.4;
+  // Flecks of the stone finish, always the same so the drawing does not change.
+  // Soft light patches and fine grain, placed by a fixed sequence.
+  const rnd = (i, k) => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;
+  const specks = c.speck ? Array.from({ length: 12 }, (_, i) =>
+    `<ellipse cx="${(X0 + 3 + rnd(i, 1) * 50).toFixed(1)}" cy="${(Y0 + 3 + rnd(i, 2) * 36).toFixed(1)}" rx="${(3 + rnd(i, 3) * 6).toFixed(1)}" ry="${(1.6 + rnd(i, 4) * 3).toFixed(1)}" opacity=".35"/>`).join("")
+    + Array.from({ length: 90 }, (_, i) =>
+      `<circle cx="${(X0 + .8 + rnd(i, 5) * 54).toFixed(1)}" cy="${(Y0 + .8 + rnd(i, 6) * 40.4).toFixed(1)}" r="${(.12 + rnd(i, 7) * .22).toFixed(2)}"/>`).join("") : "";
+  return `<svg class="rbx rtw" viewBox="0 0 96 106" aria-hidden="true"><defs>
+<linearGradient id="${g}f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c.f0}"/><stop offset=".55" stop-color="${c.f1}"/><stop offset="1" stop-color="${c.f0}"/></linearGradient>
+<linearGradient id="${g}c" x1="0" x2="1"><stop offset="0" stop-color="#e9f4fa" stop-opacity=".85"/><stop offset=".16" stop-color="#9fb6c4" stop-opacity=".5"/><stop offset=".5" stop-color="#5d7482" stop-opacity=".35"/><stop offset=".84" stop-color="#b9cfdb" stop-opacity=".55"/><stop offset="1" stop-color="#f2fafe" stop-opacity=".8"/></linearGradient>
+<linearGradient id="${g}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.bay}"/><stop offset="1" stop-color="${c.bay2}"/></linearGradient></defs>
+<path d="M${X1} ${Y0} L${X1 + DX} ${Y0 + DY} V${Y1 + DY} L${X1} ${Y1} Z" fill="${c.side}" stroke="${c.edge}" stroke-width=".45"/>
+<path d="M${X0} ${Y0} L${X0 + DX} ${Y0 + DY} H${X1 + DX} L${X1} ${Y0} Z" fill="${c.top}" stroke="${c.edge}" stroke-width=".45"/>
+<rect x="${X0}" y="${Y0}" width="${CX - X0}" height="${BT - Y0}" fill="url(#${g}f)" stroke="${c.edge}" stroke-width=".45"/>
+<g fill="${c.speck || "none"}">${specks}</g>
+<path d="M${X0} 31 H${CX}" stroke="${c.edge}" stroke-width=".55"/>${wins}
+<rect x="${CX}" y="${Y0}" width="${X1 - CX}" height="${BT - Y0 + 1}" fill="${c.f1}"/>
+<rect x="${CX}" y="${Y0}" width="${X1 - CX}" height="${BT - Y0 + 1}" fill="url(#${g}c)" stroke="rgba(0,0,0,.35)" stroke-width=".35"/>
+<path d="M${CX} ${Y0 + 9} L${X1} ${Y0 + 3} V${Y0 + 7} L${CX} ${Y0 + 14} Z M${CX} 37 L${X1} 30 V32 L${CX} 39.4 Z" fill="rgba(255,255,255,.3)"/>
+<path d="M${CX + 1.5} ${Y0 + 1} V${BT}" stroke="rgba(255,255,255,.55)" stroke-width=".35"/>
+<rect x="${CX + 1.6}" y="${Y0 + 3}" width="3.4" height="${BT - Y0 - 6}" rx="1.7" fill="#0b0f12"/>
+<rect class="rbx-led rtw-led" x="${CX + 2.3}" y="${Y0 + 4}" width="2" height="${BT - Y0 - 8}" rx="1"/>
+<rect x="${X0}" y="${BT}" width="${X1 - X0}" height="${Y1 - BT}" fill="url(#${g}b)" stroke="${c.edge}" stroke-width=".45"/>
+<path d="M${X0 + 2.5} ${BT + 2.4} H${X1 - 2.5}" stroke="rgba(255,255,255,.12)" stroke-width=".7"/>
+<path d="M${X0 - 2} ${Y1} H${X1 + 6} L${X1 - 2} 89 H${X0 - 7} Z" fill="${c.side}" stroke="${c.edge}" stroke-width=".45" opacity=".9"/>
+<path d="M${X0 + 4} 77.5 H${X1 - 2} M${X0} 82.5 H${X1 - 4}" stroke="rgba(255,255,255,.07)" stroke-width=".5"/>${robotSpill(c)}</svg>`;
+}
+// Roborock's Ultra dock (HACF #301): a plain front, three lids on its top (the
+// dirty water in its grey frame, the clean water, the dust bin and its slot),
+// and a dark hood opening onto a ribbed ramp.
+const ROBOT_ROBOROCK_SKINS = {
+  white: { f0: "#ffffff", f1: "#e9edf0", side: "#cdd4d9", top: "#dfe4e8", lid: "#fbfcfd", lidf: "#d9dfe4", frame: "#8c949b", edge: "rgba(0,0,0,.22)", mark: "rgba(0,0,0,.45)" },
+  black: { f0: "#474d53", f1: "#2a2f34", side: "#1b1f23", top: "#24292d", lid: "#4d545b", lidf: "#30363b", frame: "#7b838a", edge: "rgba(0,0,0,.55)", mark: "rgba(255,255,255,.5)" },
+};
+let robotRoborockN = 0;
+function robotRoborockHtml(color, wins = "") {
+  const c = ROBOT_ROBOROCK_SKINS[color] || ROBOT_ROBOROCK_SKINS.white;
+  const g = `rrk${robotRoborockN++}`;
+  const X0 = 17, X1 = 79, Y0 = 10, Y1 = 74, DX = 9, DY = -5.5, BT = 47;
+  // A lid: its front edge, then its top leaning back.
+  const lid = (a, b, h, stroke) => `<path d="M${a} ${Y0 - .3} V${Y0 - h} L${a + 6.4} ${Y0 - h - 4} H${b + 6.4} V${Y0 - 4.2} L${b} ${Y0 - .3} Z" fill="${c.lidf}" stroke="${stroke}" stroke-width=".5" stroke-linejoin="round"/>`
+    + `<path d="M${a} ${Y0 - h} L${a + 6.4} ${Y0 - h - 4} H${b + 6.4} L${b} ${Y0 - h} Z" fill="${c.lid}" stroke="${stroke}" stroke-width=".4" stroke-linejoin="round"/>`;
+  const drop = (x, y, col) => `<path d="M${x} ${y - 1.1} q1.3 1.1 0 1.7 q-1.5 -.5 0 -1.7 Z" fill="none" stroke="${col}" stroke-width=".4"/>`;
+  return `<svg class="rbx rrk" viewBox="0 0 96 106" aria-hidden="true"><defs>
+<linearGradient id="${g}f" x1="0" x2="1"><stop offset="0" stop-color="${c.f1}"/><stop offset=".25" stop-color="${c.f0}"/><stop offset=".8" stop-color="${c.f0}"/><stop offset="1" stop-color="${c.f1}"/></linearGradient>
+<linearGradient id="${g}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4046"/><stop offset=".4" stop-color="#23272b"/><stop offset="1" stop-color="#0e1012"/></linearGradient></defs>
+<path d="M${X1} ${Y0} L${X1 + DX} ${Y0 + DY} V${Y1 + DY} L${X1 + 5} ${Y1 - 3} L${X1} ${BT + 2} Z" fill="${c.side}" stroke="${c.edge}" stroke-width=".45"/>
+<path d="M${X1} ${BT} L${X1 + 5.4} ${Y1 - 3.3} L${X1} ${Y1} Z" fill="#1a1d20"/>
+<path d="M${X0} ${Y0} L${X0 + DX} ${Y0 + DY} H${X1 + DX} L${X1} ${Y0} Z" fill="${c.top}" stroke="${c.edge}" stroke-width=".45"/>
+${lid(18.2, 35.4, 2.6, c.frame)}${lid(37, 54, 2.2, c.edge)}${lid(55.8, 77.8, 1.6, c.edge)}
+${drop(24.4, 6.2, c.mark)}${drop(42.6, 6.6, "#3fa7e8")}<path d="M65 6.6 L67 5.3 H76.4 L74.4 6.6 Z" fill="#15181b"/>
+<path d="M${X0} ${Y0} H${X1} V${BT - 2} Q${X1} ${BT} ${X1 - 2} ${BT} H${X0 + 2} Q${X0} ${BT} ${X0} ${BT - 2} Z" fill="url(#${g}f)" stroke="${c.edge}" stroke-width=".45"/>${wins}
+<path d="M${wins ? "61.5 17.6 H70.5" : "43.5 17.6 H52.5"}" stroke="${c.mark}" stroke-width=".9" stroke-linecap="round" stroke-dasharray="1.1 .75"/>
+<g class="rbx-win"><rect x="56" y="24" width="19" height="13" rx="1.8" fill="rgba(40,46,52,.5)"/><rect class="rbx-dustlv" x="56" y="30.6" width="19" height="6.4" rx="1.2" fill="rgba(150,125,90,.85)"/>
+<g class="rbx-dust" fill="#a1886a"><circle cx="61" cy="46" r=".9"/><circle cx="65.5" cy="47" r=".8"/><circle cx="70" cy="46" r=".9"/></g></g>
+<rect class="rbx-led" x="45.4" y="41.4" width="5.2" height="1.2" rx=".6"/>
+<path d="M${X0} ${BT - .4} Q${X0 + .4} ${BT} ${X0 + 2} ${BT} H${X1 - 2} Q${X1 - .4} ${BT} ${X1} ${BT - .4} V${Y1} H${X0} Z" fill="url(#${g}h)"/>
+<path d="M${X0 + 1} ${BT + .5} H${X1 - 1} L${X1 - 6} 54.5 H${X0 + 6} Z" fill="#2d3237"/>
+<g fill="none" stroke="rgba(255,255,255,.07)" stroke-width=".6"><path d="M38 54 Q48 48.6 58 54"/><path d="M33.5 54 Q48 46.6 62.5 54"/><path d="M29 54 Q48 44.8 67 54"/></g>
+<path d="M${X0} ${Y1} H${X1} L${X1 + 5} ${Y1 - 3} L${X1 + 4} 84 Q${X1 + 2} 89 ${X1 - 6} 90 H56 Q53.6 90 53 88.6 Q52 86.6 48 86.6 Q44 86.6 43 88.6 Q42.4 90 40 90 H${X0} Q${X0 - 6} 89 ${X0 - 7} 85 Z" fill="#202427" stroke="rgba(0,0,0,.6)" stroke-width=".45"/>
+<path d="${Array.from({ length: 6 }, (_, i) => `M${X0 - 4 + i * .3} ${79 + i * 1.7} H${X0 + 14} M${X1 - 16} ${79 + i * 1.7} H${X1 + 2 - i * .3}`).join(" ")}" stroke="rgba(255,255,255,.13)" stroke-width=".5"/>${robotSpill({ ...c, top: c.lid })}</svg>`;
+}
 // A tank's level to draw: its number, or full or low when its sensor says
 // so, or the usual level when nothing says it.
 function tankLevel(tk, usual, raisedPct) {
@@ -462,7 +555,7 @@ function tankVars(r) {
   return v.length ? ` style="${v.join("; ")}"` : "";
 }
 let robotBoxN = 0;
-function robotBoxHtml(color, tanks) {
+function robotBoxHtml(color, tanks, wins = "") {
   const k = ROBOT_BOX_SKINS[color] ? color : "white";
   const c = ROBOT_BOX_SKINS[k];
   const g = `rbx${robotBoxN++}`;
@@ -471,7 +564,7 @@ function robotBoxHtml(color, tanks) {
   // A level window: its frame, then the water at its height.
   const tank = (cls, x, pct) => `<rect x="${x}" y="15" width="4.4" height="16" rx="1.8" fill="rgba(0,0,0,.2)" stroke="${c.edge}" stroke-width=".35"/>`
     + `<rect class="rbx-lv ${cls}" x="${x + .7}" y="${15.7 + 14.6 * (1 - pct / 100)}" width="3" height="${14.6 * pct / 100}" rx="1.2"/>`;
-  const gauges = tanks ? tank("rbx-c", X0 + 5, tanks[0]) + tank("rbx-d", X1 - 9.4, tanks[1]) : "";
+  const gauges = wins || (tanks ? tank("rbx-c", X0 + 5, tanks[0]) + tank("rbx-d", X1 - 9.4, tanks[1]) : "");
   return `<svg class="rbx" viewBox="0 0 96 106" aria-hidden="true"><defs>
 <linearGradient id="${g}g" x1="0" x2="1"><stop offset="0" stop-color="#c9b68a"/><stop offset=".45" stop-color="#f1e6c8"/><stop offset="1" stop-color="#b6a274"/></linearGradient>
 <linearGradient id="${g}f" x1="0" x2="1"><stop offset="0" stop-color="${c.f1}"/><stop offset=".35" stop-color="${c.f0}"/><stop offset="1" stop-color="${c.f1}"/></linearGradient>
@@ -547,6 +640,7 @@ function robotHtml(cls, r) {
   const err = ROBOT_MANGA + ROBOT_ANGER + robotAskHtml(r.notice);
   // The camera module some robots carry on their bumper (#69).
   const cam = r.camera ? `<i class="rbt-cam"></i><i class="rbt-camb"></i>` : "";
+  const wins = ([clean, dirty]) => robotTankWindows(r, clean, dirty);
   let inner;
   if (layout === "mower") {
     const sh = r.shelter ? shelterHtml(r.shelter, r.shelterColor) : { back: "", front: "" };
@@ -557,7 +651,8 @@ function robotHtml(cls, r) {
   } else if (layout === "mop") {
     const lvl = r.water !== null && r.water !== undefined ? ` style="--lvl: ${Math.round(r.water)}%"` : "";
     const tk = tankVars(r);
-    const dock = r.box ? robotBoxHtml(r.boxColor, [tankLevel(r.cleanTank, 75, 5), tankLevel(r.dirtyTank, 20, 95)])
+    const dock = r.tower ? robotTowerHtml(r.boxColor, wins(ROBOT_TANK_WINS.tower)) : r.roborock ? robotRoborockHtml(r.boxColor, wins(ROBOT_TANK_WINS.roborock))
+      : r.box ? robotBoxHtml(r.boxColor, [75, 20], wins(ROBOT_TANK_WINS.box))
       : `<div class="rbt-mcap"></div><div class="rbt-mdock"${tk}><div class="rbt-tk rbt-c"><i></i></div><div class="rbt-tk rbt-d"><i></i></div><i class="rbt-dled"></i></div>
           <div class="rbt-plate"></div><div class="rbt-pcap"></div>`;
     inner = `<div class="${floorCls}"><i class="rbt-trace rbt-t1 rbt-wet"></i><i class="rbt-trace rbt-t2 rbt-wet"></i></div>
@@ -567,9 +662,8 @@ function robotHtml(cls, r) {
           <div class="rbt-bubbles">${"<b></b>".repeat(4)}</div>`;
   } else {
     const combo = layout === "combo";
-    const lvl = r.water !== null && r.water !== undefined ? ` style="--lvl: ${Math.round(r.water)}%"` : "";
-    const tanks = combo || r.cleanTank || r.dirtyTank ? [tankLevel(r.cleanTank, 75, 5), tankLevel(r.dirtyTank, 20, 95)] : null;
-    const dock = r.box ? robotBoxHtml(r.boxColor, tanks)
+    const dock = r.tower ? robotTowerHtml(r.boxColor, wins(ROBOT_TANK_WINS.tower)) : r.roborock ? robotRoborockHtml(r.boxColor, wins(ROBOT_TANK_WINS.roborock))
+      : r.box ? robotBoxHtml(r.boxColor, combo ? [75, 20] : null, wins(ROBOT_TANK_WINS.box))
       : combo ? `<div class="rbt-mcap"></div><div class="rbt-mdock"${tankVars(r)}><div class="rbt-tk rbt-c"><i></i></div><div class="rbt-tk rbt-d"><i></i></div><i class="rbt-dled"></i><div class="rbt-bin"><div class="rbt-fill"></div>${"<b></b>".repeat(3)}</div></div>
           <div class="rbt-plate"></div><div class="rbt-pcap"></div>`
       : `<div class="rbt-dock"><i class="rbt-dled"></i><div class="rbt-bin"><div class="rbt-fill"></div>${"<b></b>".repeat(3)}</div></div><div class="rbt-dcap"></div>${ROBOT_TOWER_SPILL}
@@ -577,13 +671,21 @@ function robotHtml(cls, r) {
     const wet = combo && r.cleanMode !== "vacuum" ? `<i class="rbt-trace rbt-t1 rbt-wet"></i><i class="rbt-trace rbt-t2 rbt-wet"></i>` : "";
     const wash = combo ? `${airFlow("rbt-vapor", 44, 17)}
           <div class="rbt-bubbles">${"<b></b>".repeat(4)}</div>` : "";
+    // The water left, on a gauge beside the drawing, only when a sensor or the
+    // robot itself says it (#175).
+    const left = mode === "empty" ? 0 : r.water;
+    const water = combo && left !== null && left !== undefined
+      ? `<div class="rbt-wg${left <= 15 ? " rbt-low" : ""}" style="--lvl: ${Math.max(6, Math.round(left))}%"><svg viewBox="0 0 8 9" aria-hidden="true"><path d="M4 .6 C4 .6 .9 4.2 .9 5.8 A3.1 3.1 0 0 0 7.1 5.8 C7.1 4.2 4 .6 4 .6 Z"/></svg><span><i></i></span></div>` : "";
+    // The mop roller, out of the robot's side while the station washes or
+    // dries it, turning in hot water (#175).
+    const roller = combo && r.tower ? `<div class="rbt-roll"><i></i></div><div class="rbt-drops">${"<b></b>".repeat(3)}</div>` : "";
     inner = `<div class="${floorCls}">${wet}</div>
-          ${dock}
-          <div class="rbt-rb"${combo ? lvl : ""}>${combo ? `<div class="rbt-pad"></div>` : ""}<div class="rbt-brush"><i></i></div><div class="rbt-sd"></div><div class="rbt-bmp"></div><div class="rbt-tp"></div><div class="rbt-lidw"></div><div class="rbt-lid"></div>${combo ? `<div class="rbt-tank"><i></i></div>` : ""}<div class="rbt-ring"></div>${cam}${err}</div>
+          ${dock}${water}${roller}
+          <div class="rbt-rb">${combo ? `<div class="rbt-pad"></div>` : ""}<div class="rbt-brush"><i></i></div><div class="rbt-sd"></div><div class="rbt-bmp"></div><div class="rbt-tp"></div><div class="rbt-lidw"></div><div class="rbt-lid"></div><div class="rbt-ring"></div>${r.tower ? `<i class="rbt-tled"></i>` : ""}${cam}${err}</div>
           ${wash}`;
   }
   return `
-        <div class="machine ${cls} rbt rbt-l-${layout} rbt-m-${draw}${r.cleanMode ? ` rbt-cm-${r.cleanMode}` : ""}${r.base ? " rbt-base" : ""}${r.bag ? " rbt-bag" : ""}${r.notice && r.notice !== "bag" ? ` rbt-n-${r.notice}` : ""}${r.box && layout !== "mower" ? ` rbt-box rbx-${ROBOT_BOX_SKINS[r.boxColor] ? r.boxColor : "white"}` : ""}${r.shelter ? ` rbt-roof rbt-sh-${r.shelter}` : ""}">
+        <div class="machine ${cls} rbt rbt-l-${layout} rbt-m-${draw}${r.cleanMode ? ` rbt-cm-${r.cleanMode}` : ""}${r.base ? " rbt-base" : ""}${r.turret && ["vacuum", "combo"].includes(layout) ? " rbt-turret" : ""}${r.bag ? " rbt-bag" : ""}${r.notice && r.notice !== "bag" ? ` rbt-n-${r.notice}` : ""}${r.tower && layout !== "mower" ? ` rbt-box rbt-tower rbx-${ROBOT_TOWER_SKINS[r.boxColor] ? r.boxColor : "stone"}` : r.roborock && layout !== "mower" ? ` rbt-box rbt-rrk rbx-${r.boxColor === "black" ? "black" : "white"}` : r.box && layout !== "mower" ? ` rbt-box rbx-${ROBOT_BOX_SKINS[r.boxColor] ? r.boxColor : "white"}` : ""}${r.ldsIn ? " rbt-lds-in" : ""}${r.shelter ? ` rbt-roof rbt-sh-${r.shelter}` : ""}">
           ${inner}
         </div>`;
 }
@@ -706,9 +808,35 @@ css: () => `${NT_CSS}${MINI_LCD_CSS}
         .rbt-m-cleaning .rbt-rb .rbt-pad{background:#81d4fa}
         .rbt-cm-vacuum.rbt-m-cleaning .rbt-rb .rbt-pad{background:#cfd8dc}
         .rbt-cm-mop.rbt-m-cleaning .rbt-rb .rbt-brush i{animation:none}
-        .rbt-rb .rbt-tank{left:6px;top:5px;width:11px;height:7px;border-radius:2.5px;background:rgba(15,18,22,.35);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
-        .rbt-rb .rbt-tank i{position:absolute;left:0;right:0;bottom:0;height:var(--lvl,70%);background:linear-gradient(180deg,#81d4fa,#29b6f6)}
-        .rbt-m-empty .rbt-rb .rbt-tank i{background:#ff9800;height:12%}
+        .rbt-l-combo.rbt-m-charging .rbt-rb .rbt-pad,.rbt-l-combo.rbt-m-emptying .rbt-rb .rbt-pad{display:none}
+        .rbt-wg{left:2px;top:14px;width:8px;height:46px}
+        .rbt-wg svg{position:absolute;left:.5px;top:0;width:7px;height:8px;fill:#29b6f6}
+        .rbt-wg span{position:absolute;left:0;top:10px;width:8px;height:36px;box-sizing:border-box;border-radius:4px;border:1px solid #8d979f;background:#1f252a;overflow:hidden}
+        .rbt-wg i{position:absolute;left:0;right:0;bottom:0;height:var(--lvl,70%);background:linear-gradient(180deg,#81d4fa,#29b6f6)}
+        .rbt-wg.rbt-low svg{fill:#ff7043}
+        .rbt-wg.rbt-low i{background:#ff7043}
+        .rbt-wg span::after{content:"";position:absolute;left:1.4px;top:3px;bottom:3px;width:.9px;border-radius:1px;background:rgba(255,255,255,.4)}
+        .rbt-roll,.rbt-drops{display:none;position:absolute}
+        .rbt-tower.rbt-m-washing .rbt-roll,.rbt-tower.rbt-m-drying .rbt-roll{display:block;left:2px;top:73px;width:30px;height:9px;border-radius:4.5px;overflow:hidden;background:#e7c9b8;box-shadow:0 0 0 .5px rgba(90,60,45,.7),0 0 5px 1px rgba(255,150,70,.75)}
+        .rbt-roll i{position:absolute;left:0;right:0;top:0;height:18px;background:radial-gradient(circle at 25% 25%,#b98f7c 0 .55px,transparent .8px) 0 0/3px 3px,radial-gradient(circle at 75% 75%,#fff3ea 0 .6px,transparent .85px) 0 0/3px 3px,repeating-linear-gradient(115deg,rgba(150,105,85,.28) 0 1px,transparent 1px 4.5px)}
+        .rbt-roll::after{content:"";position:absolute;inset:0;border-radius:4.5px;background:linear-gradient(180deg,rgba(255,255,255,.55),transparent 40%,rgba(90,50,30,.45))}
+        .rbt-m-washing .rbt-roll i{animation:rbt-rollup .5s linear infinite}
+        .rbt-m-drying .rbt-roll i{animation:rbt-rollup 3s linear infinite}
+        @keyframes rbt-rollup{0%{transform:translateY(-9px)}100%{transform:translateY(0)}}
+        .rbt-tower.rbt-m-washing .rbt-drops{display:block;left:2px;top:80px;width:28px;height:8px}
+        .rbt-drops b{position:absolute;top:0;width:2px;height:3px;border-radius:50% 50% 50% 50%/65% 65% 35% 35%;background:#4fc3f7;opacity:0;animation:rbt-dropf .9s ease-in infinite;animation-delay:var(--d0,0s)}
+        .rbt-drops b:nth-child(1){left:5px}
+        .rbt-drops b:nth-child(2){left:13px;--d0:.3s}
+        .rbt-drops b:nth-child(3){left:20px;--d0:.6s}
+        @keyframes rbt-dropf{0%{transform:translateY(-1px);opacity:0}20%{opacity:1}100%{transform:translateY(8px);opacity:0}}
+        .rbt-tower .rbt-bubbles{display:none}
+        .rbt-tower.rbt-m-washing .rbt-rb .rbt-pad,.rbt-tower.rbt-m-drying .rbt-rb .rbt-pad{display:none}
+        .rbt-tower .rbt-vapor{left:-4px;top:58px;width:34px}
+        .machine.rbt.rbt-turret{--b:var(--ac-body,#f1f3f5);--bh:var(--ac-body-hi,#ffffff);--bl:var(--ac-body-lo,#b9c0c6)}
+        .rbt-turret .rbt-rb .rbt-tp{background:radial-gradient(circle at 35% 84%,transparent 0 .8px,rgba(110,120,128,.65) .9px 1.3px,transparent 1.5px),radial-gradient(circle at 65% 84%,transparent 0 .8px,rgba(110,120,128,.65) .9px 1.3px,transparent 1.5px),linear-gradient(170deg,transparent 0 48.6%,rgba(110,120,128,.55) 49% 51%,transparent 51.4%),radial-gradient(ellipse at 45% 40%,var(--bh),var(--b) 80%)}
+        .rbt-turret .rbt-rb .rbt-lid{left:18.5px;top:-2.5px;width:15px;height:6px;background:radial-gradient(ellipse at 42% 35%,var(--bh),var(--b) 85%);box-shadow:0 0 0 .5px rgba(90,98,105,.6)}
+        .rbt-turret .rbt-rb .rbt-lidw{left:18.5px;top:.5px;width:15px;height:8px;border-radius:0 0 7.5px 7.5px/0 0 3px 3px;background:linear-gradient(180deg,var(--b) 0 34%,#f4622a 34% 66%,var(--b) 66%);box-shadow:0 0 0 .5px rgba(90,98,105,.6)}
+        .rbt-turret .rbt-rb .rbt-ring{left:23.5px;top:12.4px;width:5px;height:2.6px;background:var(--bh)}
         .rbt-l-combo.rbt-m-empty .rbt-rb{transform:translate(-16px,14px)}
         .rbt-l-combo .rbt-mdock .rbt-tk{height:19px}
         .rbt-mdock .rbt-bin{left:13px;top:26px;width:26px;height:14px}
@@ -859,7 +987,8 @@ css: () => `${NT_CSS}${MINI_LCD_CSS}
         .rbt-l-vacuum .rbt-floor,.rbt-l-mop .rbt-floor,.rbt-l-combo .rbt-floor{left:0;width:78px;clip-path:none;overflow:hidden;transform:skewX(-28deg);transform-origin:50% 100%}
         .machine.rbt.rbx-white,.machine.rbt.rbx-gold{--b:var(--ac-body,#eef1f3);--bh:var(--ac-body-hi,#ffffff);--bl:var(--ac-body-lo,#aab3ba);--dk:#3a4046;--dkh:#555c63}
         .rbx-lv.rbx-c{fill:#29b6f6}
-        .rbx-lv.rbx-d{fill:#8d6e4f}
+        .rbx-lv.rbx-c.rbx-low{fill:#ff7043}
+        .rbx-lv.rbx-d{fill:#a07c58}
         .rbx-win{display:none}
         .rbt-m-emptying .rbx-win,.rbt-m-full .rbx-win{display:inline}
         .rbx-dustlv{transform-box:fill-box;transform-origin:50% 100%}
@@ -897,11 +1026,30 @@ css: () => `${NT_CSS}${MINI_LCD_CSS}
         .rbx-dust circle:nth-child(3){--d0:.6s}
         @keyframes rbx-dust{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(-10px);opacity:0}}
         @keyframes rbx-fill{0%{transform:scaleY(1)}100%{transform:scaleY(1.7)}}
+        .rtw-led{fill:#5d666e}
+        .rbt-tower .rbt-ring{display:none}
+        .rbt-rrk .rbt-ring{display:none}
+        .rbt-rrk .rbt-rb .rbt-tp{background:linear-gradient(115deg,var(--bh,#fff) 8%,#c3cacf 42%,#eef1f3 68%,#aab2b8 100%)}
+        .rbt-rrk .rbt-rb .rbt-lid{background:radial-gradient(ellipse at 45% 35%,#fff,#dfe4e7 85%);box-shadow:0 0 0 .5px rgba(60,68,75,.45)}
+        .rbt-rrk .rbt-rb .rbt-lidw{height:6px;background:linear-gradient(180deg,#d7dde1 0 42%,#23282c 42% 74%,#e3e8eb 74%);box-shadow:0 0 0 .5px rgba(60,68,75,.45)}
+        .rbt-rrk.rbx-black .rbt-rb .rbt-tp{background:linear-gradient(115deg,#4a5158 8%,#2b3035 42%,#575f66 68%,#23282c 100%)}
+        .rbt-rrk.rbx-black .rbt-rb .rbt-lid{background:radial-gradient(ellipse at 45% 35%,#5a6269,#30363b 85%)}
+        .rbt-rrk.rbx-black .rbt-rb .rbt-lidw{background:linear-gradient(180deg,#3d444a 0 34%,#0e1012 34% 72%,#33393e 72%)}
+        .rbt-tower.rbt-m-cleaning .rtw-led,.rbt-tower.rbt-m-returning .rtw-led{fill:#35e0ff;filter:drop-shadow(0 0 1.6px #35e0ff)}
+        .rbt-tled{display:block;left:13px;top:12.4px;width:26px;height:1.2px;border-radius:.6px;background:linear-gradient(90deg,#1a8fa3 0 18%,#0f4f5a 18% 82%,#1a8fa3 82%)}
+        .rbt-m-cleaning .rbt-tled,.rbt-m-returning .rbt-tled{background:linear-gradient(90deg,#4ff0ff 0 18%,#22d3ee 18% 82%,#4ff0ff 82%);box-shadow:0 0 3px rgba(34,211,238,.8)}
+        .rbt-lid,.rbt-lidw{transition:transform .6s ease,opacity .6s ease}
+        .rbt-lds-in .rbt-lid{transform:translateY(2.6px) scaleY(.7)}
+        .rbt-lds-in .rbt-lidw{opacity:0}
         .rbx-led{fill:#9aa3ab}
         .rbx-black .rbx-led{fill:#5a636b}
         .rbt-m-charging .rbx-led,.rbt-m-emptying .rbx-led,.rbt-m-washing .rbx-led,.rbt-m-drying .rbx-led{fill:#2ecc71;animation:rbt-breathe 2.4s ease-in-out infinite}
         .rbt-m-full .rbx-led,.rbt-m-empty .rbx-led{fill:#ff9800}
         .rbt-m-error .rbx-led{fill:#f44336;animation:rbt-blink 1s steps(1) infinite}
+        .rbt-tower.rbt-m-charging .rtw-led,.rbt-tower.rbt-m-emptying .rtw-led,.rbt-tower.rbt-m-washing .rtw-led{fill:#35e0ff}
+        .rbt-tower.rbt-m-charging .rtw-led,.rbt-tower.rbt-m-emptying .rtw-led,.rbt-tower.rbt-m-washing .rtw-led,.rbt-tower.rbt-m-drying .rtw-led{animation-name:rtw-breathe}
+        @keyframes rtw-breathe{0%,100%{opacity:1}50%{opacity:.5}}
+        .rbt-tower.rbt-m-drying .rtw-led,.rbt-tower.rbt-m-paused .rtw-led{fill:#ff9800}
         .rbt-cam{display:block;left:19px;top:18.5px;width:14px;height:5px;border-radius:2px;background:#111417;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.22)}
         .rbt-cam::before{content:"";position:absolute;left:3.4px;top:1.2px;width:2.6px;height:2.6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#9fd3f0,#2d6b8f 45%,#0d1b24)}
         .rbt-cam::after{content:"";position:absolute;left:8.6px;top:1.8px;width:1.4px;height:1.4px;border-radius:50%;background:#e53935}
