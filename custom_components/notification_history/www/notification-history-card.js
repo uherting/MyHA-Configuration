@@ -2,7 +2,7 @@
 // integration, with their image, link and buttons. Data comes from the integration's
 // WebSocket commands (notification_history/list and /subscribe), not from an entity.
 
-const CARD_VERSION = "0.8.0";
+const CARD_VERSION = "0.8.1";
 
 const I18N = {
   en: {
@@ -466,7 +466,7 @@ class NotificationHistoryCard extends HTMLElement {
         .head { display: flex; align-items: center; gap: 12px; }
         .head ha-icon { --mdc-icon-size: 22px; color: var(--state-icon-color, var(--primary-color)); flex: none; }
         .txt { flex: 1; min-width: 0; }
-        .title { font-size: 15px; font-weight: 600; color: var(--primary-text-color); overflow-wrap: anywhere; }
+        .title { font-size: 15px; font-weight: 600; color: var(--primary-text-color); overflow-wrap: anywhere; white-space: pre-line; }
         .meta { font-size: 12px; color: var(--secondary-text-color); margin-top: 2px; }
         .status { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; flex: none;
                   color: var(--secondary-text-color); border: 1px solid var(--divider-color); }

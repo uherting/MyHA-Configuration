@@ -5,6 +5,7 @@
     "step": {
       "user": {
         "title": "Тип универсального термостата",
+        "description": "Выберите тип термостата, который хотите создать",
         "data": {
           "thermostat_type": "Тип термостата"
         },
@@ -27,13 +28,12 @@
           "power": "Управление питанием",
           "presence": "Обнаружение присутствия",
           "advanced": "Расширенные параметры",
-          "auto_start_stop": "Авто старт и стоп (устарело)",
           "valve_regulation": "Конфигурация регулировки клапана",
           "sync_device_internal_temp": "Синхронизация температуры устройства",
           "lock": "Управление блокировкой",
+          "humidity": "Влажность",
           "finalize": "Все готово",
           "configuration_not_complete": "Конфигурация не завершена",
-          "heating_failure_detection": "Обнаружение сбоев отопления (устарело)",
           "auto_tpi_configuration": "Auto TPI - Настройки"
         }
       },
@@ -42,12 +42,15 @@
         "description": "Функция блокировки предотвращает изменения в конфигурации термостата из пользовательского интерфейса или автоматизаций, сохраняя при этом работоспособность термостата.",
         "data": {
           "use_lock_central_config": "Использовать центральную конфигурацию блокировки",
+          "lock_code": "Необязательный PIN-код (4 цифры)",
           "lock_users": "Блокировка будет предотвращать команды от пользователей",
-          "lock_automations": "Блокировка будет предотвращать команды от автоматизаций и интеграций (например, планировщика)"
+          "lock_automations": "Блокировка будет предотвращать команды от автоматизаций и интеграций (например, планировщика)",
+          "auto_relock_sec": "Задержка автоматической блокировки"
         },
         "data_description": {
           "use_lock_central_config": "Отметьте, чтобы использовать центральную конфигурацию блокировки. Снимите флажок, чтобы использовать специальную конфигурацию блокировки для этого VTherm",
-          "lock_code": "Пин-код для разблокировки термостата (4 цифры)"
+          "lock_code": "Пин-код для разблокировки термостата (4 цифры)",
+          "auto_relock_sec": "Задержка в секундах перед автоматической повторной блокировкой после разблокировки. Установите 0, чтобы отключить. По умолчанию 30 секунд."
         }
       },
       "main": {
@@ -88,13 +91,7 @@
           "use_motion_feature": "Использовать обнаружение движения",
           "use_power_feature": "Использовать управление питанием",
           "use_presence_feature": "Использовать обнаружение присутствия",
-          "use_central_boiler_feature": "Использовать центральный котел. Отметьте для добавления управления вашим центральным котлом. После выбора этой опции вам нужно будет настроить VTherm, который будет управлять центральным котлом. Если один VTherm требует обогрев, котел включится. Если ни один VTherm не требует обогрев, котел выключится. Команды для включения/выключения центрального котла задаются на соответствующей странице конфигурации",
-          "use_auto_start_stop_feature": "Использовать функцию авто старта и остановки",
-          "use_heating_failure_detection_feature": "Использовать обнаружение сбоев отопления"
-        },
-        "data_description": {
-          "use_auto_start_stop_feature": "Устарело: заменено плагином {auto_start_stop_plugin_link}. Конфигурация ядра продолжает работать, но в новых установках следует использовать плагин.",
-          "use_heating_failure_detection_feature": "Устарело: заменено плагином {heating_failure_detection_plugin_link}. Конфигурация ядра продолжает работать, но в новых установках следует использовать плагин."
+          "use_central_boiler_feature": "Использовать центральный котел. Отметьте для добавления управления вашим центральным котлом. После выбора этой опции вам нужно будет настроить VTherm, который будет управлять центральным котлом. Если один VTherm требует обогрев, котел включится. Если ни один VTherm не требует обогрев, котел выключится. Команды для включения/выключения центрального котла задаются на соответствующей странице конфигурации"
         }
       },
       "type": {
@@ -115,7 +112,6 @@
           "max_closing_degree": "Максимальная степень закрытия",
           "auto_regulation_use_device_temp": "Использовать внутреннюю температуру устройства",
           "inverse_switch_command": "Инвертировать команду переключателя",
-          "auto_fan_mode": "Авто режим вентилятора",
           "on_command_text": "Настройка команды включения",
           "vswitch_on_command": "Опциональные команды включения",
           "off_command_text": "Настройка команды выключения",
@@ -136,7 +132,6 @@
           "max_closing_degree": "Максимальное значение степени закрытия. Клапан никогда не закроется больше этого значения. Установите на 100, чтобы полностью закрыть клапан",
           "auto_regulation_use_device_temp": "Использовать внутренний датчик температуры устройства для ускорения саморегулирования (в большинстве случаев не требуется)",
           "inverse_switch_command": "Для переключателей с пилотным проводом и диодом может потребоваться инвертировать команду",
-          "auto_fan_mode": "Автоматически активировать вентилятор при необходимости сильного обогрева/охлаждения",
           "on_command_text": "Для устройств типа `select` или `climate` необходимо настроить команды."
         }
       },
@@ -316,6 +311,18 @@
           "sync_entity_ids": "The list of the entities used to synchronize the internal temperature of the underlying devices. There should be one per underlying device. Should be a calibration entity if checkbox is selected or a temperature entity otherwise. Both are `number` entities."
         }
       },
+      "humidity": {
+        "title": "Влажность",
+        "description": "Использовать внешний датчик влажности. Обнаруженный датчик: {humidity_detected}",
+        "data": {
+          "use_humidity_feature": "Использовать датчик влажности",
+          "humidity_sensor_entity_id": "Датчик влажности"
+        },
+        "data_description": {
+          "use_humidity_feature": "Отключите эту опцию, чтобы использовать только влажность базового климатического устройства.",
+          "humidity_sensor_entity_id": "Оставьте пустым, чтобы автоматически использовать обнаруженный датчик."
+        }
+      },
       "auto_tpi_configuration": {
         "title": "Auto TPI - Настройки",
         "description": "Общие настройки обучения Auto TPI.",
@@ -326,35 +333,6 @@
         "data_description": {
           "heater_heating_time": "Время, за которое нагреватель выходит на полную мощность после включения (в минутах). Auto TPI использует его для задания целевой скорости отклика регулирования.\n\n| Тип | Время нагрева |\n| :--- | :--- |\n| Электрический радиатор | 5mn |\n| Водяной радиатор | 15mn |\n| Тёплый пол | 30mn |",
           "auto_tpi_continuous_kext": "Установите флажок, чтобы включить непрерывное обучение внешнего коэффициента (Kext) вне сеансов AutoTPI."
-        }
-      },
-      "heating_failure_detection": {
-        "title": "Обнаружение сбоев отопления",
-        "description": "Настройка функции обнаружения сбоев отопления. Обнаруживает аномалии, когда ожидается нагрев, но температура не повышается, или когда отопление выключено, но температура продолжает расти. Устаревшая функция, заменена плагином {heating_failure_detection_plugin_link}. Конфигурация ядра продолжает работать, но в новых установках следует использовать плагин.",
-        "data": {
-          "use_heating_failure_detection_feature": "Включить обнаружение сбоев отопления",
-          "use_heating_failure_detection_central_config": "Использовать центральную конфигурацию обнаружения сбоев",
-          "heating_failure_threshold": "Порог сбоя отопления",
-          "cooling_failure_threshold": "Порог сбоя охлаждения",
-          "heating_failure_detection_delay": "Задержка обнаружения (минуты)",
-          "temperature_change_tolerance": "Допуск изменения температуры (°C)",
-          "failure_detection_enable_template": "Шаблон включения обнаружения"
-        },
-        "data_description": {
-          "use_heating_failure_detection_feature": "Включить обнаружение аномалий отопления для VTherm с TPI",
-          "use_heating_failure_detection_central_config": "Отметьте для использования центральной конфигурации обнаружения сбоев. Снимите отметку для использования специфических параметров для этого VTherm",
-          "heating_failure_threshold": "Пороговый процент включения, выше которого отопление должно вызывать повышение температуры (0.9 = 90%)",
-          "cooling_failure_threshold": "Пороговый процент включения, ниже которого температура не должна повышаться (0.0 = 0%)",
-          "heating_failure_detection_delay": "Время в минутах ожидания перед проверкой, изменилась ли температура как ожидалось",
-          "temperature_change_tolerance": "Минимальное изменение температуры в градусах, считающееся значительным. Меньшие изменения игнорируются для фильтрации шума датчика (по умолчанию: 0.5°C)",
-          "failure_detection_enable_template": "Необязательный шаблон Jinja2, который должен вернуть True для включения обнаружения. Полезно для временного отключения обнаружения при активном внешнем источнике тепла (например, `is_state('binary_sensor.wood_stove', 'off')` в двойных фигурных скобках). Если пусто, обнаружение всегда включено."
-        }
-      },
-      "auto_start_stop": {
-        "title": "Авто старт и стоп",
-        "description": "Устаревшая функция, заменена плагином {auto_start_stop_plugin_link}. Конфигурация ядра продолжает работать, но в новых установках следует использовать плагин. Уровень обнаружения ниже по-прежнему применяется ядром, пока функция включена.",
-        "data": {
-          "auto_start_stop_level": "Уровень обнаружения"
         }
       }
     },
@@ -381,6 +359,7 @@
     "step": {
       "user": {
         "title": "Тип - {name}",
+        "description": "Выберите тип термостата, который хотите создать",
         "data": {
           "thermostat_type": "Тип термостата"
         },
@@ -403,13 +382,12 @@
           "power": "Управление питанием",
           "presence": "Обнаружение присутствия",
           "advanced": "Расширенные параметры",
-          "auto_start_stop": "Авто старт и стоп (устарело)",
           "valve_regulation": "Конфигурация регулировки клапана",
           "sync_device_internal_temp": "Синхронизация температуры устройства",
           "lock": "Управление блокировкой",
+          "humidity": "Влажность",
           "finalize": "Все готово",
-          "configuration_not_complete": "Конфигурация не завершена",
-          "heating_failure_detection": "Обнаружение сбоев отопления (устарело)"
+          "configuration_not_complete": "Конфигурация не завершена"
         }
       },
       "lock": {
@@ -417,12 +395,15 @@
         "description": "Функция блокировки предотвращает изменения в конфигурации термостата из пользовательского интерфейса или автоматизаций, сохраняя при этом работоспособность термостата.",
         "data": {
           "use_lock_central_config": "Использовать центральную конфигурацию блокировки",
+          "lock_code": "Необязательный PIN-код (4 цифры)",
           "lock_users": "Блокировка будет предотвращать команды от пользователей",
-          "lock_automations": "Блокировка будет предотвращать команды от автоматизаций и интеграций (например, планировщика)"
+          "lock_automations": "Блокировка будет предотвращать команды от автоматизаций и интеграций (например, планировщика)",
+          "auto_relock_sec": "Задержка автоматической блокировки"
         },
         "data_description": {
           "use_lock_central_config": "Отметьте, чтобы использовать центральную конфигурацию блокировки. Снимите флажок, чтобы использовать специальную конфигурацию блокировки для этого VTherm",
-          "lock_code": "Пин-код для разблокировки термостата (4 цифры)"
+          "lock_code": "Пин-код для разблокировки термостата (4 цифры)",
+          "auto_relock_sec": "Задержка в секундах перед автоматической повторной блокировкой после разблокировки. Установите 0, чтобы отключить. По умолчанию 30 секунд."
         }
       },
       "main": {
@@ -461,13 +442,7 @@
           "use_motion_feature": "Использовать обнаружение движения",
           "use_power_feature": "Использовать управление питанием",
           "use_presence_feature": "Использовать обнаружение присутствия",
-          "use_central_boiler_feature": "Использовать центральный котел. Отметьте для добавления управления вашим центральным котлом. После выбора этой опции вам нужно будет настроить VTherm, который будет управлять центральным котлом. Если один VTherm требует обогрев, котел включится. Если ни один VTherm не требует обогрев, котел выключится. Команды для включения/выключения центрального котла задаются на соответствующей странице конфигурации",
-          "use_auto_start_stop_feature": "Использовать функцию авто старта и остановки",
-          "use_heating_failure_detection_feature": "Использовать обнаружение сбоев отопления"
-        },
-        "data_description": {
-          "use_auto_start_stop_feature": "Устарело: заменено плагином {auto_start_stop_plugin_link}. Конфигурация ядра продолжает работать, но в новых установках следует использовать плагин.",
-          "use_heating_failure_detection_feature": "Устарело: заменено плагином {heating_failure_detection_plugin_link}. Конфигурация ядра продолжает работать, но в новых установках следует использовать плагин."
+          "use_central_boiler_feature": "Использовать центральный котел. Отметьте для добавления управления вашим центральным котлом. После выбора этой опции вам нужно будет настроить VTherm, который будет управлять центральным котлом. Если один VTherm требует обогрев, котел включится. Если ни один VTherm не требует обогрев, котел выключится. Команды для включения/выключения центрального котла задаются на соответствующей странице конфигурации"
         }
       },
       "type": {
@@ -484,7 +459,6 @@
           "auto_regulation_periode_min": "Минимальный период регулирования",
           "auto_regulation_use_device_temp": "Использовать внутреннюю температуру устройства",
           "inverse_switch_command": "Инвертировать команду переключателя",
-          "auto_fan_mode": "Авто режим вентилятора",
           "on_command_text": "Настройка команды включения",
           "vswitch_on_command": "Опциональные команды включения",
           "off_command_text": "Настройка команды выключения",
@@ -505,7 +479,6 @@
           "auto_regulation_periode_min": "Время в минутах между двумя обновлениями регулирования",
           "auto_regulation_use_device_temp": "Использовать внутренний датчик температуры устройства для ускорения саморегулирования (в большинстве случаев не требуется)",
           "inverse_switch_command": "Для переключателей с пилотным проводом и диодом может потребоваться инвертировать команду",
-          "auto_fan_mode": "Автоматически активировать вентилятор при необходимости сильного обогрева/охлаждения",
           "on_command_text": "Для устройств типа `select` или `climate` необходимо настроить команды.",
           "opening_threshold_degree": "Значение открытия клапана, ниже которого клапан должен считаться закрытым (и тогда будет применено 'max_closing_degree')",
           "min_opening_degrees": "Минимальное значение степени открытия для каждого управляющего устройства, через запятую. По умолчанию 0. Пример: 20, 25, 30",
@@ -564,6 +537,7 @@
           "window_auto_close_threshold": "Рекомендуемое значение: 0. Оставьте пустым, если автоматическое обнаружение не используется",
           "window_auto_max_duration": "Рекомендуемое значение: 60 (один час). Оставьте пустым, если автоматическое обнаружение не используется",
           "use_window_central_config": "Отметьте для использования центральной конфигурации окон. Снимите для использования специфичной конфигурации окон для этого VTherm",
+          "window_auto_open_threshold": "Рекомендуемое значение: между 3 и 10. Оставьте пустым, если автоматическое обнаружение не используется",
           "window_action": "Действие при обнаружении открытого окна"
         }
       },
@@ -690,6 +664,18 @@
           "sync_entity_ids": "The list of the entities used to synchronize the internal temperature of the underlying devices. There should be one per underlying device. Should be a calibration entity if checkbox is selected or a temperature entity otherwise. Both are `number` entities."
         }
       },
+      "humidity": {
+        "title": "Влажность - {name}",
+        "description": "Использовать внешний датчик влажности. Обнаруженный датчик: {humidity_detected}",
+        "data": {
+          "use_humidity_feature": "Использовать датчик влажности",
+          "humidity_sensor_entity_id": "Датчик влажности"
+        },
+        "data_description": {
+          "use_humidity_feature": "Отключите эту опцию, чтобы использовать только влажность базового климатического устройства.",
+          "humidity_sensor_entity_id": "Оставьте пустым, чтобы автоматически использовать обнаруженный датчик."
+        }
+      },
       "auto_tpi_configuration": {
         "title": "Auto TPI - Настройки - {name}",
         "description": "Общие настройки обучения Auto TPI.",
@@ -700,35 +686,6 @@
         "data_description": {
           "heater_heating_time": "Время, за которое нагреватель выходит на полную мощность после включения (в минутах). Auto TPI использует его для задания целевой скорости отклика регулирования.\n\n| Тип | Время нагрева |\n| :--- | :--- |\n| Электрический радиатор | 5mn |\n| Водяной радиатор | 15mn |\n| Тёплый пол | 30mn |",
           "auto_tpi_continuous_kext": "Установите флажок, чтобы включить непрерывное обучение внешнего коэффициента (Kext) вне сеансов AutoTPI."
-        }
-      },
-      "heating_failure_detection": {
-        "title": "Обнаружение сбоев отопления - {name}",
-        "description": "Настройка функции обнаружения сбоев отопления. Обнаруживает аномалии, когда ожидается нагрев, но температура не повышается, или когда отопление выключено, но температура продолжает расти. Устаревшая функция, заменена плагином {heating_failure_detection_plugin_link}. Конфигурация ядра продолжает работать, но в новых установках следует использовать плагин.",
-        "data": {
-          "use_heating_failure_detection_feature": "Включить обнаружение сбоев отопления",
-          "use_heating_failure_detection_central_config": "Использовать центральную конфигурацию обнаружения сбоев",
-          "heating_failure_threshold": "Порог сбоя отопления",
-          "cooling_failure_threshold": "Порог сбоя охлаждения",
-          "heating_failure_detection_delay": "Задержка обнаружения (минуты)",
-          "temperature_change_tolerance": "Допуск изменения температуры (°C)",
-          "failure_detection_enable_template": "Шаблон включения обнаружения"
-        },
-        "data_description": {
-          "use_heating_failure_detection_feature": "Включить обнаружение аномалий отопления для VTherm с TPI",
-          "use_heating_failure_detection_central_config": "Отметьте для использования центральной конфигурации обнаружения сбоев. Снимите отметку для использования специфических параметров для этого VTherm",
-          "heating_failure_threshold": "Пороговый процент включения, выше которого отопление должно вызывать повышение температуры (0.9 = 90%)",
-          "cooling_failure_threshold": "Пороговый процент включения, ниже которого температура не должна повышаться (0.0 = 0%)",
-          "heating_failure_detection_delay": "Время в минутах ожидания перед проверкой, изменилась ли температура как ожидалось",
-          "temperature_change_tolerance": "Минимальное изменение температуры в градусах, считающееся значительным. Меньшие изменения игнорируются для фильтрации шума датчика (по умолчанию: 0.5°C)",
-          "failure_detection_enable_template": "Необязательный шаблон Jinja2, который должен вернуть True для включения обнаружения. Полезно для временного отключения обнаружения при активном внешнем источнике тепла (например, `is_state('binary_sensor.wood_stove', 'off')` в двойных фигурных скобках). Если пусто, обнаружение всегда включено."
-        }
-      },
-      "auto_start_stop": {
-        "title": "Авто старт и стоп - {name}",
-        "description": "Устаревшая функция, заменена плагином {auto_start_stop_plugin_link}. Конфигурация ядра продолжает работать, но в новых установках следует использовать плагин. Уровень обнаружения ниже по-прежнему применяется ядром, пока функция включена.",
-        "data": {
-          "auto_start_stop_level": "Уровень обнаружения"
         }
       }
     },
@@ -770,15 +727,6 @@
         "auto_regulation_valve": "Прямое управление клапаном"
       }
     },
-    "auto_fan_mode": {
-      "options": {
-        "auto_fan_none": "Без авто вентилятора",
-        "auto_fan_low": "Низкий",
-        "auto_fan_medium": "Средний",
-        "auto_fan_high": "Высокий",
-        "auto_fan_turbo": "Турбо"
-      }
-    },
     "window_action": {
       "options": {
         "window_turn_off": "Выключить",
@@ -793,15 +741,6 @@
         "eco": "Эко",
         "comfort": "Комфорт",
         "boost": "Интенсивный"
-      }
-    },
-    "auto_start_stop": {
-      "options": {
-        "auto_start_stop_none": "Без авто старта/остановки",
-        "auto_start_stop_very_slow": "Очень медленное обнаружение",
-        "auto_start_stop_slow": "Медленное обнаружение",
-        "auto_start_stop_medium": "Среднее обнаружение",
-        "auto_start_stop_fast": "Быстрое обнаружение"
       }
     },
     "power_unit": {
@@ -829,11 +768,75 @@
               "none": "Ручной",
               "frost": "Защита от замерзания"
             }
+          },
+          "fan_mode": {
+            "state": {
+              "auto": "Авто",
+              "one": "Вентилятор 1",
+              "two": "Вентилятор 2",
+              "three": "Вентилятор 3",
+              "four": "Вентилятор 4",
+              "five": "Вентилятор 5"
+            }
+          },
+          "swing_mode": {
+            "state": {
+              "auto": "Авто",
+              "swing": "Качание",
+              "one": "Качание 1",
+              "two": "Качание 2",
+              "three": "Качание 3",
+              "four": "Качание 4",
+              "five": "Качание 5"
+            }
+          },
+          "swing_horizontal_mode": {
+            "state": {
+              "auto": "Авто",
+              "swing": "Качание",
+              "left": "Слева",
+              "leftcentre": "Слева по центру",
+              "centre": "По центру",
+              "rightcentre": "Справа по центру",
+              "right": "Справа"
+            }
           }
         }
       }
     },
+    "binary_sensor": {
+      "safety_state": {
+        "name": "Состояние безопасности"
+      },
+      "overpowering_state": {
+        "name": "Состояние перегрузки"
+      },
+      "window_state": {
+        "name": "Состояние окна"
+      },
+      "motion_state": {
+        "name": "Состояние движения"
+      },
+      "presence_state": {
+        "name": "Состояние присутствия"
+      },
+      "window_bypass_state": {
+        "name": "Обход окна"
+      },
+      "central_boiler_state": {
+        "name": "Центральный котел"
+      }
+    },
     "sensor": {
+      "energy": {
+        "name": "Энергия"
+      },
+      "mean_power_cycle": {
+        "name": "Средняя мощность цикла"
+      },
+      "power_percent": {
+        "name": "Процент мощности"
+      },
       "auto_tpi_learning": {
         "name": "Состояние обучения Auto TPI",
         "state": {
@@ -841,6 +844,36 @@
           "active": "Активно",
           "off": "Выключено"
         }
+      },
+      "valve_open_percent": {
+        "name": "Процент открытия клапана"
+      },
+      "on_time": {
+        "name": "Время включения"
+      },
+      "off_time": {
+        "name": "Время выключения"
+      },
+      "last_temperature_date": {
+        "name": "Дата последнего измерения температуры"
+      },
+      "last_external_temperature_date": {
+        "name": "Дата последнего измерения наружной температуры"
+      },
+      "temperature_slope": {
+        "name": "Скорость изменения температуры"
+      },
+      "regulated_temperature": {
+        "name": "Регулируемая температура"
+      },
+      "ema_temperature": {
+        "name": "Температура EMA"
+      },
+      "nb_device_active_boiler": {
+        "name": "Количество активных устройств для котла"
+      },
+      "total_power_active_boiler": {
+        "name": "Общая активная мощность для котла"
       }
     },
     "number": {
@@ -907,6 +940,66 @@
         "reinitialise": {
           "name": "Сбросить данные обучения",
           "description": "Сбросить все данные обучения при включении режима Auto TPI (по умолчанию true)"
+        }
+      }
+    },
+    "set_tpi_parameters": {
+      "name": "Set TPI parameters",
+      "description": "Change the TPI parameters",
+      "fields": {
+        "minimal_activation_delay": {
+          "name": "Minimal Activation delay",
+          "description": "Delay in seconds under which the equipment will not be activated"
+        },
+        "minimal_deactivation_delay": {
+          "name": "Minimal Deactivation delay",
+          "description": "Delay in seconds under which the equipment will be kept active"
+        },
+        "tpi_threshold_low": {
+          "name": "Low TPI threshold",
+          "description": "Threshold in ° under which the TPI algorithm will be on. 0 means no threshold"
+        },
+        "tpi_threshold_high": {
+          "name": "High TPI threshold",
+          "description": "Threshold in ° above which the TPI algorithm will be off. 0 means no threshold"
+        }
+      }
+    },
+    "lock": {
+      "name": "Блокировка",
+      "description": "Locks the thermostat, preventing any changes to its configuration from UI or automations.",
+      "fields": {
+        "code": {
+          "name": "Lock code",
+          "description": "The optional lock code"
+        }
+      }
+    },
+    "unlock": {
+      "name": "Разблокировка",
+      "description": "Unlocks the thermostat, allowing changes to its configuration.",
+      "fields": {
+        "code": {
+          "name": "Lock code",
+          "description": "The optional lock code"
+        }
+      }
+    },
+    "download_logs": {
+      "name": "Download logs",
+      "description": "Collect and download filtered logs for a VTherm entity.",
+      "fields": {
+        "log_level": {
+          "name": "Log level",
+          "description": "Minimum log level to include"
+        },
+        "period_start": {
+          "name": "Period start",
+          "description": "Start of the extraction period"
+        },
+        "period_end": {
+          "name": "Period end",
+          "description": "End of the extraction period"
         }
       }
     }
