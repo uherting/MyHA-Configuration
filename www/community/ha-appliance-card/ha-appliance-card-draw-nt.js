@@ -2,8 +2,8 @@
 // The nt drawing and its CSS, loaded by the card the first time it shows one.
 export default function defineDrawing(deps) {
 // A page still running the card of an earlier release: an arrow to reload.
-if (!deps || deps.__v !== "5.40.1") return { draw: () => '<div class="machine" style="display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.5">\u21bb</div>', css: "" };
-let { ARC_BUTTONS, ARC_COLORS, BATTERY_LAYOUTS, BBQ_LAYOUTS, BLANKET_COLORS, CAMERA_LAYOUTS, CHARGER_MODES, CO2_ALERT, CO2_COLORS, CO2_WARN, CONVECTOR_LAYOUTS, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FT_FLAVORS, GAS_COLORS, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MOWER_COLORS, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_FLOOR_COLORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHADE_COLORS, SHELTER_COLORS, SOFA_COLORS, SOLAR_LAYOUTS, STAIR_MATERIALS, T, TANK_COLORS, TOASTER_LAYOUTS, TOOL_PACK_COLORS, TREE_PALETTES, TV_LIFT_LAYOUTS, VACUUM_COLORS, VEHICLE_COLORS, co2LevelOf, cvF, esc, hueFinishOf, ntPhotoArea, ntTint, numberOrNull, photoH, t, thsColor, zoneColumns } = deps;
+if (!deps || deps.__v !== "5.44.0") return { draw: () => '<div class="machine" style="display:flex;align-items:center;justify-content:center;font-size:28px;opacity:.5">\u21bb</div>', css: "" };
+let { ARC_BUTTONS, ARC_COLORS, BATTERY_LAYOUTS, BBQ_LAYOUTS, BLANKET_COLORS, CAMERA_LAYOUTS, CANDLE_COLORS, CHARGER_MODES, CO2_ALERT, CO2_COLORS, CO2_WARN, CONVECTOR_LAYOUTS, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FT_FLAVORS, GAS_COLORS, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MOWER_COLORS, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_FLOOR_COLORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHADE_COLORS, SHELTER_COLORS, SOFA_COLORS, SOLAR_LAYOUTS, STAIR_MATERIALS, STAR_LAYOUTS, T, TANK_COLORS, TOASTER_LAYOUTS, TOOL_PACK_COLORS, TREE_PALETTES, TV_LIFT_LAYOUTS, VACUUM_COLORS, VEHICLE_COLORS, co2LevelOf, cvF, esc, hueFinishOf, lampColorOf, ntPhotoArea, ntTint, numberOrNull, photoH, t, thsColor, zoneColumns } = deps;
 // A soft shadow on the floor, blurred so it reads as the object standing on
 // the floor rather than a grey plate laid under it. footPath takes the outline
 // of the footprint itself, for an appliance drawn in three-quarter view.
@@ -4222,6 +4222,36 @@ ${yb > top + 1 ? `<rect x="${x0 - .5}" y="${cvF(yb - 2.2)}" width="${x1 - x0 + 1
 ${dir ? `<g class="cv-${dir}">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => `<path d="M${x0 + 4 + i * 8} ${top - 7} q1.6 3 0 6" fill="none" stroke="${cvTone(fr, -.3)}" stroke-width=".6"/>`).join("")}</g>` : ""}
 ${cvArrow(dir)}`;
 }
+// A zebra (day and night, duo) blind's fabric: a loop of solid and sheer
+// bands, so two layers hang one behind the other. k is how far apart they let
+// the light in: 1, band behind band, the sheer ones clear; 0, half a step
+// apart, the solid bands of one over the sheer of the other. The bands hang
+// from the bottom bar, so they come down with it. Shared with the photo.
+function cvZebra(x0, x1, top, yb, fabric, k, dir, step = 10) {
+  const w = cvF(x1 - x0), solid = step * .6, shift = (1 - Math.max(0, Math.min(1, k))) * step / 2;
+  const layer = (off, o) => {
+    let b = "";
+    for (let y = yb - step * .75 + off + step; y > top - step * 2; y -= step) b += `<rect x="${x0}" y="${cvF(y)}" width="${w}" height="${cvF(solid)}" fill="${fabric}" opacity="${o}"/>`;
+    return b;
+  };
+  return `<rect x="${x0}" y="${top}" width="${w}" height="${cvF(Math.max(0, yb - top))}" fill="${cvTone(fabric, .85)}" opacity=".42"/><g${dir ? ` class="cv-${dir}" style="--cv-step:${step}px"` : ""}>${layer(shift, .9)}${layer(0, .94)}</g>`;
+}
+// A zebra blind: its square cassette under the top of the window, its banded
+// fabric down to the position, its bottom bar.
+function ntCovZebra(c) {
+  const wl = ntId(), gl = ntId(), bx = ntId(), cl = ntId(), sd = ntId(), x0 = 22, x1 = 98, top = 18, bot = 108;
+  const yb = top + (bot - top) * (1 - c.p / 100), dir = cvDir(c), fr = c.color || "#f1f2f3";
+  return `<defs>${cvH(wl, [[0, "#f3f4f6"], [1, "#dfe3e7"]])}${ntV(gl, "#e1f0fa", "#a9cfe9")}${ntV(bx, cvTone(fr, .35), cvTone(fr, -.12))}${cvH(sd, [[0, "rgba(0,0,0,.14)"], [.12, "rgba(0,0,0,0)"], [.88, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,.14)"]])}<clipPath id="${cl}"><rect x="${x0}" y="${top}" width="${x1 - x0}" height="${cvF(Math.max(0, yb - top))}"/></clipPath></defs>
+${c.wall === false ? "" : `<rect x="-6" y="-10" width="132" height="135" fill="url(#${wl})"/>`}
+<rect x="${x0 - 4}" y="${top - 4}" width="${x1 - x0 + 8}" height="${bot - top + 8}" fill="#fafafa" stroke="#d2d6da" stroke-width=".5"/>
+${cvGlass(x0 + 3, top + 3, 59, bot - 3, gl)}${cvGlass(61, top + 3, x1 - 3, bot - 3, gl)}
+<rect x="59" y="${top}" width="2" height="${bot - top}" fill="#f4f4f4"/>
+<g clip-path="url(#${cl})">${cvZebra(x0, x1, top, yb, c.fabric || "#7d8288", c.tilt / 100, dir)}<rect x="${x0}" y="${top}" width="${x1 - x0}" height="${bot - top}" fill="url(#${sd})"/></g>
+<rect x="${x0 - 6}" y="${bot + 4}" width="${x1 - x0 + 12}" height="4" rx=".8" fill="#fbfbfb" stroke="#cfd4d8" stroke-width=".5"/>
+${yb > top + 1 ? `<rect x="${x0 - .5}" y="${cvF(yb - 1.4)}" width="${x1 - x0 + 1}" height="3" rx=".7" fill="${fr}" stroke="${cvTone(fr, -.3)}" stroke-width=".4"/>` : ""}
+<rect x="${x0 - 3}" y="${top - 8}" width="${x1 - x0 + 6}" height="10" rx="1" fill="url(#${bx})" stroke="${cvTone(fr, -.25)}" stroke-width=".4"/><path d="M${x0 - 2} ${top - 6.4} H${x1 + 2}" stroke="#fff" stroke-opacity=".6" stroke-width=".6"/>
+${cvArrow(dir)}`;
+}
 // A curtain on its rail, seen from the room (#135): one panel gathering to a
 // side, or two from the middle. Its folds keep their number, so a panel
 // pulled aside packs them tight, as a real one does. Shared with the photo.
@@ -4776,6 +4806,11 @@ function ntPhotoCover(c, b) {
   if (kind === "cov_curtain") {
     const fd = ntId();
     return `<defs>${cvFold(fd)}</defs>${light}${cvCurtain(x0, x1, y0, y1, p, c.opening || "center", c.fabric || "#d8cab2", dir, fd)}${c.noArrow ? "" : cvArrowH(cvCurtainDir(c))}`;
+  }
+  if (kind === "cov_zebra") {
+    const bar = c.color || "#f1f2f3";
+    return `<defs>${clip(y0, yb)}</defs>${light}<g clip-path="url(#${cl})">${cvZebra(x0, x1, y0, yb, c.fabric || "#7d8288", c.tilt / 100, dir, cvF(Math.max(5, h / 9)))}</g>
+${yb > y0 + 1 ? `<rect x="${cvF(x0 - .5)}" y="${cvF(yb - 1.4)}" width="${cvF(w + 1)}" height="2.8" rx=".7" fill="${bar}"/>` : ""}${arrow(dir)}`;
   }
   if (kind === "cov_blind") {
     const color = c.fabric || "#d8cab2", bar = c.color || "#b6bcc1";
@@ -6441,7 +6476,7 @@ ${top}${label}${win}${warn}`;
 
 // The meat on a kettle grill, a probe in it for each probe read, smoke
 // rising and the embers glowing while it cooks.
-function bbqMeat(c, n, wireless) {
+function bbqMeat(c, n, wireless, layout) {
   const kt = ntId(), gc = ntId(), mt = ntId(), ms = ntId(), em = ntId(), cooking = c.mode === "cooking" || c.mode === "done";
   const bars = []; for (let x = 32; x <= 114; x += 6) bars.push(`<path d="M${x} 76 V110" stroke="#9aa4ab" stroke-width="1.1"/>`);
   const sear = [0, 1, 2, 3, 4].map((i) => `<path d="M${58 + i * 7} 77 l-4 8" stroke="#3e1a08" stroke-width="1.4" opacity=".6" stroke-linecap="round"/>`).join("");
@@ -6450,6 +6485,9 @@ function bbqMeat(c, n, wireless) {
   const at = (i) => [62 + i * 9 - (n - 1) * 2, 79 + (i % 2) * 2.4];
   const probes = (c.probes || []).slice(0, n).map((p, i) => {
     const [x, base] = at(i);
+    if (layout === "typhur") {
+      return `<path d="M${x} ${base} l2.8 -13.5" stroke="#d7dde1" stroke-width="2.4" stroke-linecap="round"/><path d="M${x + 1.9} ${base - 9.2} l1.7 -7.4" stroke="#8d979f" stroke-width="3.8" stroke-linecap="round"/><path d="M${x + 1.9} ${base - 9.2} l1.7 -7.4" stroke="#1c2024" stroke-width="3" stroke-linecap="round"/><path d="M${x + 2.4} ${base - 11.4} l.5 -2.2" stroke="#d4af37" stroke-width="3" stroke-linecap="butt"/><circle cx="${x + 3.7}" cy="${base - 17}" r="1.25" fill="${p.color}"/>`;
+    }
     return wireless
       ? `<path d="M${x} ${base} l2.6 -13" stroke="#d7dde1" stroke-width="2.6" stroke-linecap="round"/><path d="M${x + 1.8} ${base - 9} l1.6 -7" stroke="#3e2723" stroke-width="2.8" stroke-linecap="round"/><circle cx="${x + 3.5}" cy="${base - 16.4}" r="1.2" fill="${p.color}"/>`
       : `<path d="M${x} ${base} l2 -11" stroke="#d7dde1" stroke-width="1.3" stroke-linecap="round"/><path d="M${x + 2} ${base - 11} l.9 -4.6" stroke="#263238" stroke-width="2.4" stroke-linecap="round"/><circle cx="${x + 2.5}" cy="${base - 13}" r="1.3" fill="${p.color}"/>`;
@@ -6473,8 +6511,8 @@ ${cooking ? `<ellipse cx="73" cy="96" rx="38" ry="11" fill="url(#${em})"><animat
 function ntBbq(c) {
   const layout = BBQ_LAYOUTS.includes(c.layout) ? c.layout : "igrill_mini";
   const n = Math.max(1, Math.min(layout === "igrill_mini" ? 1 : 4, (c.probes || []).length || 1));
-  const wireless = layout === "meater";
-  const m = bbqMeat(c, n, wireless), led = c.led || "#78909c", glow = ntId(), bd = ntId();
+  const wireless = layout === "meater" || layout === "typhur";
+  const m = bbqMeat(c, n, wireless, layout), led = c.led || "#78909c", glow = ntId(), bd = ntId();
   const live = c.mode !== "unav" && c.mode !== "idle";
   const blink = c.mode === "done" ? `<animate attributeName="opacity" values="1;.25;1" dur="1s" repeatCount="indefinite"/>` : "";
   let device = "", jacks = [];
@@ -6510,6 +6548,20 @@ ${ntShadow(22, 118, 22)}
 ${[0, 1, 2, 3].map((i) => `<rect x="${9 + i * 8.4}" y="92.4" width="6" height="2.6" rx="1.2" fill="#5a3b20" opacity=".75"/>`).join("")}
 <rect x="6" y="102" width="24" height="9" rx="1.6" fill="#16191c"/><text x="18" y="108.8" font-size="6" font-weight="bold" text-anchor="middle" fill="${live ? "#e0f2f1" : "#455a64"}" font-family="sans-serif">${live ? c.screen || "--" : "--"}</text>
 <circle cx="35" cy="106.4" r="1.5" fill="${live ? led : "#607d8b"}">${blink}</circle>`;
+  } else if (layout === "typhur") {
+    // A Typhur Sync base station: matte charcoal body, gold probe cradle trim,
+    // high-contrast OLED showing core, target and ambient temperatures.
+    device = `<defs>${ntV(bd, "#353b42", "#16191d")}</defs>
+${ntShadow(22, 118, 21)}
+<rect x="2" y="57" width="40" height="58" rx="6" fill="url(#${bd})" stroke="#4a525c" stroke-width=".8"/>
+<rect x="7" y="60.5" width="30" height="2.4" rx="1.2" fill="#0d0f12"/><rect x="11" y="61.2" width="22" height="1" rx=".5" fill="#d4af37" opacity=".85"/>
+<rect x="5.5" y="66" width="33" height="34" rx="3" fill="#0b0d10" stroke="#2a3038" stroke-width=".7"/>
+<circle cx="10" cy="71" r="1.6" fill="${live ? led : "#455a64"}">${blink}</circle>
+<text x="35.5" y="72.6" font-size="4.8" text-anchor="end" fill="${live && c.ambient ? "#ffb74d" : "#455a64"}" font-family="sans-serif">${live && c.ambient ? c.ambient : ""}</text>
+<text x="22" y="86.5" font-size="11" font-weight="bold" text-anchor="middle" fill="${live ? "#f5f7fa" : "#546e7a"}" font-family="sans-serif">${live ? c.screen || "--" : "--"}</text>
+<text x="22" y="95.5" font-size="4.8" text-anchor="middle" fill="${live ? "#80cbc4" : "#455a64"}" font-family="sans-serif">${live && c.screenAim ? c.screenAim : ""}</text>
+<rect x="14" y="105" width="16" height="3.2" rx="1.6" fill="#23282e"/>
+<circle cx="22" cy="106.6" r="1" fill="${live ? "#d4af37" : "#455a64"}"/>`;
   } else {
     // A box with a screen (Inkbird, ThermoPro): the hottest probe and its target.
     device = `<defs>${ntV(bd, "#383e44", "#16191c")}</defs>
@@ -6520,12 +6572,27 @@ ${ntShadow(21, 118, 20)}
 ${[0, 1, 2, 3].map((i) => `<circle cx="${10 + i * 8}" cy="104" r="2.6" fill="#0b0d0f" stroke="${(c.probes || [])[i] ? c.probes[i].color : "#455a64"}" stroke-width="1.2"/>`).join("")}`;
     jacks = [0, 1, 2, 3].slice(0, n).map((i) => [10 + i * 8, 106]);
   }
+  // Multi-zone thermal profile bar (e.g. Typhur Sync 5 internal probe zones).
+  const zones = Array.isArray(c.zones) ? c.zones.slice(0, 5) : [];
+  let zoneBar = "";
+  if (zones.length) {
+    const bw = 104, x0 = 8, segW = (bw - 4) / zones.length;
+    const segs = zones.map((z, i) => {
+      const sx = x0 + 2 + i * segW;
+      const cx = sx + segW / 2;
+      const col = z.v !== null && z.v !== undefined ? z.color : "#455a64";
+      const lbl = z.v !== null && z.v !== undefined ? `${Math.round(z.v)}\u00b0` : "--";
+      return `<rect x="${(sx + .7).toFixed(1)}" y="124.2" width="${(segW - 1.4).toFixed(1)}" height="3" rx="1.4" fill="${col}"/>
+<text x="${cx.toFixed(1)}" y="133.5" font-size="5" font-weight="bold" text-anchor="middle" fill="${z.v !== null && z.v !== undefined ? "#eceff1" : "#607d8b"}" font-family="sans-serif">${lbl}</text>`;
+    }).join("");
+    zoneBar = `<rect x="${x0}" y="122" width="${bw}" height="14.5" rx="4" fill="#14181d" stroke="#2c333c" stroke-width=".7"/>${segs}`;
+  }
   // A cable from each jack to its probe, over the rim of the grill.
   const cables = wireless ? "" : jacks.map(([x, y], i) => {
     const [ex, ey] = m.ends[i] || m.ends[0];
     return `<path d="M${x} ${y} C${x + 10} ${y + 6} ${ex - 26} ${ey - 30} ${ex} ${ey}" fill="none" stroke="#1f2427" stroke-width="1.1" stroke-linecap="round"/>`;
   }).join("");
-  return `<g transform="translate(0 -14)">${m.scene}${m.probes}${device}${cables}</g>`;
+  return `<g transform="translate(0 -14)">${m.scene}${m.probes}${device}${cables}${zoneBar}</g>`;
 }
 // A heated blanket (#157) over a bed seen from its foot, the two sides apart
 // on a double one, or a folded throw. Quilted in channels; the wire in each
@@ -7407,7 +7474,7 @@ ${ntKeep(`<rect x="10.4" y="43.4" width="68" height="44" rx="4" fill="#0e1013"/>
 ${btn(89, 50.6, "M89 47.6 V53.6 L91 51.8 L87.2 49.2 M89 47.6 L91 49.4 L87.2 52")}${btn(103, 50.6, "M100.8 48.8 H105.2 M100.8 50.6 H105.2 M100.8 52.4 H103.6")}${btn(89, 62.4, "M90 60.4 L87.8 62.4 L90 64.4")}${btn(103, 62.4, "M102 60.4 L104.2 62.4 L102 64.4")}
 <rect x="83.4" y="71.4" width="25.4" height="14" rx="5" fill="url(#${key})" stroke="#5a616a" stroke-width=".6"/>${bpText(96.1, 77.4, 4.2, "#eef1f4", "START", "middle", `font-weight="700"`)}<path d="M88.4 78.8 H103.8" stroke="#29b6c6" stroke-width=".7"/>${bpText(96.1, 83.2, 4.2, "#eef1f4", "STOP", "middle", `font-weight="700"`)}`)}`;
 }
-const NT_DRAW = { wind_rose: ntWindRose, wind_cups: ntWindCups, bp_cuff: ntBpCuff, bp_tube: ntBpTube, bp_monitor: ntBpMonitor, foot: ntFootMassager, cov_bed: ntCovBed, cov_recliner: ntCovRecliner, cov_desk: ntCovDesk, pond: ntPond, toilet: ntToilet, spk_turntable: ntSpkTurntable, spk_subwoofer: ntSpkSub, spk_sonos_sub: ntSpkSonosSub, spk_yamaha_sub: ntSpkYamahaSub, spk_focal_cub: ntSpkFocalCub, spk_hifi: ntSpkHifi, spk_dab_radio: ntSpkDab, spk_clock_radio: ntSpkClockRadio, spk_cd_player: ntSpkCd, spk_cassette_deck: ntSpkCassette, str_bluray: strBluray, str_dvd: strDvd, str_vhs: strVhs, con_racing_sim: conRacingSim, blanket: ntBlanket, gas: ntGasCylinder, bbq: ntBbq, tool_compressor: ntToolCompressor, tool_drill_press: ntToolDrillPress, tool_table_saw: ntToolTableSaw, tool_miter_saw: ntToolMiterSaw, tool_cnc: ntToolCnc, tool_lathe: ntToolLathe, tool_router_table: ntToolRouterTable, tool_dust_extractor: ntToolDustExtractor, tool_sandblaster: ntToolSandblaster, tool_planer: ntToolPlaner, tool_band_saw: ntToolBandSaw, tool_scroll_saw: ntToolScrollSaw, tool_bench_grinder: ntToolBenchGrinder, tool_belt_grinder: ntToolBeltGrinder, tool_press: ntToolPress, tool_welder: ntToolWelder, tool_plasma_cutter: ntToolPlasma, steamer: ntSteamer, canister: ntCanister, spk_jukebox: (c) => ntJukebox({ on: c.st !== "off" && c.st !== undefined, playing: c.st === "playing" }), wd_under_sink: ntWdUnderSink, wd_column: ntWdColumn, con_pincab: (c) => arcPincab({ ...c, playing: c.st === "playing" }), con_arcade_bartop: (c) => arcBartop({ ...c, playing: c.st === "playing" }), con_arcade_upright: (c) => arcUpright({ ...c, playing: c.st === "playing" }), strip_shelly: ntStripShelly, strip_classic: ntStripClassic, strip_plug: ntStripPlug, gas_fireplace: ntGasFireplace, fp_tm31: ntFoodTm31, fp_tm6: ntFoodTm6, ft_creami: (c) => ftDraw(c, () => ftCreamiClassic(false)), ft_creami_bar: (c) => ftDraw(c, () => ftCreamiClassic(true)), ft_creami_deluxe: (c) => ftDraw(c, ftCreamiDeluxe), ft_creami_xl: (c) => ftDraw(c, ftCreamiXL), ft_creami_swirl: (c) => ftDraw(c, () => ftCreamiSwirl(false)), ft_creami_scoop_swirl: (c) => ftDraw(c, () => ftCreamiSwirl(true)), ft_slushi: (c) => ftDraw(c, ftSlushi), ft_slushi_duo: (c) => ftDraw(c, ftSlushiDuo), rack_box: ntRackBox, rack_accordion: ntRackAccordion, rack_frame: ntRackFrame, vlv_aqara: ntValveAqara, vlv_tuya: ntValveTuya,  fb_plus: ntFingerbot, fb_switchbot: ntFingerbot, fb_classic: ntFingerbot, ths_co2_eink: ntCo2Eink, ths_switchbot_co2: (c) => ntSbPro(c, true), ths_switchbot_pro: (c) => ntSbPro(c, false), ths_switchbot_meter: (c) => ntSbMeter(c, false), ths_switchbot_plus: (c) => ntSbMeter(c, true), ths_switchbot_outdoor: ntSbOutdoor, ths_co2_box: ntCo2Box, ths_co2_netatmo: (c) => ntCo2Netatmo(c, false), ths_co2_netatmo_module: (c) => ntCo2Netatmo(c, true), cov_shutter: ntCovShutter, cov_blind: ntCovBlind, cov_venetian: (c) => ntCovVenetian(c, false), cov_raffstore: (c) => ntCovVenetian(c, true), cov_pergola: ntCovPergola, cov_awning: ntCovAwning, cov_curtain: ntCovCurtain, pellet_grill: ntPelletGrill, ths_disc: ntThsDisc, ths_square: ntThsSquare, ths_cushion: ntThsCushion, ths_stick: ntThsStick, ths_lcd_stand: ntThsLcdStand, ths_lcd_probe: ntThsLcdProbe, ths_lcd_round: ntThsLcdRound, dryer: ntFilamentDryer, humidifier: ntHumidifier, circulator: ntCirculator, irr_sprinkler: ntIrrSprinkler, irr_tap: ntIrrTap, irr_drip: ntIrrDrip, irr_flowers: ntIrrFlowers, lit_globe: ntLitterGlobe, lit_box: ntLitterBox, det_smoke: ntDetSmoke, det_co: ntDetCo, det_leak: ntDetLeak, det_door: ntDetDoor, det_vibration: ntDetVibration, det_glass: ntDetGlass, spk_smart: ntSpkSmart, spk_homepod_mini: ntSpkMini, spk_sonos_one: ntSpkOne, spk_bookshelf: ntSpkShelf, spk_sonos_move: ntSpkMove, spk_soundbar: ntSpkBar, spk_echo_dot: ntSpkDot, spk_echo_dot_max: ntSpkDotMax, spk_nest_mini: ntSpkNest, spk_sonos_era100: ntSpkEra100, spk_sonos_era300: ntSpkEra300, spk_bose_wave: ntSpkWave, spk_bose_500: ntSpkBose500, spk_bose_soundlink: ntSpkFlex, spk_bose_soundbar: ntSpkBoseBar, spk_sonos_five: ntSpkFive, spk_sonos_play: ntSpkPlay, spk_sonos_roam: ntSpkRoam, spk_sonos_ray: ntSpkRay, spk_sonos_amp: ntSpkAmp, spk_sonos_port: ntSpkPort, spk_bose_ultra: ntSpkBoseUltra, spk_bose_portable: ntSpkBosePortable, spk_bose_amp: ntSpkBoseAmp, spk_focal_bird: ntSpkFocalBird, spk_focal_od6: ntSpkFocalOd6, spk_denon_avr: ntSpkDenon, spk_avr: ntSpkAvr, spk_wiim_amp: ntSpkWiim, spk_smart_clock: ntSpkClock, str_apple_tv: (c) => strZoom(strAppleTv(c), 54, 1.45), str_fire_tv_cube: strFireCube, str_fire_tv_stick: (c) => strStick(c, true), str_google_tv_streamer: strGoogleStreamer, str_chromecast: strChromecast, str_shield: strShield, str_shield_pro: strShieldPro, str_roku: strRoku, str_mi_box: strMiBox, str_freebox: strFreebox, str_decoder: strDecoder, str_box: strBox, str_stick: (c) => strStick(c, false), con_ps1: conPs1, con_ps2: conPs2, con_ps3: conPs3, con_ps4: (c) => conPs4(c, false), con_ps4_pro: (c) => conPs4(c, true), con_ps5: conPs5, con_xbox: conXbox, con_xbox_360: conX360, con_xbox_one: conXone, con_xbox_series_x: conXsx, con_xbox_series_s: conXss, con_switch: (c) => conSwitch(c, false), con_switch_2: (c) => conSwitch(c, true), con_switch_lite: conSwitchLite, con_ps_vita: conVita, con_nes: conNes, con_snes: conSnes, con_n64: conN64, con_gamecube: conGamecube, con_wii: conWii, con_megadrive: conMegadrive, tank: ntTank, fws: ntFresh, solth: ntSolarThermal, wood: ntWoodStove, mob_scooter: mobScooter, mob_offroad: mobOffroad, mob_ebike: mobEbike, mob_gyropode: mobGyropode, mob_motorcycle: mobMotorcycle, mob_charger: mobBatCharger, meter_clamp: ntMeterClamp, meter_box: ntMeterBox, meter_dome: ntMeterDome, meter_gas: ntGas, meter_water: ntWater, booster: ntBooster, sump: ntSump, pool: ntPoolRobot, floor: ntFloor, spa: ntSpa, sauna: ntSauna, aquarium: ntAquarium, linky: ntLinky, tree: ntTree };
+const NT_DRAW = { wind_rose: ntWindRose, wind_cups: ntWindCups, bp_cuff: ntBpCuff, bp_tube: ntBpTube, bp_monitor: ntBpMonitor, foot: ntFootMassager, cov_bed: ntCovBed, cov_recliner: ntCovRecliner, cov_desk: ntCovDesk, cov_zebra: ntCovZebra, pond: ntPond, toilet: ntToilet, spk_turntable: ntSpkTurntable, spk_subwoofer: ntSpkSub, spk_sonos_sub: ntSpkSonosSub, spk_yamaha_sub: ntSpkYamahaSub, spk_focal_cub: ntSpkFocalCub, spk_hifi: ntSpkHifi, spk_dab_radio: ntSpkDab, spk_clock_radio: ntSpkClockRadio, spk_cd_player: ntSpkCd, spk_cassette_deck: ntSpkCassette, str_bluray: strBluray, str_dvd: strDvd, str_vhs: strVhs, con_racing_sim: conRacingSim, blanket: ntBlanket, gas: ntGasCylinder, bbq: ntBbq, tool_compressor: ntToolCompressor, tool_drill_press: ntToolDrillPress, tool_table_saw: ntToolTableSaw, tool_miter_saw: ntToolMiterSaw, tool_cnc: ntToolCnc, tool_lathe: ntToolLathe, tool_router_table: ntToolRouterTable, tool_dust_extractor: ntToolDustExtractor, tool_sandblaster: ntToolSandblaster, tool_planer: ntToolPlaner, tool_band_saw: ntToolBandSaw, tool_scroll_saw: ntToolScrollSaw, tool_bench_grinder: ntToolBenchGrinder, tool_belt_grinder: ntToolBeltGrinder, tool_press: ntToolPress, tool_welder: ntToolWelder, tool_plasma_cutter: ntToolPlasma, steamer: ntSteamer, canister: ntCanister, spk_jukebox: (c) => ntJukebox({ on: c.st !== "off" && c.st !== undefined, playing: c.st === "playing" }), wd_under_sink: ntWdUnderSink, wd_column: ntWdColumn, con_pincab: (c) => arcPincab({ ...c, playing: c.st === "playing" }), con_arcade_bartop: (c) => arcBartop({ ...c, playing: c.st === "playing" }), con_arcade_upright: (c) => arcUpright({ ...c, playing: c.st === "playing" }), strip_shelly: ntStripShelly, strip_classic: ntStripClassic, strip_plug: ntStripPlug, gas_fireplace: ntGasFireplace, fp_tm31: ntFoodTm31, fp_tm6: ntFoodTm6, ft_creami: (c) => ftDraw(c, () => ftCreamiClassic(false)), ft_creami_bar: (c) => ftDraw(c, () => ftCreamiClassic(true)), ft_creami_deluxe: (c) => ftDraw(c, ftCreamiDeluxe), ft_creami_xl: (c) => ftDraw(c, ftCreamiXL), ft_creami_swirl: (c) => ftDraw(c, () => ftCreamiSwirl(false)), ft_creami_scoop_swirl: (c) => ftDraw(c, () => ftCreamiSwirl(true)), ft_slushi: (c) => ftDraw(c, ftSlushi), ft_slushi_duo: (c) => ftDraw(c, ftSlushiDuo), rack_box: ntRackBox, rack_accordion: ntRackAccordion, rack_frame: ntRackFrame, vlv_aqara: ntValveAqara, vlv_tuya: ntValveTuya,  fb_plus: ntFingerbot, fb_switchbot: ntFingerbot, fb_classic: ntFingerbot, ths_co2_eink: ntCo2Eink, ths_switchbot_co2: (c) => ntSbPro(c, true), ths_switchbot_pro: (c) => ntSbPro(c, false), ths_switchbot_meter: (c) => ntSbMeter(c, false), ths_switchbot_plus: (c) => ntSbMeter(c, true), ths_switchbot_outdoor: ntSbOutdoor, ths_co2_box: ntCo2Box, ths_co2_netatmo: (c) => ntCo2Netatmo(c, false), ths_co2_netatmo_module: (c) => ntCo2Netatmo(c, true), cov_shutter: ntCovShutter, cov_blind: ntCovBlind, cov_venetian: (c) => ntCovVenetian(c, false), cov_raffstore: (c) => ntCovVenetian(c, true), cov_pergola: ntCovPergola, cov_awning: ntCovAwning, cov_curtain: ntCovCurtain, pellet_grill: ntPelletGrill, ths_disc: ntThsDisc, ths_square: ntThsSquare, ths_cushion: ntThsCushion, ths_stick: ntThsStick, ths_lcd_stand: ntThsLcdStand, ths_lcd_probe: ntThsLcdProbe, ths_lcd_round: ntThsLcdRound, dryer: ntFilamentDryer, humidifier: ntHumidifier, circulator: ntCirculator, irr_sprinkler: ntIrrSprinkler, irr_tap: ntIrrTap, irr_drip: ntIrrDrip, irr_flowers: ntIrrFlowers, lit_globe: ntLitterGlobe, lit_box: ntLitterBox, det_smoke: ntDetSmoke, det_co: ntDetCo, det_leak: ntDetLeak, det_door: ntDetDoor, det_vibration: ntDetVibration, det_glass: ntDetGlass, spk_smart: ntSpkSmart, spk_homepod_mini: ntSpkMini, spk_sonos_one: ntSpkOne, spk_bookshelf: ntSpkShelf, spk_sonos_move: ntSpkMove, spk_soundbar: ntSpkBar, spk_echo_dot: ntSpkDot, spk_echo_dot_max: ntSpkDotMax, spk_nest_mini: ntSpkNest, spk_sonos_era100: ntSpkEra100, spk_sonos_era300: ntSpkEra300, spk_bose_wave: ntSpkWave, spk_bose_500: ntSpkBose500, spk_bose_soundlink: ntSpkFlex, spk_bose_soundbar: ntSpkBoseBar, spk_sonos_five: ntSpkFive, spk_sonos_play: ntSpkPlay, spk_sonos_roam: ntSpkRoam, spk_sonos_ray: ntSpkRay, spk_sonos_amp: ntSpkAmp, spk_sonos_port: ntSpkPort, spk_bose_ultra: ntSpkBoseUltra, spk_bose_portable: ntSpkBosePortable, spk_bose_amp: ntSpkBoseAmp, spk_focal_bird: ntSpkFocalBird, spk_focal_od6: ntSpkFocalOd6, spk_denon_avr: ntSpkDenon, spk_avr: ntSpkAvr, spk_wiim_amp: ntSpkWiim, spk_smart_clock: ntSpkClock, str_apple_tv: (c) => strZoom(strAppleTv(c), 54, 1.45), str_fire_tv_cube: strFireCube, str_fire_tv_stick: (c) => strStick(c, true), str_google_tv_streamer: strGoogleStreamer, str_chromecast: strChromecast, str_shield: strShield, str_shield_pro: strShieldPro, str_roku: strRoku, str_mi_box: strMiBox, str_freebox: strFreebox, str_decoder: strDecoder, str_box: strBox, str_stick: (c) => strStick(c, false), con_ps1: conPs1, con_ps2: conPs2, con_ps3: conPs3, con_ps4: (c) => conPs4(c, false), con_ps4_pro: (c) => conPs4(c, true), con_ps5: conPs5, con_xbox: conXbox, con_xbox_360: conX360, con_xbox_one: conXone, con_xbox_series_x: conXsx, con_xbox_series_s: conXss, con_switch: (c) => conSwitch(c, false), con_switch_2: (c) => conSwitch(c, true), con_switch_lite: conSwitchLite, con_ps_vita: conVita, con_nes: conNes, con_snes: conSnes, con_n64: conN64, con_gamecube: conGamecube, con_wii: conWii, con_megadrive: conMegadrive, tank: ntTank, fws: ntFresh, solth: ntSolarThermal, wood: ntWoodStove, mob_scooter: mobScooter, mob_offroad: mobOffroad, mob_ebike: mobEbike, mob_gyropode: mobGyropode, mob_motorcycle: mobMotorcycle, mob_charger: mobBatCharger, meter_clamp: ntMeterClamp, meter_box: ntMeterBox, meter_dome: ntMeterDome, meter_gas: ntGas, meter_water: ntWater, booster: ntBooster, sump: ntSump, pool: ntPoolRobot, floor: ntFloor, spa: ntSpa, sauna: ntSauna, aquarium: ntAquarium, linky: ntLinky, tree: ntTree };
 // What a tint leaves alone: a part wrapped by ntKeep (an app's tile, a
 // display, a tyre).
 const ntKeep = (s) => `<!--k-->${s}<!--/k-->`;
