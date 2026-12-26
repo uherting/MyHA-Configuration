@@ -1,5 +1,0 @@
-reset:
-  target:
-    entity:
-      integration: periodic_min_max
-      domain: sensor
