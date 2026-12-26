@@ -35,7 +35,7 @@
             | rejectattr('state', 'in', ['off', 'unavailable', 'unknown'])
             | selectattr('state', 'in', ['heat'])
             | map(attribute='entity_id') | list }}
-    - action: script.test_ret_val2
+    - action: script.trv_no_permanent_heating
       data:
         trvs: "{{ hot_trvs }}"
       response_variable: trv_2b_processed

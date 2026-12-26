@@ -28,6 +28,7 @@
   # --------------------- ACTIONS ---------------------
   actions:
     # ------------- AFFECTED TRVs GET SWITCHED OFF ----------
+    # find all TRVs which are reporting a temperature above the threshold
     - variables:
         hot_trvs: >
           {{ states.climate
