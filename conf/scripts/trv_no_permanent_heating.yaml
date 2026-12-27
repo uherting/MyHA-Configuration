@@ -13,7 +13,7 @@ trv_no_permanent_heating:
   mode: parallel
   max: 50
   fields:
-    trvs:
+    trv:
       description: Climate entity ID of the TRV
       example: climate.living_room_trv
   sequence:
