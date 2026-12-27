@@ -1,0 +1,62 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Benachrichtigungsverlauf",
+        "description": "Bewahrt die Benachrichtigungen auf, die Home Assistant sendet (Smartphones, Tablets, Lautsprecher, E-Mail …). Frühere Benachrichtigungen, die noch im Recorder liegen, werden einmalig importiert.",
+        "data": {
+          "targets": "Aufgezeichnete Ziele",
+          "max_days": "Aufbewahrungsdauer (Tage)",
+          "max_count": "Höchstens aufbewahren (Benachrichtigungen)",
+          "deleted_days": "Gelöschte Benachrichtigungen aufbewahren für (Tage)",
+          "logbook": "Zusätzlich eine Zeile ins Logbuch schreiben",
+          "persistent": "Auch dauerhafte Benachrichtigungen aufzeichnen (die Glocke in der Seitenleiste)",
+          "action_hours": "Schaltflächen lassen sich aus dem Verlauf auslösen für (Stunden)"
+        },
+        "data_description": {
+          "targets": "Leer lassen, um alle Benachrichtigungsziele aufzuzeichnen, außer denen, die in ein Protokoll oder eine Datei schreiben.",
+          "persistent": "Benachrichtigungen aus Automationen oder Integrationen, die unter der Glocke in der Seitenleiste erscheinen, ab jetzt. Auf der Karte sehen sie nur Administratoren.",
+          "deleted_days": "Gerechnet ab dem Löschen (✕ auf der Karte). Leer: Gelöschte Benachrichtigungen werden wie alle anderen bereinigt. 0: Sie werden etwa 10 Minuten nach dem Löschen endgültig entfernt (Zeit zum Rückgängigmachen oder Wiederherstellen). Bis dahin holt „Gelöschte anzeigen“ sie zurück.",
+          "action_hours": "So lange nach dem Senden lassen sich die Schaltflächen einer Benachrichtigung (Aktionen, die wie in der App an Home Assistant zurückgesendet werden) auf der Karte auslösen. 0: nie. Links sind davon nicht betroffen."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Der Benachrichtigungsverlauf ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Benachrichtigungsverlauf",
+        "data": {
+          "targets": "Aufgezeichnete Ziele",
+          "max_days": "Aufbewahrungsdauer (Tage)",
+          "max_count": "Höchstens aufbewahren (Benachrichtigungen)",
+          "deleted_days": "Gelöschte Benachrichtigungen aufbewahren für (Tage)",
+          "logbook": "Zusätzlich eine Zeile ins Logbuch schreiben",
+          "persistent": "Auch dauerhafte Benachrichtigungen aufzeichnen (die Glocke in der Seitenleiste)",
+          "action_hours": "Schaltflächen lassen sich aus dem Verlauf auslösen für (Stunden)"
+        },
+        "data_description": {
+          "targets": "Leer lassen, um alle Benachrichtigungsziele aufzuzeichnen, außer denen, die in ein Protokoll oder eine Datei schreiben.",
+          "persistent": "Benachrichtigungen aus Automationen oder Integrationen, die unter der Glocke in der Seitenleiste erscheinen, ab jetzt. Auf der Karte sehen sie nur Administratoren.",
+          "deleted_days": "Gerechnet ab dem Löschen (✕ auf der Karte). Leer: Gelöschte Benachrichtigungen werden wie alle anderen bereinigt. 0: Sie werden etwa 10 Minuten nach dem Löschen endgültig entfernt (Zeit zum Rückgängigmachen oder Wiederherstellen). Bis dahin holt „Gelöschte anzeigen“ sie zurück.",
+          "action_hours": "So lange nach dem Senden lassen sich die Schaltflächen einer Benachrichtigung (Aktionen, die wie in der App an Home Assistant zurückgesendet werden) auf der Karte auslösen. 0: nie. Links sind davon nicht betroffen."
+        }
+      }
+    }
+  },
+  "services": {
+    "clear": {
+      "name": "Verlauf löschen",
+      "description": "Löscht die aufgezeichneten Benachrichtigungen.",
+      "fields": {
+        "target": {
+          "name": "Ziel",
+          "description": "Nur dieses Ziel (zum Beispiel notify.mobile_app_my_phone). Leer lassen, um alles zu löschen."
+        }
+      }
+    }
+  }
+}

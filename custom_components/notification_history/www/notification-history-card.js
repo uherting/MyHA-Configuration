@@ -2,7 +2,7 @@
 // integration, with their image, link and buttons. Data comes from the integration's
 // WebSocket commands (notification_history/list and /subscribe), not from an entity.
 
-const CARD_VERSION = "0.8.1";
+const CARD_VERSION = "0.8.2";
 
 const I18N = {
   en: {
@@ -86,6 +86,47 @@ const I18N = {
     f_frigate: "Bouton « Voir le clip » pour les images Frigate",
     f_delete: "Bouton Supprimer (la notification reste dans l'historique, voir « Afficher les supprimées »)",
     f_show_deleted: "Afficher les notifications supprimées par défaut",
+  },
+  de: {
+    empty: "Keine Benachrichtigungen.",
+    not_loaded: "Die Integration „Notification History“ ist nicht eingerichtet.",
+    more: "Mehr anzeigen",
+    open: "Öffnen",
+    clip: "Clip ansehen",
+    play: "Anhören",
+    camera: "Kamera jetzt",
+    run_confirm: (t) => `„${t}“ ausführen?`,
+    run_ok: (t) => `„${t}“ gesendet`,
+    run_ko: (e) => `Fehlgeschlagen: ${e}`,
+    now: "gerade eben",
+    min: (n) => `vor ${n} Min.`,
+    hour: (n) => `vor ${n} Std.`,
+    day: (n) => `vor ${n} ${n === 1 ? "Tag" : "Tagen"}`,
+    status: { replaced: "Ersetzt", removed: "Von HA entfernt", cleared: "Verworfen", action: (t) => `Schaltfläche: ${t}` },
+    persistent: "Dauerhafte Benachrichtigung",
+    delete: "Löschen",
+    restore: "Wiederherstellen",
+    deleted: "Gelöscht",
+    deleted_ok: "Benachrichtigung gelöscht",
+    undo: "Rückgängig",
+    show_deleted: "Gelöschte anzeigen",
+    hide_deleted: "Gelöschte ausblenden",
+    f_title: "Titel",
+    f_limit: "Angezeigte Benachrichtigungen vor „Mehr anzeigen“",
+    f_max_height: "Maximale Höhe (px, leer: keine Begrenzung, darüber wird gescrollt)",
+    f_targets: "Ziele (leer: alle)",
+    f_show_target: "Namen des Ziels anzeigen",
+    f_channels: "Android-Kanäle (leer: alle)",
+    f_channels_mode: "Android-Kanäle: anzeigen",
+    f_show_channel: "Android-Kanal anzeigen",
+    f_groups: "Gruppen (data.group, leer: alle)",
+    f_groups_mode: "Gruppen: anzeigen",
+    mode_include: "Nur diese",
+    mode_exclude: "Alle außer diesen",
+    f_show_group: "Gruppe anzeigen",
+    f_frigate: "Schaltfläche „Clip ansehen“ für Frigate-Schnappschüsse",
+    f_delete: "Schaltfläche „Löschen“ (die Benachrichtigung bleibt im Verlauf, siehe „Gelöschte anzeigen“)",
+    f_show_deleted: "Gelöschte Benachrichtigungen standardmäßig anzeigen",
   },
 };
 
