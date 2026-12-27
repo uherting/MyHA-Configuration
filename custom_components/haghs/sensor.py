@@ -10,18 +10,17 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DEFAULT_NAME, DOMAIN, REC_FLAG_KEYS
-from .coordinator import HaghsDataUpdateCoordinator
+from .const import DEFAULT_NAME, REC_FLAG_KEYS
+from .coordinator import HaghsConfigEntry, HaghsDataUpdateCoordinator
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: HaghsConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up HAGHS sensor from a config entry."""
-    coordinator: HaghsDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([HaghsSensor(coordinator, entry)])
+    async_add_entities([HaghsSensor(entry.runtime_data, entry)])
 
 
 # HA declares available, native_value and extra_state_attributes as cached properties through its metaclass;
@@ -32,6 +31,7 @@ class HaghsSensor(CoordinatorEntity[HaghsDataUpdateCoordinator], SensorEntity): 
     # Capped lists and per-entity maps stay out of recorder history: together they can exceed
     # the recorder's 16 KB attribute limit, and HA then stores no attributes at all. Their counts
     # and breakdowns stay recorded; the current values stay in the state.
+    # recommendation_keys only mirrors the recorded recommendations text, so it stays out too.
     _unrecorded_attributes = frozenset(
         {
             "stale_candidates",
@@ -49,6 +49,10 @@ class HaghsSensor(CoordinatorEntity[HaghsDataUpdateCoordinator], SensorEntity): 
             "empty_device_ids",
             "backup_last_success",
             "backup_age_hours",
+            "backup_missing_since",
+            "backup_external_last_success",
+            "backup_external_age_hours",
+            "recommendation_keys",
         }
     )
 
@@ -82,6 +86,7 @@ class HaghsSensor(CoordinatorEntity[HaghsDataUpdateCoordinator], SensorEntity): 
         return {
             "hardware_score": data["hardware_score"],
             "application_score": data["application_score"],
+            "score_deductions": data["score_deductions"],
             "stale_candidate_count": data["stale_candidate_count"],
             "stale_candidates": data["stale_candidates"],
             "stale_watch_count": data["stale_watch_count"],
@@ -109,6 +114,10 @@ class HaghsSensor(CoordinatorEntity[HaghsDataUpdateCoordinator], SensorEntity): 
             "backup_last_success": data["backup_last_success"],
             "backup_age_hours": data["backup_age_hours"],
             "backup_max_age_hours": data["backup_max_age_hours"],
+            "backup_missing_since": data["backup_missing_since"],
+            "backup_external_last_success": data["backup_external_last_success"],
+            "backup_external_age_hours": data["backup_external_age_hours"],
+            "backup_external_max_age_hours": data["backup_external_max_age_hours"],
             "db_size_mb": data["db_size_mb"],
             "psi_available": data["psi_available"],
             "cpu_ram_source": data["cpu_ram_source"],
@@ -122,6 +131,7 @@ class HaghsSensor(CoordinatorEntity[HaghsDataUpdateCoordinator], SensorEntity): 
             "repairs": data["repairs"],
             "pending_updates": data["pending_updates"],
             "recommendations": data["recommendations"],
+            "recommendation_keys": data["recommendation_keys"],
             "pillar_fallback_count": data["pillar_fallback_count"],
             "pillar_fallbacks": data["pillar_fallbacks"],
             "update_cycle_failed": data["update_cycle_failed"],

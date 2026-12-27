@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import importlib
 import logging
+from types import ModuleType
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -17,24 +19,58 @@ from homeassistant.helpers.storage import Store
 
 from .const import (
     _CONFIG_VERSION,
+    BACKUP_MISSING_STORE_VERSION,
     CONF_IGNORE_LABEL,
     CONF_IGNORE_LABELS,
+    DATA_BACKUP_MISSING_LOADED,
+    DATA_BACKUP_MISSING_SAVE_BLOCKED,
+    DATA_BACKUP_MISSING_SINCE,
+    DATA_BACKUP_MISSING_STORE,
+    DATA_BACKUP_MISSING_UNREADABLE,
+    DATA_OUTAGES,
+    DATA_UPDATE_FIRST_SEEN_STORE,
     DOMAIN,
     UPDATE_FIRST_SEEN_LEGACY_STORE_KEY,
     UPDATE_FIRST_SEEN_STORE_VERSION,
     IssueIds,
     VersionInformation,
+    backup_missing_store_key,
     entry_issue_id,
     entry_store_key,
 )
-from .coordinator import HaghsDataUpdateCoordinator, async_report_unreadable_first_seen_store
+from .coordinator import (
+    HaghsConfigEntry,
+    HaghsDataUpdateCoordinator,
+    async_report_unreadable_first_seen_store,
+)
+from .outages import Outages
+from .pauses import PAUSES_STORE_VERSION, pauses_store_key
 
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[str] = ["sensor"]
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+def _load_panel() -> ModuleType | None:
+    """The panel package, or None: the score sensor works as before without it.
+
+    The panel is removable like a module, so a missing package is expected (debug). Any other import
+    error (an HA frontend API the panel imports moved) logs one warning instead of hiding the panel.
+    """
+    try:
+        return importlib.import_module(".panel", __package__)
+    except Exception as err:  # whatever the panel raises on import, the score sensor still loads
+        if isinstance(err, ModuleNotFoundError) and err.name == f"{__package__}.panel":
+            _LOGGER.debug("HAGHS: The panel package is not installed")
+        else:
+            _LOGGER.warning("HAGHS: Could not load the HAGHS panel", exc_info=True)
+        return None
+
+
+panel = _load_panel()
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: HaghsConfigEntry) -> bool:
     """Set up HAGHS from a config entry."""
 
     # HAGHS 2.4 kept one CPU/RAM repair for every entry; each entry now syncs its own (#217).
@@ -43,14 +79,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = HaghsDataUpdateCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
 
-    hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][entry.entry_id] = coordinator
+    # The coordinator lives on the entry; HA drops runtime_data when the entry unloads. Only the
+    # state that must outlive a reload (boot time, update first-seen times) stays in hass.data.
+    entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     entry.async_on_unload(coordinator.async_track_conditional_entity())
     entry.async_on_unload(entry.add_update_listener(_async_update_options))
+    await _async_setup_panel(hass, entry)
     return True
+
+
+async def _async_setup_panel(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Add the entry to the HAGHS panel; a failure never blocks the score sensor."""
+    if panel is None:  # the panel package was removed
+        return
+    # Before the setup, so a setup that fails halfway still takes its entry out of the panel on unload.
+    entry.async_on_unload(lambda: panel.async_unload_panel(hass, entry))
+    try:
+        await panel.async_setup_panel(hass, entry)
+    except Exception:
+        _LOGGER.warning("HAGHS: Could not register the HAGHS panel", exc_info=True)
 
 
 async def _async_update_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -58,18 +108,56 @@ async def _async_update_options(hass: HomeAssistant, entry: ConfigEntry) -> None
     await hass.config_entries.async_reload(entry.entry_id)
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a config entry."""
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
-    return unload_ok
+async def async_unload_entry(hass: HomeAssistant, entry: HaghsConfigEntry) -> bool:
+    """Unload a config entry; a disabled entry drops its two backup repairs (#254).
+
+    A reload (options saved) keeps the repair, the new coordinator syncs it.
+    """
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded and entry.disabled_by is not None:
+        for issue in (IssueIds.BACKUP_MISSING, IssueIds.BACKUP_MISSING_UNREADABLE):
+            ir.async_delete_issue(hass, DOMAIN, entry_issue_id(issue, entry.entry_id))
+    return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Remove the repairs of a deleted HAGHS entry; the other entries keep theirs (#217)."""
+    if panel is not None:
+        panel.async_entry_removed(hass, entry)
+        try:
+            await panel.async_remove_entry_data(hass, entry)
+        except Exception:  # a leftover log file must never block the removal
+            _LOGGER.warning("HAGHS: Could not remove the panel action log", exc_info=True)
     for issue in IssueIds:
         ir.async_delete_issue(hass, DOMAIN, entry_issue_id(issue, entry.entry_id))
+    # What the deleted entry kept in .storage: its pauses and its update first-seen times (the store the coordinator
+    # used, so a write it still had waiting is dropped too).
+    first_seen = hass.data.get(DOMAIN, {}).get(DATA_UPDATE_FIRST_SEEN_STORE, {})
+    for leftover in (
+        Store(hass, PAUSES_STORE_VERSION, pauses_store_key(entry.entry_id)),
+        first_seen.pop(entry.entry_id, None)
+        or Store(hass, UPDATE_FIRST_SEEN_STORE_VERSION, entry_store_key(entry.entry_id)),
+    ):
+        try:
+            await leftover.async_remove()
+        except OSError:  # a leftover file must never block the removal
+            _LOGGER.warning("HAGHS: Could not remove %s", leftover.path, exc_info=True)
+    outages = hass.data.get(DOMAIN, {}).get(DATA_OUTAGES, {}).pop(entry.entry_id, None)
+    try:
+        await (outages or Outages(hass, entry.entry_id)).async_remove()
+    except OSError:
+        _LOGGER.warning("HAGHS: Could not remove the outages of a deleted entry", exc_info=True)
+    # The "no backup detected" time of the deleted entry (#254); a later entry starts its own.
+    stores = hass.data.get(DOMAIN, {}).get(DATA_BACKUP_MISSING_STORE, {})
+    store = stores.pop(entry.entry_id, None) or Store(
+        hass, BACKUP_MISSING_STORE_VERSION, backup_missing_store_key(entry.entry_id)
+    )
+    await store.async_remove()
+    domain_data = hass.data.get(DOMAIN, {})
+    domain_data.get(DATA_BACKUP_MISSING_SINCE, {}).pop(entry.entry_id, None)
+    domain_data.get(DATA_BACKUP_MISSING_LOADED, {}).pop(entry.entry_id, None)
+    domain_data.get(DATA_BACKUP_MISSING_SAVE_BLOCKED, set()).discard(entry.entry_id)
+    domain_data.get(DATA_BACKUP_MISSING_UNREADABLE, set()).discard(entry.entry_id)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

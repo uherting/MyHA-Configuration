@@ -5,11 +5,10 @@ from __future__ import annotations
 import asyncio
 import fnmatch
 import logging
-import math
 import os
 import re
 import shutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -22,6 +21,7 @@ from homeassistant.const import (
     STATE_ON,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
+    EntityCategory,
 )
 from homeassistant.core import CoreState, Event, HomeAssistant, State, callback
 from homeassistant.helpers import area_registry as ar
@@ -45,10 +45,15 @@ from .const import (
     BACKUP_ADDON_ENTITY,
     BACKUP_LAST_SUCCESS_KEY,
     BACKUP_MAX_AGE_HOURS,
+    BACKUP_MISSING_LEAD_DAYS,
+    BACKUP_MISSING_STORE_VERSION,
     BACKUP_NEXT_KEY,
     BACKUP_PENALTY,
     BACKUP_PLATFORM,
     BACKUP_STARTUP_GRACE_MINUTES,
+    CONF_BACKUP_EXTERNAL_MAX_AGE_DAYS,
+    CONF_BACKUP_EXTERNAL_SENSOR,
+    CONF_BACKUP_OUTSIDE_HA,
     CONF_BATTERY_GRACE_MINUTES,
     CONF_CONDITIONAL_IGNORE_ENTITY,
     CONF_CONDITIONAL_IGNORE_LABELS,
@@ -68,13 +73,20 @@ from .const import (
     CPU_RAM_SOURCE_PARTIAL,
     CPU_RAM_SOURCE_PSI,
     CPU_RAM_SOURCE_SENSORS,
+    DATA_BACKUP_MISSING_LOADED,
+    DATA_BACKUP_MISSING_SAVE_BLOCKED,
+    DATA_BACKUP_MISSING_SINCE,
+    DATA_BACKUP_MISSING_STORE,
+    DATA_BACKUP_MISSING_UNREADABLE,
     DATA_BOOT_TIME,
+    DATA_OUTAGES,
     DATA_UPDATE_FIRST_SEEN,
     DATA_UPDATE_FIRST_SEEN_LOADED,
     DATA_UPDATE_FIRST_SEEN_SAVE_BLOCKED,
     DATA_UPDATE_FIRST_SEEN_STORE,
     DATA_UPDATE_SEEN_VERSION,
     DEAD_DEVICE_LIST_CAP,
+    DEFAULT_BACKUP_EXTERNAL_MAX_AGE_DAYS,
     DEFAULT_BATTERY_GRACE_MINUTES,
     DEFAULT_STALE_THRESHOLD_HOURS,
     DEFAULT_STORAGE_TYPE,
@@ -87,11 +99,7 @@ from .const import (
     REC_TEMPLATES,
     RECORDER_GOOD_KEEP_DAYS,
     REPAIR_LIST_CAP,
-    REPAIR_PENALTY_CAP,
-    REPAIR_PENALTY_PER_ISSUE,
     STALE_LIST_CAP,
-    STALE_PENALTY_CAP,
-    STALE_PENALTY_PER_ENTITY,
     UNREGISTERED_LIST_CAP,
     UPDATE_FIRST_SEEN_NO_BACKUP_KEY,
     UPDATE_FIRST_SEEN_STORE_VERSION,
@@ -99,8 +107,26 @@ from .const import (
     ZOMBIE_LIST_CAP,
     ZOMBIE_REASONS,
     IssueIds,
+    backup_missing_store_key,
     entry_issue_id,
     entry_store_key,
+)
+from .exclusions import Exclusion, ExclusionContext, IgnorePattern, exclusion_for
+from .exclusions import parent_of as _parent_of
+from .outages import Outage, Outages
+from .pauses import Pauses
+from .scoring import (
+    AppTerms,
+    Component,
+    ScoreInputs,
+    application_totals,
+    global_score,
+    hardware_score,
+    integration_points,
+    repair_penalty,
+    stale_penalty,
+    update_penalty,
+    zombie_penalty,
 )
 
 if TYPE_CHECKING:  # type only; not needed at runtime
@@ -110,6 +136,8 @@ _LOGGER = logging.getLogger(__name__)
 
 # Failure-streak name of the CPU/RAM repair sync in ``_failed_informational`` (#217).
 REPAIR_SYNC = "repair sync"
+# Failure-streak name of the "no backup detected" repair sync (#254).
+BACKUP_REPAIR_SYNC = "backup repair sync"
 
 PLATFORMS: list[str] = ["sensor"]
 
@@ -119,6 +147,29 @@ _GB = 1024**3
 # Timeout for each scoring sub-calculation (seconds).
 PILLAR_TIMEOUT: float = 10.0
 FIRST_SEEN_SAVE_DELAY = 10  # seconds; one write for a burst of changes
+# Disabled without a user decision (#254): such a backup sensor is no source, not "switched off".
+_NOT_BY_USER = (er.RegistryEntryDisabler.HASS, er.RegistryEntryDisabler.INTEGRATION)
+
+
+def _disabled_not_by_user(hass: HomeAssistant, entity_entry: er.RegistryEntry | None) -> bool:
+    """Whether Home Assistant or an integration disabled the entity, not the user (#254).
+
+    An entity disabled through its device counts as the user's only when the user disabled the
+    device; an integration may disable a device itself.
+    """
+    if entity_entry is None or entity_entry.disabled_by is None:
+        return False
+    if entity_entry.disabled_by in _NOT_BY_USER:
+        return True
+    if entity_entry.disabled_by is er.RegistryEntryDisabler.DEVICE:
+        device = (
+            dr.async_get(hass).async_get(entity_entry.device_id)
+            if entity_entry.device_id is not None
+            else None
+        )
+        return device is None or device.disabled_by is not dr.DeviceEntryDisabler.USER
+    return False
+
 
 # Default HA SQLite database filename
 HA_DB_NAME = "home-assistant_v2.db"
@@ -131,15 +182,252 @@ PSI_IO_PATH = "/proc/pressure/io"
 # Regex to extract 'some avg10=X.XX' from PSI files
 _PSI_SOME_AVG10_RE = re.compile(r"some\s+avg10=(\d+\.?\d*)")
 
-# Domains to check for zombie entities.
+# Zombie detection by state (variant B, v2.6.0).
+#
+# `unavailable` is a zombie state in every domain except these: user logic
+# (a broken automation, script or scene is a Home Assistant repair),
+# HA-internal entities, helpers, groups (they mirror their members, a double
+# count), Assist services and `update` (the update pillar covers it). The same
+# domains stay out of the denominator. Two exceptions inside the counted domains:
+# an unavailable button of a working device (`context_button`, #316) and a
+# configuration entity reading `unknown` on one (`context_config_entity`, b6).
+ZOMBIE_EXCLUDED_DOMAINS: frozenset[str] = frozenset(
+    [
+        "automation",
+        "script",
+        "scene",
+        "person",
+        "zone",
+        "sun",
+        "input_boolean",
+        "input_button",
+        "input_datetime",
+        "input_number",
+        "input_select",
+        "input_text",
+        "counter",
+        "timer",
+        "schedule",
+        "group",
+        "conversation",
+        "ai_task",
+        "stt",
+        "tts",
+        "wake_word",
+        "update",
+    ]
+)
+
+# `unknown` is a zombie state only in these device domains: once connected
+# they always report a state. Elsewhere (sensor, binary_sensor, button,
+# event, select, number, ...) `unknown` is a normal value: no reading yet,
+# never pressed, no event since the start.
+ZOMBIE_UNKNOWN_DOMAINS: frozenset[str] = frozenset(
+    [
+        "alarm_control_panel",
+        "climate",
+        "cover",
+        "device_tracker",
+        "fan",
+        "humidifier",
+        "lawn_mower",
+        "light",
+        "lock",
+        "media_player",
+        "remote",
+        "siren",
+        "switch",
+        "vacuum",
+        "valve",
+        "water_heater",
+    ]
+)
+
+
+def zombie_domain(domain: str) -> bool:
+    """Whether entities of the domain can be zombies (and count in the zombie denominator)."""
+    return domain not in ZOMBIE_EXCLUDED_DOMAINS
+
+
+def zombie_state(domain: str, state: str) -> bool:
+    """Whether the state is a zombie state in its domain (before grace, registry and ignore checks)."""
+    if not zombie_domain(domain):
+        return False
+    if state == STATE_UNAVAILABLE:
+        return True
+    return state == STATE_UNKNOWN and domain in ZOMBIE_UNKNOWN_DOMAINS
+
+
+# (device id, config entry id) of a device with a sibling of that integration entry that vouches for it
+# (`devices_with_available_entity`, #316).
+DeviceEntry = tuple[str, str]
+
+
+def reports_a_reading(state: State) -> bool:
+    """The entity reports a real reading (#316): neither `unavailable` nor `unknown`, and no connectivity
+    binary_sensor reading `off` (both mean the device is offline)."""
+    if state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        return False
+    return not (
+        state.domain == "binary_sensor"
+        and state.attributes.get("device_class") == "connectivity"
+        and state.state == STATE_OFF
+    )
+
+
+def devices_with_available_entity(
+    hass: HomeAssistant,
+    ent_reg: er.EntityRegistry,
+    recently_changed: Callable[[State], bool] | None = None,
+) -> set[DeviceEntry]:
+    """(device id, config entry id) of every device with an entity of that entry that vouches for it (#316).
+
+    One pass over the state machine. A sibling vouches when it is a registered, enabled entity with a config entry,
+    in a zombie domain (an `update` entity or a helper never does) but not a button (another context button says
+    nothing about the device), and it either reports a real reading (`reports_a_reading`) or changed less than the
+    regular zombie grace period ago (`recently_changed`, the coordinator's `_within_regular_grace`), so a short
+    outage does not turn a long-unavailable context button into a zombie at once. Each sibling counts for its own
+    entry only, so an entity another integration attached to the device (for example Battery Notes) does not count
+    for the device's buttons. Ignored and hidden siblings count: the rule is about reachability, not about scoring.
+    The same set serves configuration entities reading `unknown` (`context_config_entity`, b6): such an entity is no
+    reading, so once its regular grace has passed it vouches neither for itself nor for another one of its device;
+    inside that grace it vouches like any sibling that just changed (the short-outage window, at most the regular
+    grace period).
+    """
+    found: set[DeviceEntry] = set()
+    for state in hass.states.async_all():
+        if not zombie_domain(state.domain) or state.domain == "button":
+            continue
+        if not reports_a_reading(state) and (
+            recently_changed is None or not recently_changed(state)
+        ):
+            continue
+        entry = ent_reg.async_get(state.entity_id)
+        if (
+            entry is None
+            or entry.device_id is None
+            or entry.config_entry_id is None
+            or entry.disabled_by is not None
+        ):
+            continue
+        found.add((entry.device_id, entry.config_entry_id))
+    return found
+
+
+def available_devices_once(
+    hass: HomeAssistant,
+    ent_reg: er.EntityRegistry,
+    recently_changed: Callable[[State], bool] | None = None,
+) -> Callable[[], set[DeviceEntry]]:
+    """`devices_with_available_entity`, computed on the first call only and then reused.
+
+    For one check run (a cycle, a snapshot, one preview): the pass runs only when an unavailable
+    button or an `unknown` configuration entity with a device needs it (`context_entity`), and at
+    most once.
+    """
+    cache: list[set[DeviceEntry]] = []
+
+    def devices() -> set[DeviceEntry]:
+        if not cache:
+            cache.append(devices_with_available_entity(hass, ent_reg, recently_changed))
+        return cache[0]
+
+    return devices
+
+
+def context_button(
+    state: State,
+    device_id: str | None,
+    config_entry_id: str | None,
+    available_devices: Collection[DeviceEntry] | Callable[[], Collection[DeviceEntry]],
+) -> bool:
+    """An unavailable button whose device still has a sibling of the same integration entry
+    that vouches for it (`devices_with_available_entity`, #316): no zombie.
+
+    Some integrations make a button unavailable on purpose while its action does not fit the
+    device's current state (a litter box's Pause while no cycle runs). A button without a device
+    or config entry, or whose device has no vouching sibling of its entry, stays a zombie.
+    `available_devices` is the result of `devices_with_available_entity`, or a function returning
+    it (`available_devices_once`; called only for an unavailable button with a device and entry).
+    Buttons never vouch, so the button never vouches for its own device. The button still counts
+    in the zombie denominator. A state Home Assistant only restored (`restored: True`, the
+    integration no longer provides the button) is no context button: it stays a zombie with the
+    reason "not provided".
+    """
+    if (
+        state.domain != "button"
+        or state.state != STATE_UNAVAILABLE
+        or state.attributes.get("restored") is True
+        or device_id is None
+        or config_entry_id is None
+    ):
+        return False
+    devices = available_devices() if callable(available_devices) else available_devices
+    return (device_id, config_entry_id) in devices
+
+
+def context_config_entity(
+    state: State,
+    entity_category: EntityCategory | None,
+    device_id: str | None,
+    config_entry_id: str | None,
+    available_devices: Collection[DeviceEntry] | Callable[[], Collection[DeviceEntry]],
+) -> bool:
+    """A configuration entity (registry `entity_category` config) reading `unknown` whose device still has a
+    sibling of the same integration entry that vouches for it (`devices_with_available_entity`, b6): no zombie.
+
+    Some integrations leave a configuration switch of a working device `unknown` until it reports again (a
+    speaker's crossfade toggle after a Home Assistant restart, while the speaker plays). Only `unknown`: an
+    `unavailable` configuration entity stays a zombie (the integration cannot reach it). Only `config`:
+    diagnostic and primary entities keep the domain rule. A configuration entity without a device or config
+    entry, or whose device has no vouching sibling of its entry, stays a zombie. A state Home Assistant only
+    restored (the integration no longer provides the entity) reads `unavailable` and so stays a zombie with the
+    reason "not provided"; the `restored: True` check is a guard should such a state ever read `unknown`. It still
+    counts in the zombie denominator. `available_devices` as in `context_button` (called only for such an entity
+    with a device and entry).
+    """
+    if (
+        entity_category != EntityCategory.CONFIG
+        or state.state != STATE_UNKNOWN
+        or state.attributes.get("restored") is True
+        or device_id is None
+        or config_entry_id is None
+    ):
+        return False
+    devices = available_devices() if callable(available_devices) else available_devices
+    return (device_id, config_entry_id) in devices
+
+
+def context_entity(
+    state: State,
+    entity_entry: er.RegistryEntry | None,
+    available_devices: Collection[DeviceEntry] | Callable[[], Collection[DeviceEntry]],
+) -> bool:
+    """A zombie state that is context of a working device, not a zombie: an unavailable button (`context_button`,
+    #316) or a configuration entity reading `unknown` (`context_config_entity`, b6). The one check the sensor, the
+    panel's zombie and Excluded lists and the actions' previews share; an entity without a registry entry is
+    neither."""
+    if entity_entry is None:
+        return False
+    return context_button(
+        state, entity_entry.device_id, entity_entry.config_entry_id, available_devices
+    ) or context_config_entity(
+        state,
+        entity_entry.entity_category,
+        entity_entry.device_id,
+        entity_entry.config_entry_id,
+        available_devices,
+    )
+
+
+# Domains the dead-device check looks at (informational, no score impact).
 #
 # Selection rule: any domain whose entities represent a physical device or
-# integration channel whose `unavailable` / `unknown` state signals a real
-# health problem. Helpers (input_*, counter, timer), user-defined logic
+# integration channel. Helpers (input_*, counter, timer), user-defined logic
 # (automation, script, scene), HA-internal entities (person, zone, sun) and
 # domains whose default state is `unknown` until first interaction (button,
-# event) are intentionally excluded so they cannot trigger false positives.
-ZOMBIE_DOMAINS: frozenset[str] = frozenset(
+# event) are left out. This was the zombie domain set before v2.6.0.
+DEAD_DEVICE_DOMAINS: frozenset[str] = frozenset(
     [
         "alarm_control_panel",
         "binary_sensor",
@@ -205,6 +493,45 @@ class _HardwareResult:
     # #123: where CPU and RAM come from; "none"/"partial" means a value was not measured and left out.
     # None while the pillar has no measurement (neutral first result, hardware fallback).
     cpu_ram_source: str | None = None
+    # What moved the pillar away from 100, for `score_deductions` (empty in the neutral result).
+    deductions: list[dict[str, Any]] = field(default_factory=list)
+    # The components the score was averaged from (the panel's gain engine; empty in the neutral result).
+    components: tuple[Component, ...] = ()
+
+
+def _points(value: float) -> int | float:
+    """Points of one `score_deductions` entry: one decimal, a whole number without the decimal."""
+    rounded = round(value, 1)
+    return int(rounded) if rounded.is_integer() else rounded
+
+
+def _skipped_version(attributes: Mapping[str, Any]) -> str | None:
+    """The version the user skipped on an update entity (its ``skipped_version`` attribute), or None.
+
+    Home Assistant keeps the attribute only while it equals ``latest_version`` (it clears it once a newer
+    version is offered or the skipped one is installed) and then reports the entity as "off".
+    """
+    skipped = attributes.get("skipped_version")
+    return skipped if skipped is None or isinstance(skipped, str) else str(skipped)
+
+
+def _backup_missing_dates(since: str) -> tuple[str, str]:
+    """The local dates of "no backup detected" (#254): since when, and from when it costs points."""
+    seen = dt_util.parse_datetime(since)
+    if seen is None:
+        return since, since
+    due = seen + timedelta(days=BACKUP_MISSING_LEAD_DAYS)
+    return dt_util.as_local(seen).date().isoformat(), dt_util.as_local(due).date().isoformat()
+
+
+def _deductions(pillar: str, entries: list[tuple[str, float, int | None]]) -> list[dict[str, Any]]:
+    """The `score_deductions` entries of one pillar, in the given order, without entries of 0 points."""
+    result: list[dict[str, Any]] = []
+    for source, value, count in entries:
+        points = _points(value)
+        if points:
+            result.append({"source": source, "pillar": pillar, "points": points, "count": count})
+    return result
 
 
 @dataclass
@@ -242,6 +569,11 @@ class _ApplicationResult:
     p_backup: int = 0
     backup: _BackupResult = field(default_factory=lambda: _BackupResult())
     p_core_lag: int = 0
+    # #256: Core is 3 or more months behind, but the Core update entity is ignored (label or pattern): no points.
+    core_lag_ignored: bool = False
+    # C-2: Core is 3 or more months behind, but the user skipped the offered version in Home Assistant
+    # (skipped_version == latest_version): that version, no points.
+    core_lag_skipped: str | None = None
     p_zombie: int = 0
     integration_unhealthy_count: int = 0
     integration_unhealthy_list: list[str] = field(default_factory=list)
@@ -254,6 +586,10 @@ class _ApplicationResult:
     empty_device_count: int = 0
     empty_device_list: list[str] = field(default_factory=list)
     empty_device_ids: list[str] = field(default_factory=list)
+    # What moved the pillar away from 100, for `score_deductions` (empty in the neutral result).
+    deductions: list[dict[str, Any]] = field(default_factory=list)
+    # The terms the score was computed from (the panel's gain engine; None in the neutral result).
+    terms: AppTerms | None = None
 
 
 @dataclass
@@ -261,34 +597,76 @@ class _BackupResult:
     """Backup Health (#218): penalty, where the signal comes from and why."""
 
     p_backup: int = 0
-    source: str = "none"  # addon / core / both / none
-    # ok / stale / not_configured / unknown / no_source; "unavailable" only in the neutral
-    # fallback of a failed application calculation
+    source: str = "none"  # addon / core / both / external / none
+    # ok / stale / not_configured / unknown / no_source / user_confirmed; "unavailable" only in
+    # the neutral fallback of a failed application calculation
     status: str = "unavailable"
     last_success: str | None = None  # ISO 8601, built-in integration only
     age_hours: int | None = None
     max_age_hours: int | None = None
-    unverified: bool = False  # no schedule, or no successful automatic backup known
+    unverified: bool = False  # no schedule, no source, or no successful backup known
+    # No backup detected (#254): when HAGHS first saw it (ISO 8601); the deduction starts
+    # BACKUP_MISSING_LEAD_DAYS later.
+    missing_since: str | None = None
+    missing_due: bool = False  # the deduction for "no backup detected" applies (not published)
+    # The cause the built-in backups name (not_configured / unknown) for the recommendation; None
+    # while starting or when the silence is not theirs (#254).
+    reason: str | None = None
+    # The external backup sensor (#254), None without the option.
+    external_last_success: str | None = None
+    external_age_hours: int | None = None
+    external_max_age_hours: int | None = None
 
 
-class _DeviceList(tuple):
-    """``(names, count)`` of a device check, plus ``ids`` in the same order as ``names``.
+# A HAGHS config entry carries its coordinator as runtime_data (set in async_setup_entry).
+type HaghsConfigEntry = ConfigEntry[HaghsDataUpdateCoordinator]
 
-    Unpacks and compares like the plain pair, so callers that only need names and
-    count keep working; the dashboard cards link each name through its id.
+# The guarded score pillars (_safe_calc), in the order the fallback attribute and advice name them.
+_PILLARS = ("hardware", "application")
+
+
+class _RecLine(str):
+    """One rendered recommendation line that remembers the template key it came from.
+
+    A plain ``str`` everywhere else (comparisons, joining); ``key`` is the template key without the
+    ``_one`` suffix. The `recommendations` text and the `recommendation_keys` list are both built from
+    the same lines (_recommendation_attributes), so they cannot drift apart.
     """
 
-    ids: list[str]
+    key: str
 
-    def __new__(cls, pairs: list[tuple[str, str]], count: int) -> _DeviceList:
-        result = super().__new__(cls, ([name for name, _ in pairs], count))
-        result.ids = [device_id for _, device_id in pairs]
-        return result
+    def __new__(cls, key: str, text: str) -> _RecLine:
+        # str() would turn anything into text ("None"); a broken translation must fail like joining it did.
+        if not isinstance(text, str):
+            raise TypeError(f"recommendation text for {key} is {type(text).__name__}, not str")
+        line = super().__new__(cls, text)
+        line.key = key
+        return line
 
 
-def _device_ids(result: tuple) -> list[str]:
-    """Ids of a device check result; the informational fallback ``([], 0)`` has none."""
-    return list(getattr(result, "ids", []))
+def _recommendation_attributes(lines: list[_RecLine]) -> dict[str, Any]:
+    """The `recommendations` text (one line each) and the `recommendation_keys` in the same order."""
+    return {
+        "recommendations": "\n".join(lines),
+        "recommendation_keys": [line.key for line in lines],
+    }
+
+
+@dataclass(frozen=True)
+class _DeviceList:
+    """Result of a device check: capped names, the full count, and ``ids`` in the same order as ``names``.
+
+    The informational fallback is the empty result; the dashboard cards link each name through its id.
+    """
+
+    names: list[str] = field(default_factory=list)
+    count: int = 0
+    ids: list[str] = field(default_factory=list)
+
+    @classmethod
+    def from_pairs(cls, pairs: list[tuple[str, str]], count: int) -> _DeviceList:
+        """Build the result from ``(name, device_id)`` pairs, already capped and sorted."""
+        return cls([name for name, _ in pairs], count, [device_id for _, device_id in pairs])
 
 
 def _device_entries(dev_reg: dr.DeviceRegistry) -> list[dr.DeviceEntry]:
@@ -344,12 +722,6 @@ def _child_device_entries(dev_reg: dr.DeviceRegistry) -> list[Any]:
         if child is not None:
             children.append(child)
     return children
-
-
-def _parent_of(dev_reg: dr.DeviceRegistry, device: Any) -> Any:
-    """The parent device of a child device (#219), ``None`` for a main device or older HA versions."""
-    parent_id = getattr(device, "parent_device_id", None)
-    return dev_reg.async_get(parent_id) if parent_id else None
 
 
 async def async_report_unreadable_first_seen_store(
@@ -453,6 +825,16 @@ def _compile_patterns(raw: list[str] | None) -> list[re.Pattern[str]]:
     return compiled
 
 
+def _compile_pattern_list(raw: list[str] | None) -> list[IgnorePattern]:
+    """The valid ignore patterns, each with the glob the user wrote (the panel shows it)."""
+    return [
+        IgnorePattern(glob, regex)
+        for glob in raw or []
+        if glob
+        for regex in _compile_patterns([glob])
+    ]
+
+
 class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Coordinator that calculates the Global Health Score."""
 
@@ -489,15 +871,39 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._ignored_integration_entries: set[str] = set(
             opts.get(CONF_IGNORED_INTEGRATION_ENTRIES) or []
         )
-        self._ignore_patterns: list[re.Pattern[str]] = _compile_patterns(
+        # Entries counted as unhealthy in the last published result (_commit_cycle_facts): one of them keeps
+        # counting while Home Assistant retries it (SETUP_IN_PROGRESS), so a cycle during a retry attempt does not
+        # drop it.
+        self._counted_integration_entries: set[str] = set()
+        # "Off on purpose, until it is back" (v2.6): set in the panel, read before the first calculation.
+        self.pauses = Pauses(hass, entry.entry_id)
+        self._ignore_pattern_list: list[IgnorePattern] = _compile_pattern_list(
             opts.get(CONF_IGNORE_PATTERNS)
         )
+        self._ignore_patterns: list[re.Pattern[str]] = [p.regex for p in self._ignore_pattern_list]
         self._storage_type: str = opts.get(CONF_STORAGE_TYPE, DEFAULT_STORAGE_TYPE)
+        # Backup Health v2.6 (#254): backups made outside Home Assistant.
+        self._backup_external: str | None = opts.get(CONF_BACKUP_EXTERNAL_SENSOR) or None
+        self._backup_external_max_age_hours: int = (
+            int(opts.get(CONF_BACKUP_EXTERNAL_MAX_AGE_DAYS, DEFAULT_BACKUP_EXTERNAL_MAX_AGE_DAYS))
+            * 24
+        )
+        self._backup_outside_ha: bool = bool(opts.get(CONF_BACKUP_OUTSIDE_HA, False))
+        # The "no backup detected" time the repair shows; not synced yet after a (re)load, so the
+        # first update creates or deletes it either way.
+        self._backup_issue: str | None = None
+        self._backup_issue_synced = False
+        # The last time this coordinator saw ok, stale or confirmed: the start of "no backup detected".
+        self._backup_confirmed_at: datetime | None = None
+        self._backup_silent_from: datetime | None = None  # first cycle without a backup (#254)
 
         # Resolved recommendation templates for the configured language.
         # Empty until the first update cycle; the const.py defaults always
         # apply as the final fallback.
         self._rec_translations: dict[str, str] = {}
+        # Pillars that fell back to their neutral result in the current update attempt; reset
+        # only at the start of _async_update_data, filled only by _safe_calc, read only through
+        # _pillar_failed and _failed_pillars.
         self._pillar_fallbacks: set[str] = set()
 
         # Grace windows are user-configurable in the Options Flow. Both
@@ -522,6 +928,11 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # than the latest reload. setdefault preserves an existing value.
         hass_data = hass.data.setdefault(DOMAIN, {})
         self._boot_time = hass_data.setdefault(DATA_BOOT_TIME, dt_util.utcnow())
+        # What was missing before the restart goes on with its old time (v2.6.1).
+        outages = hass_data.setdefault(DATA_OUTAGES, {})
+        if entry.entry_id not in outages:
+            outages[entry.entry_id] = Outages(hass, entry.entry_id)
+        self._outages: Outages = outages[entry.entry_id]
 
         # First-seen timestamps for pending update entities (#26). Kept per
         # HAGHS config entry (#217) in hass.data, so they survive reloads of the
@@ -534,6 +945,54 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._update_seen_version: dict[str, str | None] = hass_data.setdefault(
             DATA_UPDATE_SEEN_VERSION, {}
         ).setdefault(entry.entry_id, {})
+        # Set by every _calc_updates (#256): the Core lag of this cycle is ignored by label or pattern.
+        self._core_lag_ignored = False
+        # Set by every _calc_updates (C-2): the Core version the user skipped while Core lags 3 or more months.
+        self._core_lag_skipped: str | None = None
+        # Set by every _calc_zombies: the entities in the zombie domains (the zombie penalty's denominator).
+        self._zombie_denominator = 0
+        # The inputs of the last result, for the panel's gain engine; complete=False until a full cycle.
+        self.score_inputs = ScoreInputs(complete=False)
+        # The facts of the last result the panel shows in full (the attributes stay capped): every zombie with
+        # since and reason, the zombie denominator, every pending update with whether it counts. Not in any
+        # attribute or the recorder. Each attempt collects them in the _attempt_* fields; a result takes them over
+        # (_commit_cycle_facts), so a failed attempt never mixes its lists with the kept result.
+        self.cycle_zombies: dict[str, dict[str, str | None]] = {}
+        self.cycle_zombie_denominator = 0
+        self.cycle_updates: dict[str, bool] = {}
+        # b6: when each pending update of the result that does not count yet starts to count (first seen +
+        # UPDATE_GRACE_DAYS), taken with the same result as cycle_updates so the two never disagree (panel only).
+        self.cycle_update_counts_from: dict[str, datetime] = {}
+        # The failed integration entries the result counted (entry ID -> title, else domain), read with the count.
+        self.cycle_failed_entries: dict[str, str] = {}
+        # Whether the result's zombie detection waited for the start (the registries may be ready by now).
+        self.cycle_zombies_deferred = False
+        self._attempt_zombies_deferred = False
+        # Which hardware components the result measured, and which pillars fell back (for the coverage tiles).
+        self.cycle_measured: dict[str, bool] = {}
+        self.cycle_fallbacks: frozenset[str] = frozenset()
+        self._attempt_zombies: dict[str, dict[str, str | None]] = {}
+        self._attempt_updates: dict[str, bool] = {}
+        self._attempt_update_counts_from: dict[str, datetime] = {}
+        self._attempt_failed_entries: dict[str, str] = {}
+        # Counts every new result, so an open panel knows when to read again; and when it was computed.
+        self.result_rev = 0
+        self.result_at: datetime | None = None
+        # When the cycle of the last complete result started (the panel history matches actions from there).
+        self.result_started_at: datetime | None = None
+        self._attempt_started_at: datetime | None = None
+        # The hardware pillar of the result before it is rounded down for the attribute (the panel's formula line).
+        self.result_hardware = 100.0
+        # When "no backup detected" was first seen (#254), per entry and kept across reloads and restarts.
+        self._backup_missing_since: dict[str, datetime] = hass_data.setdefault(
+            DATA_BACKUP_MISSING_SINCE, {}
+        )
+        self._backup_missing_store: Store[dict[str, str]] = hass_data.setdefault(
+            DATA_BACKUP_MISSING_STORE, {}
+        ).setdefault(
+            entry.entry_id,
+            Store(hass, BACKUP_MISSING_STORE_VERSION, backup_missing_store_key(entry.entry_id)),
+        )
         self._first_seen_store: Store[dict[str, dict[str, str | None]]] = hass_data.setdefault(
             DATA_UPDATE_FIRST_SEEN_STORE, {}
         ).setdefault(
@@ -593,13 +1052,18 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @callback
     def _async_registries_ready(self, _event: Event) -> None:
-        """Mark registries as loaded once HA finishes startup."""
+        """Mark registries as loaded once HA finishes startup, and calculate at once: what was missing before the
+        restart counts from here on, not up to one update interval later."""
         self._registries_ready = True
+        self.hass.async_create_task(self.async_request_refresh(), "haghs first cycle after start")
 
     def _is_ignored(
         self,
         entity_id: str,
         entity_entry: er.RegistryEntry | None,
+        labels: list[str] | None = None,
+        *,
+        pauses: bool = True,
     ) -> bool:
         """Return True if an entity should be excluded from health checks.
 
@@ -623,47 +1087,60 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ``homeassistant.remove_label_from_entity`` service actions provided by
         the Spook custom integration (Home Assistant itself has no label
         service), not via a HAGHS-specific service.
+
+        ``labels`` replaces the active ignore labels (Backup Health #254 checks the
+        configured ones without the conditional labels). ``pauses=False`` leaves the pauses out: Backup Health reads
+        a paused backup sensor as before and the Core lag counts, so a pause never hides that backups are missing or
+        that Home Assistant itself is outdated.
         """
-        if entity_entry is not None and entity_entry.disabled_by is not None:
+        return self.exclusion_for(entity_id, entity_entry, labels, pauses=pauses) is not None
+
+    def _counts_without_pause(self, entity_entry: er.RegistryEntry) -> bool | None:
+        """Whether the entity would count without the pauses, so its reading can end one. An update entity says nothing
+        about its device, and one the user ignores can have a value while the device is off, for example the time it was
+        last seen. None: never; False: only a conditional label hides it now."""
+        if not zombie_domain(entity_entry.domain):
+            return None
+        entity_id = entity_entry.entity_id
+        if not self._is_ignored(entity_id, entity_entry, pauses=False):
             return True
+        return (
+            None if self._is_ignored(entity_id, entity_entry, self._base_ignore_labels) else False
+        )
 
-        if self._ignore_patterns and any(p.match(entity_id) for p in self._ignore_patterns):
-            return True
+    def exclusion_for(
+        self,
+        entity_id: str,
+        entity_entry: er.RegistryEntry | None,
+        labels: list[str] | None = None,
+        *,
+        pauses: bool = True,
+    ) -> Exclusion | None:
+        """Why the entity is not counted (`exclusions.exclusion_for`), or None when it is.
 
-        if not self.ignore_labels or entity_entry is None:
-            return False
+        A pause (v2.6) comes last, and only for the active rules: a check with explicit ``labels`` asks what the user
+        configured for good."""
+        found = exclusion_for(self.hass, entity_id, entity_entry, self._exclusion_context(labels))
+        if found is None and labels is None and pauses:
+            pause = self.pauses.covering(entity_entry)
+            if pause is not None:
+                return Exclusion("paused", target_id=pause.target, extra={"pause": pause.kind})
+        return found
 
-        entity_labels = entity_entry.labels or set()
-        if any(label in entity_labels for label in self.ignore_labels):
-            return True
-
-        dev_reg = dr.async_get(self.hass)
-        device_entry = None
-        if entity_entry.device_id:
-            device_entry = dev_reg.async_get(entity_entry.device_id)
-            if device_entry:
-                device_labels = device_entry.labels or set()
-                if any(label in device_labels for label in self.ignore_labels):
-                    return True
-                # A label on the parent covers its child devices too (#219).
-                parent = _parent_of(dev_reg, device_entry)
-                if parent is not None and any(
-                    label in (parent.labels or set()) for label in self.ignore_labels
-                ):
-                    return True
-
-        # Use HA's own inheritance rules where available. Older supported
-        # cores only provide explicit entity and device area assignments.
-        resolve_area = getattr(er, "async_get_effective_area_id", None)
-        if resolve_area is not None:
-            area_id = resolve_area(self.hass, entity_entry)
-        else:
-            area_id = entity_entry.area_id or (device_entry.area_id if device_entry else None)
-        if area_id is None:
-            return False
-        area_entry = ar.async_get(self.hass).async_get_area(area_id)
-        return area_entry is not None and any(
-            label in area_entry.labels for label in self.ignore_labels
+    def _exclusion_context(self, labels: list[str] | None = None) -> ExclusionContext:
+        """The labels and patterns of this cycle; explicit ``labels`` replace the active ignore labels."""
+        if labels is not None:
+            return ExclusionContext(labels=labels, patterns=self._ignore_pattern_list)
+        conditional = (
+            frozenset(set(self._conditional_labels) - set(self._base_ignore_labels))
+            if self._conditional_active
+            else frozenset()
+        )
+        return ExclusionContext(
+            labels=self.ignore_labels,
+            patterns=self._ignore_pattern_list,
+            conditional=conditional,
+            helper=self._conditional_entity,
         )
 
     # ------------------------------------------------------------------
@@ -680,11 +1157,15 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         traceback so silent stalls become diagnosable.
         """
         self._pillar_fallbacks.clear()
+        self._attempt_started_at = dt_util.utcnow()
         try:
             self._apply_conditional_labels()
             return await self._async_update_data_inner()
         except Exception:
             _LOGGER.exception("HAGHS: update cycle failed — keeping last result")
+            self.score_inputs = ScoreInputs(complete=False)
+            self.result_rev += 1
+            self.result_at = dt_util.utcnow()
             result = dict(self.data) if self.data else self._neutral_result()
             result.update(self._failure_attributes())
             result["update_cycle_failed"] = True
@@ -693,19 +1174,24 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # and formatting may themselves be the cause of the outer failure.
             try:
                 warnings = self._failure_recommendations()
-                warnings.append(self._rec("rec_update_failed"))
-                result["recommendations"] = "\n".join(warnings)
+                warnings.append(_RecLine("rec_update_failed", self._rec("rec_update_failed")))
+                result.update(_recommendation_attributes(warnings))
             except Exception:
                 pillars = result["pillar_fallbacks"]
                 warnings = []
                 if pillars:
                     warnings.append(
-                        REC_TEMPLATES["rec_pillar_fallback"].format(
-                            pillars=", ".join(REC_TEMPLATES[f"pillar_{name}"] for name in pillars)
+                        _RecLine(
+                            "rec_pillar_fallback",
+                            REC_TEMPLATES["rec_pillar_fallback"].format(
+                                pillars=", ".join(
+                                    REC_TEMPLATES[f"pillar_{name}"] for name in pillars
+                                )
+                            ),
                         )
                     )
-                warnings.append(REC_TEMPLATES["rec_update_failed"])
-                result["recommendations"] = "\n".join(warnings)
+                warnings.append(_RecLine("rec_update_failed", REC_TEMPLATES["rec_update_failed"]))
+                result.update(_recommendation_attributes(warnings))
             return result
 
     async def _async_update_data_inner(self) -> dict[str, Any]:
@@ -715,8 +1201,20 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         exception the affected pillar falls back to a neutral score
         (100 / no penalty) and a warning is logged.
         """
-        self._pillar_fallbacks: set[str] = set()
         await self._async_load_update_first_seen()
+        await self._async_load_backup_missing()
+        await self.pauses.async_load()
+        await self._outages.async_load(reports_a_reading)
+        if self._registries_ready:  # before that, nothing has a state yet that could say "back"
+            self.pauses.end_returned(
+                dt_util.utcnow(),
+                self._zombie_grace_seconds,
+                reports_a_reading,
+                lambda state: zombie_state(state.domain, state.state),
+                self._counts_without_pause,
+                _device_config_entry_ids,
+                self._ignored_integration_entries,
+            )
         # Recorder info — read before app pillar so config audit can use it
         self.recorder_info = self._read_recorder_info()
 
@@ -732,6 +1230,7 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._async_calc_application(),
             _ApplicationResult(),
         )
+        self._sync_backup_issue(app)
 
         self._rec_translations = await self._async_load_rec_translations()
         return self._build_result(hw, app)
@@ -742,17 +1241,16 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         app: _ApplicationResult,
     ) -> dict[str, Any]:
         """Assemble the final result dict from the two pillar results."""
-        global_score = max(
-            0, min(100, math.floor((hw.hardware_score * 0.4) + (app.app_score * 0.6)))
-        )
+        score = global_score(hw.hardware_score, app.app_score)
 
         advice = self._build_recommendations(hw, app)
         rec_flags = self._build_rec_flags(hw, app)
 
-        return {
-            "global_score": int(global_score),
+        result = {
+            "global_score": score,
             "hardware_score": int(hw.hardware_score),
             "application_score": app.app_score,
+            "score_deductions": hw.deductions + app.deductions,
             "zombie_count": app.zombie_count,
             "zombie_entities": app.zombie_list,
             "zombie_count_per_domain": app.zombie_per_domain,
@@ -774,6 +1272,10 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "backup_last_success": app.backup.last_success,
             "backup_age_hours": app.backup.age_hours,
             "backup_max_age_hours": app.backup.max_age_hours,
+            "backup_missing_since": app.backup.missing_since,
+            "backup_external_last_success": app.backup.external_last_success,
+            "backup_external_age_hours": app.backup.external_age_hours,
+            "backup_external_max_age_hours": app.backup.external_max_age_hours,
             "db_size_mb": round(app.db_mb, 1),
             "psi_available": hw.psi_available,
             "cpu_ram_source": hw.cpu_ram_source,
@@ -786,11 +1288,22 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "repair_count": app.repair_count,
             "repairs": app.repair_list,
             "pending_updates": app.pending_updates,
-            "recommendations": ("\n".join(advice) if advice else self._rec("rec_all_clear")),
+            **_recommendation_attributes(
+                advice or [_RecLine("rec_all_clear", self._rec("rec_all_clear"))]
+            ),
             **self._failure_attributes(),
             **rec_flags,
             **self._stale_attributes(app.stale),
         }
+        # The panel's view of this result, taken over only once the result is complete (a failure above keeps the
+        # last result and its facts together).
+        self.score_inputs = self._score_inputs(hw, app, score)
+        self._commit_cycle_facts(applied=not self._pillar_failed("application"), hw=hw)
+        self.result_hardware = hw.hardware_score
+        self.result_rev += 1
+        self.result_at = dt_util.utcnow()
+        self.result_started_at = self._attempt_started_at
+        return result
 
     def _stale_attributes(self, stale: _StaleResult) -> dict[str, Any]:
         """Expose current findings and the effective reporting threshold."""
@@ -803,13 +1316,63 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "stale_threshold_hours": self.stale_threshold_hours,
         }
 
+    def _score_inputs(
+        self, hw: _HardwareResult, app: _ApplicationResult, score: int
+    ) -> ScoreInputs:
+        """The inputs of this result for the gain engine; incomplete when a pillar fell back, or when the inputs do
+        not give this very score again (then no gain could be trusted)."""
+        if (
+            not hw.components
+            or app.terms is None
+            or self._pillar_fallbacks
+            # Zombies deferred during the start: gains would leave them out. The attempt's own flag, not the
+            # registries' state now: they may have become ready while this attempt ran (P1b review).
+            or self._attempt_zombies_deferred
+        ):
+            return ScoreInputs(complete=False)
+        inputs = ScoreInputs(components=hw.components, power_penalty=hw.p_power, app=app.terms)
+        if (inputs.hardware, inputs.application, inputs.score) != (
+            hw.hardware_score,
+            app.app_score,
+            score,
+        ):
+            _LOGGER.debug("HAGHS: score inputs do not reproduce the score; gains are not shown")
+            return ScoreInputs(complete=False)
+        return inputs
+
+    def _commit_cycle_facts(self, *, applied: bool, hw: _HardwareResult | None = None) -> None:
+        """The zombie, update and failed-entry lists of this attempt go with its result; none when the application pillar fell
+        back or the result is the neutral one (the attributes show no zombies then either). Also the measured
+        hardware components and the pillars that fell back."""
+        self.cycle_measured = {c.name: c.measured for c in (hw.components if hw else ())}
+        self.cycle_fallbacks = frozenset(self._pillar_fallbacks)
+        if applied:
+            self.cycle_zombies = self._attempt_zombies
+            self.cycle_zombie_denominator = self._zombie_denominator
+            self.cycle_updates = self._attempt_updates
+            self.cycle_update_counts_from = self._attempt_update_counts_from
+            self.cycle_failed_entries = self._attempt_failed_entries
+            self.cycle_zombies_deferred = self._attempt_zombies_deferred
+        else:
+            self.cycle_zombies, self.cycle_zombie_denominator, self.cycle_updates = {}, 0, {}
+            self.cycle_update_counts_from = {}
+            self.cycle_failed_entries = {}
+            self.cycle_zombies_deferred = False
+        # What the next cycle carries over during a retry attempt: the entries this result counts (none when the
+        # application pillar fell back, as the result counts none then).
+        self._counted_integration_entries = set(self.cycle_failed_entries)
+
+    def _pillar_failed(self, name: str) -> bool:
+        """Whether *name* fell back to its neutral result in the current update attempt."""
+        return name in self._pillar_fallbacks
+
+    def _failed_pillars(self) -> list[str]:
+        """The pillars that fell back in the current update attempt, in display order."""
+        return [name for name in _PILLARS if self._pillar_failed(name)]
+
     def _failure_attributes(self) -> dict[str, Any]:
         """Describe only the pillar failures observed in this attempt."""
-        pillars = [
-            name
-            for name in ("hardware", "application")
-            if name in getattr(self, "_pillar_fallbacks", set())
-        ]
+        pillars = self._failed_pillars()
         return {
             "pillar_fallback_count": len(pillars),
             "pillar_fallbacks": pillars,
@@ -818,14 +1381,17 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "rec_update_failed": False,
         }
 
-    def _failure_recommendations(self) -> list[str]:
+    def _failure_recommendations(self) -> list[_RecLine]:
         """Render the affected pillars with the normal translation lookup."""
         pillars = self._failure_attributes()["pillar_fallbacks"]
         if not pillars:
             return []
         return [
-            self._rec("rec_pillar_fallback").format(
-                pillars=", ".join(self._rec(f"pillar_{name}") for name in pillars)
+            _RecLine(
+                "rec_pillar_fallback",
+                self._rec("rec_pillar_fallback").format(
+                    pillars=", ".join(self._rec(f"pillar_{name}") for name in pillars)
+                ),
             )
         ]
 
@@ -838,13 +1404,17 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         hw = _HardwareResult()
         app = _ApplicationResult()
-        global_score = max(
-            0, min(100, math.floor((hw.hardware_score * 0.4) + (app.app_score * 0.6)))
-        )
+        score = global_score(hw.hardware_score, app.app_score)
+        self.score_inputs = ScoreInputs(complete=False)
+        self._commit_cycle_facts(applied=False)
+        self.result_hardware = hw.hardware_score
+        self.result_rev += 1
+        self.result_at = dt_util.utcnow()
         return {
-            "global_score": int(global_score),
+            "global_score": score,
             "hardware_score": int(hw.hardware_score),
             "application_score": app.app_score,
+            "score_deductions": hw.deductions + app.deductions,
             "zombie_count": app.zombie_count,
             "zombie_entities": app.zombie_list,
             "zombie_count_per_domain": app.zombie_per_domain,
@@ -866,6 +1436,10 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "backup_last_success": app.backup.last_success,
             "backup_age_hours": app.backup.age_hours,
             "backup_max_age_hours": app.backup.max_age_hours,
+            "backup_missing_since": app.backup.missing_since,
+            "backup_external_last_success": app.backup.external_last_success,
+            "backup_external_age_hours": app.backup.external_age_hours,
+            "backup_external_max_age_hours": app.backup.external_max_age_hours,
             "db_size_mb": round(app.db_mb, 1),
             "psi_available": hw.psi_available,
             "cpu_ram_source": hw.cpu_ram_source,
@@ -878,7 +1452,7 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "repair_count": app.repair_count,
             "repairs": app.repair_list,
             "pending_updates": app.pending_updates,
-            "recommendations": "",
+            **_recommendation_attributes([]),
             "pillar_fallbacks": [],
             "pillar_fallback_count": 0,
             "update_cycle_failed": False,
@@ -1054,11 +1628,34 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # The average of the measured components: CPU and RAM when measured, I/O when PSI provides it, Disk
         # always. With everything measured that is (CPU + RAM + I/O + Disk) / 4, without I/O / 3.
         # Power penalty is applied as a flat deduction (not averaged)
-        components: list[float] = [score_cpu] if cpu_measured else []
-        components += [score_ram] if ram_measured else []
-        components += [score_io] if psi.io is not None else []
-        components.append(score_disk)
-        hardware_final = max(0.0, min(100.0, sum(components) / len(components) - p_power))
+        parts = (
+            Component("cpu", score_cpu, cpu_measured),
+            Component("ram", score_ram, ram_measured),
+            Component("io", score_io, psi.io is not None),
+            Component("disk", score_disk, True),
+        )
+        components = [part.score for part in parts if part.measured]
+        hardware_final = hardware_score(components, p_power)
+        # score_deductions: every averaged component costs its gap to 100 divided by the number averaged; power is
+        # flat; floor_0 is what the clamp at 0 gave back (0 unless power pushed the pillar below 0).
+        averaged = [
+            (name, score)
+            for name, score, used in (
+                ("cpu", score_cpu, cpu_measured),
+                ("ram", score_ram, ram_measured),
+                ("io", score_io, psi.io is not None),
+                ("disk", score_disk, True),
+            )
+            if used
+        ]
+        deductions = _deductions(
+            "hardware",
+            [
+                *((name, -(100 - score) / len(averaged), None) for name, score in averaged),
+                ("power", -p_power, None),
+                ("floor_0", hardware_final - (sum(components) / len(components) - p_power), None),
+            ],
+        )
         if psi.cpu is not None and psi.memory is not None:
             cpu_ram_source = CPU_RAM_SOURCE_PSI
         elif cpu_measured and ram_measured:
@@ -1094,6 +1691,8 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             cpu_used_psi=psi.cpu is not None,
             ram_used_psi=psi.memory is not None,
             cpu_ram_source=cpu_ram_source,
+            deductions=deductions,
+            components=parts,
         )
 
     # -- CPU penalty tiers -------------------------------------------------
@@ -1202,6 +1801,10 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_calc_application(self) -> _ApplicationResult:
         """Calculate the application pillar score."""
+        if (
+            self._registries_ready
+        ):  # in the same step as the checks: the start may end during the hardware pillar
+            self._update_outages()
         stale = self._calc_stale_entities()
         # A. ZOMBIES + UNREGISTERED ENTITIES (#98)
         (
@@ -1219,9 +1822,22 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ) = self._calc_zombies()
 
         # B. INTEGRATION HEALTH
+        # The counted entries for the panel history, read in the same step as the count (no await between).
+        self._attempt_failed_entries = {
+            entry.entry_id: entry.title or entry.domain for entry in self._unhealthy_entries()
+        }
         integration_unhealthy_count = self._count_unhealthy_integrations()
         integration_unhealthy_list = self._list_unhealthy_integrations()
-        p_integration = self._calc_integration_health(integration_unhealthy_count)
+        # One problem, one price: an entry's zombies are set against its own points.
+        entry_zombies = self.zombies_per_failed_entry(
+            self._attempt_zombies, self._attempt_failed_entries
+        )
+        p_integration = integration_points(
+            integration_unhealthy_count,
+            [own for _entry_id, own in entry_zombies],
+            zombie_count,
+            self._zombie_denominator,
+        )
 
         # C. MAINTENANCE — DB size auto-detected (blocking I/O → executor)
         db_mb, p_db, db_limit_mb = await self._async_calc_maintenance()
@@ -1237,39 +1853,45 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         p_repairs, repair_count, repair_list = self._calc_repairs()
 
         # G. DEAD DEVICES (#120) — informational, no score impact
-        dead = self._informational("dead devices", self._calc_dead_devices, ([], 0))
-        dead_device_list, dead_device_count = dead
+        dead = self._informational("dead devices", self._calc_dead_devices, _DeviceList())
 
         # H. EMPTY DEVICES (#93) — informational, no score impact
-        empty = self._informational("empty devices", self._calc_empty_devices, ([], 0))
-        empty_device_list, empty_device_count = empty
-
-        app_final = max(
-            0,
-            min(
-                100,
-                100
-                - p_zombie
-                - p_integration
-                - p_backup
-                - p_updates
-                - p_db
-                - p_repairs
-                - stale.penalty
-                + config_bonus,
-            ),
-        )
+        empty = self._informational("empty devices", self._calc_empty_devices, _DeviceList())
 
         # Hard cap: a perfect 100 must always reflect zero detected issues.
         # On large instances the ratio-based p_zombie can be small enough
         # that config_bonus fully offsets it, which would otherwise hide
         # existing zombies behind a 100 score. Open repairs block the cap
         # too: the bonus must never mask a broken integration.
-        if zombie_count > 0 or repair_count > 0 or stale.watch_count > 0:
-            app_final = min(99, app_final)
+        raw, clamped, app_final = application_totals(
+            (p_zombie, p_integration, p_backup, p_updates, p_db, p_repairs, stale.penalty),
+            config_bonus,
+            zombie_count > 0 or repair_count > 0 or stale.watch_count > 0,
+        )
+
+        # score_deductions: the terms of `raw`, then what the clamp to 0..100 and the hard cap at 99 changed.
+        # p_updates holds the Core lag; the updates entry is the rest, so the min(35) cap stays there.
+        deductions = _deductions(
+            "application",
+            [
+                ("zombies", -p_zombie, zombie_count),
+                ("integrations", -p_integration, integration_unhealthy_count),
+                ("backup_missing" if backup.missing_due else "backup", -p_backup, None),
+                ("updates", -(p_updates - p_core_lag), update_count),
+                ("core_lag", -p_core_lag, None),
+                ("database", -p_db, None),
+                ("repairs", -p_repairs, repair_count),
+                ("stale", -stale.penalty, stale.watch_count),
+                ("config_bonus", config_bonus, None),
+                ("cap_100", min(0, 100 - raw), None),
+                ("cap_99", app_final - clamped, None),
+                ("floor_0", max(0, -raw), None),
+            ],
+        )
 
         return _ApplicationResult(
             app_score=app_final,
+            deductions=deductions,
             stale=stale,
             zombie_count=zombie_count,
             zombie_list=zombie_list,
@@ -1289,18 +1911,33 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             p_backup=p_backup,
             backup=backup,
             p_core_lag=p_core_lag,
+            core_lag_ignored=self._core_lag_ignored,
+            core_lag_skipped=self._core_lag_skipped,
             p_zombie=p_zombie,
             integration_unhealthy_count=integration_unhealthy_count,
             integration_unhealthy_list=integration_unhealthy_list,
             repair_count=repair_count,
             repair_list=repair_list,
             p_repairs=p_repairs,
-            dead_device_count=dead_device_count,
-            dead_device_list=dead_device_list,
-            dead_device_ids=_device_ids(dead),
-            empty_device_count=empty_device_count,
-            empty_device_list=empty_device_list,
-            empty_device_ids=_device_ids(empty),
+            dead_device_count=dead.count,
+            dead_device_list=dead.names,
+            dead_device_ids=dead.ids,
+            empty_device_count=empty.count,
+            empty_device_list=empty.names,
+            empty_device_ids=empty.ids,
+            terms=AppTerms(
+                zombie_count=zombie_count,
+                zombie_denominator=self._zombie_denominator,
+                integration_count=integration_unhealthy_count,
+                backup_penalty=p_backup,
+                update_count=update_count,
+                core_lag_penalty=p_core_lag,
+                database_penalty=p_db,
+                repair_count=repair_count,
+                stale_watch_count=stale.watch_count,
+                config_bonus=config_bonus,
+                entry_zombies=entry_zombies,
+            ),
         )
 
     # ------------------------------------------------------------------
@@ -1339,15 +1976,77 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             candidates=candidates[:STALE_LIST_CAP],
             watch_count=len(watched),
             watch_entities=watched[:STALE_LIST_CAP],
-            penalty=min(STALE_PENALTY_CAP, STALE_PENALTY_PER_ENTITY * len(watched)),
+            penalty=stale_penalty(len(watched)),
         )
 
+    def _update_outages(self) -> None:
+        """Bring the outages that outlive a restart up to date with the states of this cycle.
+
+        Registered entities only. An excluded one counts here as well: a device is dead only when all its entities
+        are. A context button or setting (`context_entity`) does not: it gets the full grace period should it count
+        one day. A failure leaves the grace periods as they were before v2.6.1 and never touches the calculation.
+        """
+        try:
+            ent_reg = er.async_get(self.hass)
+            now = dt_util.utcnow()
+            silent = {
+                entry.id: (state, entry)
+                for state in self.hass.states.async_all()
+                if zombie_domain(state.domain)
+                and not reports_a_reading(state)
+                and (entry := ent_reg.async_get(state.entity_id)) is not None
+            }
+            self._outages.resume({key: state for key, (state, _entry) in silent.items()})
+            available_devices = available_devices_once(
+                self.hass, ent_reg, lambda state: self._within_regular_grace(state, now)
+            )
+            outages: dict[str, Outage] = {}
+            for key, (state, entry) in silent.items():
+                if (
+                    zombie_state(state.domain, state.state)
+                    and self._past_grace(state, now)
+                    and not context_entity(state, entry, available_devices)
+                ):
+                    outages[key] = Outage(self._effective_seen(state), True, state.last_changed)
+                elif (
+                    state.domain != "button"
+                    and entry.device_id is not None
+                    and not self._within_regular_grace(state, now)
+                ):
+                    outages[key] = Outage(self._silent_since(state), False, state.last_changed)
+            self._outages.keep(outages)
+        except Exception:
+            level = logging.DEBUG if "outages" in self._failed_informational else logging.WARNING
+            self._failed_informational.add("outages")
+            _LOGGER.log(
+                level,
+                "HAGHS: Could not keep what is missing for the next restart; the score is not affected",
+                exc_info=True,
+            )
+        else:
+            self._failed_informational.discard("outages")
+
     def _effective_seen(self, state: State) -> datetime:
-        """Unavailable/unknown at least since: last_changed, floored at the boot time.
+        """Unavailable/unknown at least since: last_changed, floored at the boot time, unless HAGHS knows from before
+        the restart that it counted already (`Outages`).
 
         Shared by the grace period and the zombie_since attribute (#154), so
         both always use the same baseline.
         """
+        entity_entry = er.async_get(self.hass).async_get(state.entity_id)
+        if entity_entry is not None and (
+            since := self._outages.counted_since(entity_entry.id, state)
+        ):
+            return since
+        return max(state.last_changed, self._boot_time)
+
+    def _silent_since(self, state: State) -> datetime:
+        """Without a reading at least since, for the question whether the entity still vouches for its device (#316)."""
+        entity_entry = er.async_get(self.hass).async_get(state.entity_id)
+        if entity_entry is not None and (
+            since := self._outages.silent_since(entity_entry.id, state)
+        ):
+            return since
         return max(state.last_changed, self._boot_time)
 
     def _past_grace(self, state: State, now: datetime) -> bool:
@@ -1356,8 +2055,9 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         Grace period: skip entities that changed less than the window ago.
         last_changed values older than the recorded boot time were restored
         from the recorder and are not a reliable baseline, so treat boot
-        time as the floor. Battery-class entities use a separate, typically
-        longer window (configurable in the Options Flow).
+        time as the floor; an outage HAGHS counted before the restart goes on.
+        Battery-class entities use a separate, typically longer window
+        (configurable in the Options Flow).
         """
         effective_seen = self._effective_seen(state)
         grace_seconds = (
@@ -1366,6 +2066,11 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             else self._zombie_grace_seconds
         )
         return (now - effective_seen).total_seconds() >= grace_seconds
+
+    def _within_regular_grace(self, state: State, now: datetime) -> bool:
+        """The state changed less than the regular zombie grace period ago, with the boot floor of
+        `_past_grace` and never the battery window: a sibling that still vouches for its device (#316)."""
+        return (now - self._silent_since(state)).total_seconds() < self._zombie_grace_seconds
 
     def _calc_zombies(
         self,
@@ -1384,9 +2089,14 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     ]:
         """Detect zombie and unregistered entities, respecting ignore labels.
 
-        Zombies: entities in ZOMBIE_DOMAINS that have been unavailable /
-        unknown longer than the grace period and have an entity-registry
-        entry. These affect the score.
+        Zombies: entities in a zombie state for their domain (`zombie_state`:
+        unavailable outside ZOMBIE_EXCLUDED_DOMAINS, unknown only in
+        ZOMBIE_UNKNOWN_DOMAINS) longer than the grace period, with an
+        entity-registry entry. An unavailable button of a device that still has
+        a vouching sibling of the same integration entry is none
+        (`context_button`, #316), and so is a configuration entity reading
+        `unknown` on such a device (`context_config_entity`, b6); both stay in
+        the denominator. These affect the score.
 
         Unregistered entities (#98): valid HA entities (YAML templates,
         Utility Meter, Riemann Sum, ...) without a registry entry. They are
@@ -1404,6 +2114,9 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Defer detection until HA is fully running. Otherwise the entity
         # registry may not yet be loaded from storage and ignore labels would
         # be missing, producing false positives right after boot (#13).
+        self._zombie_denominator = 0
+        self._attempt_zombies = {}
+        self._attempt_zombies_deferred = not self._registries_ready
         if not self._registries_ready:
             _LOGGER.debug("HAGHS: HA still starting up — deferring zombie detection")
             return [], 0, 0, {}, [], 0, {}, {}, {}, {}, {}
@@ -1423,11 +2136,18 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # diluted. Counted in the same pass as detection.
         zombie_domain_total = 0
 
+        def recently_changed(sibling: State) -> bool:
+            return self._within_regular_grace(sibling, now)
+
+        # Devices that still have a vouching sibling (#316): one complete pass,
+        # run on the first context-entity decision below (`context_entity`), if any.
+        available_devices = available_devices_once(self.hass, ent_reg, recently_changed)
+
         for state in self.hass.states.async_all():
-            if state.domain not in ZOMBIE_DOMAINS:
+            if not zombie_domain(state.domain):
                 continue
             zombie_domain_total += 1
-            if state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            if not zombie_state(state.domain, state.state):
                 continue
 
             # Grace period: skip entities that changed less than the window
@@ -1442,6 +2162,8 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             entity_entry = ent_reg.async_get(entity_id)
             if self._is_ignored(entity_id, entity_entry):
                 continue
+            if context_entity(state, entity_entry, available_devices):
+                continue  # a context button (#316) or configuration entity (b6) of a working device
 
             if entity_entry is None:
                 # Unregistered entity (#98): exists in the state machine but
@@ -1487,14 +2209,19 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 zombie_per_reason[reason] = count
         unregistered_count = len(unregistered_list)
 
-        # Ratio-based penalty: percentage of zombies relative to entities in
-        # ZOMBIE_DOMAINS only. Factor 7 + ceil ensures zombies are visible on
-        # all instance sizes. Unregistered entities do not contribute (#98).
-        if zombie_domain_total > 0:
-            zombie_ratio_pct = (zombie_count / zombie_domain_total) * 100
-            p_zombie = min(20, math.ceil(zombie_ratio_pct * 7))
-        else:
-            p_zombie = 0
+        # Ratio-based penalty: percentage of zombies relative to the entities
+        # outside ZOMBIE_EXCLUDED_DOMAINS only. Factor 7 + ceil ensures zombies
+        # are visible on all instance sizes. Unregistered entities do not
+        # contribute (#98).
+        p_zombie = zombie_penalty(zombie_count, zombie_domain_total)
+        self._zombie_denominator = zombie_domain_total
+        self._attempt_zombies = {
+            entity_id: {
+                "since": zombie_since[entity_id],
+                "reason": zombie_reasons.get(entity_id) if reasons_ok else None,
+            }
+            for entity_id in zombie_list
+        }
 
         # Cap the lists for state attributes (counts + per_domain stay full).
         return (
@@ -1560,10 +2287,10 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return ZOMBIE_REASONS[2]
         return ZOMBIE_REASONS[3]
 
-    def _calc_dead_devices(self) -> tuple[list[str], int]:
+    def _calc_dead_devices(self) -> _DeviceList:
         """Detect devices with every monitored entity unavailable past grace.
 
-        A "dead device" has at least one registered entity in ZOMBIE_DOMAINS
+        A "dead device" has at least one registered entity in DEAD_DEVICE_DOMAINS
         and all of its monitored entities (with a state, not disabled) are
         unavailable beyond their respective grace windows. Unknown states
         do not count as outages. Devices without monitored entities are out of scope
@@ -1582,7 +2309,7 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Same deferral as the zombie check: the registries may not be
         # loaded yet and ignore labels would be missing (#13).
         if not self._registries_ready:
-            return [], 0
+            return _DeviceList()
 
         ent_reg = er.async_get(self.hass)
         dev_reg = dr.async_get(self.hass)
@@ -1592,7 +2319,7 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # grace that is currently unavailable.
         candidate_ids: set[str] = set()
         for state in self.hass.states.async_all():
-            if state.domain not in ZOMBIE_DOMAINS or state.state != STATE_UNAVAILABLE:
+            if state.domain not in DEAD_DEVICE_DOMAINS or state.state != STATE_UNAVAILABLE:
                 continue
             entity_entry = ent_reg.async_get(state.entity_id)
             if entity_entry is None or entity_entry.device_id is None:
@@ -1613,7 +2340,7 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ignored = 0
             for entry in entries:
                 entity_state = self.hass.states.get(entry.entity_id)
-                if entity_state is None or entity_state.domain not in ZOMBIE_DOMAINS:
+                if entity_state is None or entity_state.domain not in DEAD_DEVICE_DOMAINS:
                     continue
                 relevant += 1
                 if self._is_ignored(entry.entity_id, entry):
@@ -1630,9 +2357,9 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
 
         dead_pairs.sort()
-        return _DeviceList(dead_pairs[:DEAD_DEVICE_LIST_CAP], len(dead_pairs))
+        return _DeviceList.from_pairs(dead_pairs[:DEAD_DEVICE_LIST_CAP], len(dead_pairs))
 
-    def _calc_empty_devices(self) -> tuple[list[str], int]:
+    def _calc_empty_devices(self) -> _DeviceList:
         """Detect devices without any entity (#93, "registry cruft").
 
         Only Home Assistant facts, no name rules. A device counts when it has
@@ -1654,9 +2381,9 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ``ids`` in the same order (sorted by name, then id).
         """
         if not self._registries_ready:
-            return [], 0
+            return _DeviceList()
         if (dt_util.utcnow() - self._boot_time).total_seconds() < self._zombie_grace_seconds:
-            return [], 0
+            return _DeviceList()
 
         ent_reg = er.async_get(self.hass)
         dev_reg = dr.async_get(self.hass)
@@ -1698,7 +2425,7 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 found.append((child.name_by_user or child.name or child.id, child.id))
 
         found.sort()
-        return _DeviceList(found[:EMPTY_DEVICE_LIST_CAP], len(found))
+        return _DeviceList.from_pairs(found[:EMPTY_DEVICE_LIST_CAP], len(found))
 
     def _has_no_entity_and_counts(
         self,
@@ -1731,7 +2458,14 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return True
 
     def _unhealthy_entries(self) -> Iterator[ConfigEntry]:
-        """Yield the config entries in an unhealthy state that are not ignored."""
+        """Yield the config entries in an unhealthy state that are not ignored or paused.
+
+        Home Assistant sets an entry to SETUP_IN_PROGRESS for every retry attempt and back to
+        SETUP_RETRY (or SETUP_ERROR) when it fails again. An entry counted in the last published result that
+        is in SETUP_IN_PROGRESS now is such an attempt and keeps counting, so a cycle that runs during the
+        attempt does not lower the count for one interval. An entry not counted before (first setup,
+        start of Home Assistant, reload of a healthy entry) does not count while it sets up.
+        """
         unhealthy_states = {
             ConfigEntryState.SETUP_ERROR,
             ConfigEntryState.SETUP_RETRY,
@@ -1740,8 +2474,15 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return (
             entry
             for entry in self.hass.config_entries.async_entries()
-            if entry.state in unhealthy_states
+            if (
+                entry.state in unhealthy_states
+                or (
+                    entry.state is ConfigEntryState.SETUP_IN_PROGRESS
+                    and entry.entry_id in self._counted_integration_entries
+                )
+            )
             and entry.entry_id not in self._ignored_integration_entries
+            and self.pauses.get("entry", entry.entry_id) is None
         )
 
     def _count_unhealthy_integrations(self) -> int:
@@ -1760,16 +2501,18 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         return labels[:INTEGRATION_UNHEALTHY_LIST_CAP]
 
-    def _calc_integration_health(self, unhealthy_count: int | None = None) -> int:
-        """Count unhealthy integrations via native ConfigEntry states.
-
-        Checks for integrations stuck in SETUP_ERROR, SETUP_RETRY, or
-        FAILED_UNLOAD, excluding individually selected entry IDs.
-        Penalty: 5 pts per unhealthy integration, capped at 15.
-        """
-        if unhealthy_count is None:
-            unhealthy_count = self._count_unhealthy_integrations()
-        return min(15, unhealthy_count * 5)
+    def zombies_per_failed_entry(
+        self, entity_ids: Iterable[str], failed: Iterable[str]
+    ) -> tuple[tuple[str, int], ...]:
+        """How many of these zombies belong to each of the failed integration entries, without entries that have
+        none (`scoring.integration_points`)."""
+        ent_reg = er.async_get(self.hass)
+        counts = dict.fromkeys(failed, 0)
+        for entity_id in entity_ids:
+            entry = ent_reg.async_get(entity_id)
+            if entry is not None and entry.config_entry_id in counts:
+                counts[entry.config_entry_id] += 1
+        return tuple((entry_id, own) for entry_id, own in counts.items() if own)
 
     async def _async_calc_maintenance(self) -> tuple[float, int, float]:
         """Calculate DB penalty with dynamic limit based on entity count."""
@@ -1901,6 +2644,104 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             for entity_id, seen in self._update_first_seen.items()
         }
 
+    async def _async_load_backup_missing(self) -> None:
+        """Read the stored "no backup detected" time (#254) once per entry and Home Assistant run.
+
+        A time already known in this run wins. An unreadable store, or a stored time that is
+        unparsable, naive, in the future or of the wrong shape, is reported once (warning and a
+        repair, as the lead time starts anew and a due deduction may come later); an unreadable
+        store also pauses saving for this run, so the file is never overwritten.
+        """
+        tasks = self.hass.data[DOMAIN].setdefault(DATA_BACKUP_MISSING_LOADED, {})
+        task = tasks.get(self._entry_id)
+        if task is None:
+            task = tasks[self._entry_id] = self.hass.async_create_task(
+                self._async_merge_backup_missing(), "haghs backup missing load"
+            )
+        await asyncio.shield(task)
+
+    async def _async_merge_backup_missing(self) -> None:
+        """Read the store once and merge it into the shared per-entry times."""
+        try:
+            stored = await self._backup_missing_store.async_load()
+        except Exception:
+            self.hass.data[DOMAIN].setdefault(DATA_BACKUP_MISSING_SAVE_BLOCKED, set()).add(
+                self._entry_id
+            )
+            _LOGGER.warning(
+                "HAGHS: Could not read the stored backup lead time at %s; the %s days start"
+                " again and the file is left as it is until the next restart",
+                self._backup_missing_store.path,
+                BACKUP_MISSING_LEAD_DAYS,
+                exc_info=True,
+            )
+            self._report_backup_missing_unreadable()
+            return
+        if not stored:
+            return  # no store yet, or a backup was detected when it was last saved
+        since = stored.get("since") if isinstance(stored, dict) else None
+        try:
+            seen = dt_util.parse_datetime(since) if isinstance(since, str) else None
+        except ValueError:  # the date pattern matches, the date does not exist (month 13)
+            seen = None
+        if seen is None or seen.tzinfo is None or seen > dt_util.utcnow():
+            _LOGGER.warning(
+                "HAGHS: Skipped invalid stored backup lead time %r at %s; the %s days start again",
+                stored,
+                self._backup_missing_store.path,
+                BACKUP_MISSING_LEAD_DAYS,
+            )
+            self._report_backup_missing_unreadable()
+            return
+        self._backup_missing_since.setdefault(self._entry_id, seen)
+
+    def _report_backup_missing_unreadable(self) -> None:
+        """Show that the stored backup time was lost (#254): the 14 days start again from now."""
+        self.hass.data[DOMAIN].setdefault(DATA_BACKUP_MISSING_UNREADABLE, set()).add(self._entry_id)
+        try:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                entry_issue_id(IssueIds.BACKUP_MISSING_UNREADABLE, self._entry_id),
+                is_fixable=False,
+                is_persistent=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=IssueIds.BACKUP_MISSING_UNREADABLE,
+                translation_placeholders={
+                    "path": str(self._backup_missing_store.path),
+                    "days": str(BACKUP_MISSING_LEAD_DAYS),
+                },
+            )
+        except Exception:
+            _LOGGER.warning(
+                "HAGHS: Could not create the repair for the stored backup time", exc_info=True
+            )
+
+    def _clear_backup_missing_unreadable(self) -> None:
+        """A backup was seen: the lost stored time no longer matters (#254)."""
+        reported = self.hass.data[DOMAIN].get(DATA_BACKUP_MISSING_UNREADABLE, set())
+        if self._entry_id not in reported:
+            return
+        reported.discard(self._entry_id)
+        ir.async_delete_issue(
+            self.hass,
+            DOMAIN,
+            entry_issue_id(IssueIds.BACKUP_MISSING_UNREADABLE, self._entry_id),
+        )
+
+    def _schedule_backup_missing_save(self) -> None:
+        """Save the "no backup detected" time soon, unless saving is paused for this run."""
+        if self._entry_id in self.hass.data[DOMAIN].get(DATA_BACKUP_MISSING_SAVE_BLOCKED, set()):
+            return
+        self._backup_missing_store.async_delay_save(
+            self._backup_missing_data, FIRST_SEEN_SAVE_DELAY
+        )
+
+    def _backup_missing_data(self) -> dict[str, str]:
+        """The stored "no backup detected" time (ISO 8601, UTC); empty while a backup is detected."""
+        since = self._backup_missing_since.get(self._entry_id)
+        return {"since": since.isoformat()} if since is not None else {}
+
     def _calc_backup(self) -> _BackupResult:
         """Backup Health from the add-on and the built-in backup integration (#218).
 
@@ -1910,17 +2751,48 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         readable, so disabling or ignoring either (ignore label or pattern) switches it
         off. While a schedule is set, an automatic backup is stale when the last
         successful one is older than 8 days (Deniz, 2026-11-11; the public sensors carry
-        no schedule interval). No schedule, or no successful automatic backup known: a
-        recommendation only, no deduction, not in the first 15 minutes after a start.
-        Stale from either source costs the points once.
+        no schedule interval). No successful automatic backup known: a recommendation only,
+        no deduction. Stale from any source costs the points once.
+
+        v2.6 (#254): an external backup sensor (the option's timestamp sensor or
+        input_datetime) is checked against its maximum age like a third source. The switch
+        for backups made outside Home Assistant, or a backup source the user switched off
+        (disabled, configured ignore label or pattern), is user_confirmed. Every other state
+        without ok or stale (no source, no schedule, a source that cannot say) is "no backup
+        detected": once it has lasted BACKUP_STARTUP_GRACE_MINUTES the repair shows, and the
+        points count BACKUP_MISSING_LEAD_DAYS after the last ok, stale or confirmed state HAGHS
+        saw (Deniz, 2026-12-09). It does not start while Home Assistant is starting; a stored
+        time and a deduction already due go on until a backup is seen. A silent external sensor
+        is not covered by another switched-off source, only by the switch or by switching off
+        that sensor itself; nor is a missing schedule of readable built-in backups.
         """
         ent_reg = er.async_get(self.hass)
         now = dt_util.utcnow()
 
+        # A backup source switched off by the user (disabled, configured ignore label or pattern;
+        # the v2.5 way to say "I back up elsewhere") counts like the switch below (#254). Hidden
+        # only by an active conditional label, or disabled by Home Assistant or the integration
+        # itself: not read, like a missing sensor.
+        switched_off: list[str] = []
+
         def read(entity_id: str | None) -> State | None:
-            if entity_id is None or self._is_ignored(entity_id, ent_reg.async_get(entity_id)):
+            if entity_id is None:
                 return None
-            return self.hass.states.get(entity_id)
+            entity_entry = ent_reg.async_get(entity_id)
+            state = self.hass.states.get(entity_id)
+            if not self._is_ignored(entity_id, entity_entry, pauses=False):
+                return state
+            if state is None and entity_entry is None:
+                return None  # a broad pattern alone is no source
+            if state is not None and state.attributes.get("restored", False):
+                return None  # left by an integration that is gone: no source, not switched off
+            disabled_by = entity_entry.disabled_by if entity_entry is not None else None
+            if (disabled_by is not None and not _disabled_not_by_user(self.hass, entity_entry)) or (
+                disabled_by is None
+                and self._is_ignored(entity_id, entity_entry, self._base_ignore_labels)
+            ):
+                switched_off.append(entity_id)
+            return None
 
         def as_time(state: State | None) -> datetime | None:
             if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
@@ -1955,36 +2827,180 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if next_state.state == STATE_UNKNOWN:
                 core_status = "not_configured"  # HA's schedule is "never"
             elif last_success is None or as_time(next_state) is None:
-                # Unavailable, or no successful automatic backup yet: never a deduction from a
-                # sensor that cannot say whether a schedule is set (Deniz, 2026-11-11).
+                # Unavailable, or no successful automatic backup yet: never a stale deduction from
+                # a sensor that cannot say whether a schedule is set (Deniz, 2026-11-11).
                 core_status = "unknown"
             elif age_hours is not None and age_hours > BACKUP_MAX_AGE_HOURS:
                 core_status = "stale"
             else:
                 core_status = "ok"
 
+        ext_present = self._external_backup_present()
+        ext_time = self._external_backup_time(read(self._backup_external)) if ext_present else None
+        ha_switched_off = bool(switched_off)  # the external sensor included
+        if ext_time is not None and ext_time > now + timedelta(minutes=5):
+            ext_time = None  # a time in the future is not trusted
+        ext_age = (
+            max(0, int((now - ext_time).total_seconds() // 3600)) if ext_time is not None else None
+        )
+        ext_status: str | None = None
+        if ext_present:
+            if ext_age is None:
+                ext_status = "unknown"
+            elif ext_age > self._backup_external_max_age_hours:
+                ext_status = "stale"
+            else:
+                ext_status = "ok"
+
         source = {
             (True, True): "both",
             (True, False): "addon",
             (False, True): "core",
-            (False, False): "none",
+            (False, False): "external" if ext_present else "none",
         }[(addon_present, core_present)]
-        if addon_stale or core_status == "stale":
+        if addon_stale or core_status == "stale" or ext_status == "stale":
             status = "stale"
-        elif core_status == "ok" or addon_present:
-            status = "ok"  # a working add-on covers an instance without automatic backups
+        elif core_status == "ok" or addon_present or ext_status == "ok":
+            status = "ok"  # a working add-on or external backup covers an instance without automatic backups
+        elif self._backup_outside_ha or (
+            # A switched-off source confirms only while no other source names a cause: the
+            # built-in backups readable without a schedule or a successful backup, or a silent
+            # external sensor the user did not switch off itself.
+            ha_switched_off
+            and core_status is None
+            and (ext_status != "unknown" or self._backup_external in switched_off)
+        ):
+            status = "user_confirmed"
         else:
-            status = core_status or "no_source"
+            # The built-in backups name the cause first (no schedule); then a silent external sensor.
+            status = core_status or ("unknown" if ext_status == "unknown" else "no_source")
         starting = (now - self._boot_time).total_seconds() < BACKUP_STARTUP_GRACE_MINUTES * 60
+        if (
+            starting
+            and status == "user_confirmed"
+            and not self._backup_outside_ha
+            and self._backup_missing_since.get(self._entry_id) is not None
+        ):
+            # While the other sensors still load, a switched-off source may only look like the
+            # last one: it does not end a stored time then, the sources cannot say yet.
+            status = "unknown"
+        confirmed = status in ("ok", "stale", "user_confirmed")
+        missing_since = self._track_backup_missing(confirmed, starting, now)
+        missing_due = (
+            not confirmed
+            and missing_since is not None
+            and now - missing_since >= timedelta(days=BACKUP_MISSING_LEAD_DAYS)
+        )
+        # Only the built-in backups name a cause, and not while the sensors may still load.
+        reason = (
+            core_status
+            if not starting
+            and status == core_status
+            and core_status in ("not_configured", "unknown")
+            else None
+        )
         return _BackupResult(
-            p_backup=BACKUP_PENALTY if status == "stale" else 0,
+            p_backup=BACKUP_PENALTY if status == "stale" or missing_due else 0,
             source=source,
             status=status,
             last_success=last_success.isoformat() if last_success is not None else None,
             age_hours=age_hours,
             max_age_hours=BACKUP_MAX_AGE_HOURS if core_present else None,
-            unverified=status in ("not_configured", "unknown") and not starting,
+            # Set with its recommendation: the cause the built-in backups name, or the time.
+            unverified=not confirmed and (reason is not None or missing_since is not None),
+            reason=reason,
+            missing_since=missing_since.isoformat() if missing_since is not None else None,
+            missing_due=missing_due,
+            external_last_success=ext_time.isoformat() if ext_time is not None else None,
+            external_age_hours=ext_age,
+            external_max_age_hours=self._backup_external_max_age_hours if ext_present else None,
         )
+
+    def _external_backup_present(self) -> bool:
+        """Whether the external backup sensor from the options counts as a source (#254).
+
+        It counts while it has a state or a registry entry; without a state (still loading,
+        disabled or ignored by the user) it cannot say. It is no source when it does not exist
+        (deleted), when Home Assistant or its integration disabled it, while only an active
+        conditional label hides it, or when its state is only restored by Home Assistant (its
+        integration is gone or not loaded).
+        """
+        if self._backup_external is None:
+            return False
+        entity_entry = er.async_get(self.hass).async_get(self._backup_external)
+        state = self.hass.states.get(self._backup_external)
+        if _disabled_not_by_user(self.hass, entity_entry):
+            return False
+        if self._is_ignored(
+            self._backup_external, entity_entry, pauses=False
+        ) and not self._is_ignored(self._backup_external, entity_entry, self._base_ignore_labels):
+            return False  # hidden only by an active conditional label: not read, like a missing one
+        if state is not None:
+            return not state.attributes.get("restored", False)
+        return entity_entry is not None
+
+    @staticmethod
+    def _external_backup_time(state: State | None) -> datetime | None:
+        """The last backup time of the external sensor (#254), or None when it cannot say.
+
+        A timestamp sensor carries an ISO 8601 time with offset; an input_datetime with a date
+        carries the epoch seconds in its ``timestamp`` attribute (a time-only helper has no date).
+        """
+        if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            return None
+        if state.domain == "input_datetime":
+            stamp = state.attributes.get("timestamp")
+            if not state.attributes.get("has_date") or not isinstance(stamp, (int, float)):
+                return None
+            if isinstance(stamp, bool):
+                return None
+            return dt_util.utc_from_timestamp(stamp)
+        try:
+            value = dt_util.parse_datetime(state.state)
+        except ValueError:  # the date pattern matches, the date does not exist (month 13)
+            return None
+        if value is None or value.tzinfo is None:
+            return None
+        return value
+
+    def _track_backup_missing(
+        self, confirmed: bool, starting: bool, now: datetime
+    ) -> datetime | None:
+        """Since when no backup was detected (#254); None while ok, stale or confirmed.
+
+        The time is the last moment HAGHS saw ok, stale or confirmed in this run (otherwise the
+        first time it saw no backup), kept per entry across reloads and restarts in its own
+        store; a restart does not reset it. It starts only after BACKUP_STARTUP_GRACE_MINUTES
+        without a backup counted from the end of the start grace, so a sensor that is briefly
+        unavailable or slow to load (an add-on update, a reload, a restart) raises no repair; a
+        stored time goes on, and a working or confirmed backup ends it at any time.
+        """
+        since = self._backup_missing_since.get(self._entry_id)
+        if confirmed:
+            self._backup_confirmed_at = now
+            self._backup_silent_from = None
+            self._clear_backup_missing_unreadable()
+            if since is not None:
+                del self._backup_missing_since[self._entry_id]
+                self._schedule_backup_missing_save()
+            return None
+        if since is not None or starting:
+            return since  # a stored time goes on; a silence during the start does not count
+        if self._backup_silent_from is None:
+            self._backup_silent_from = now
+        if now - self._backup_silent_from < timedelta(minutes=BACKUP_STARTUP_GRACE_MINUTES):
+            return None
+        since = self._backup_confirmed_at or self._backup_silent_from
+        self._backup_missing_since[self._entry_id] = since
+        self._schedule_backup_missing_save()
+        return since
+
+    def update_counts_from(self, entity_id: str) -> datetime | None:
+        """When a pending update that the last result did not count starts to count (#26): the time HAGHS first saw
+        its offered version plus UPDATE_GRACE_DAYS, in UTC, as of that result (so it always agrees with
+        ``cycle_updates``); None for a counted or unknown update. Read-only: the panel shows it for the updates that
+        wait in the grace period; counting stays with ``_calc_updates``."""
+        return self.cycle_update_counts_from.get(entity_id)
 
     def _calc_updates(
         self, backup: _BackupResult | None = None
@@ -1998,7 +3014,13 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         Update entities with the ignore label or matching an ignore pattern
         are excluded from counting and penalties. Pending updates appear in
         pending_updates immediately but only contribute to update_count after
-        UPDATE_GRACE_DAYS (#26). Core lag threshold: >= 3 months behind.
+        UPDATE_GRACE_DAYS (#26). Core lag threshold: >= 3 months behind. An ignored
+        Core update entity (label or pattern, the same check as the pending updates)
+        costs no Core lag points; it sets ``_core_lag_ignored`` instead (#256). A Core
+        version the user skipped in Home Assistant (``skipped_version`` equals
+        ``latest_version``) costs no Core lag points either; it sets
+        ``_core_lag_skipped`` to that version instead (C-2). The ignore rule wins when
+        both apply; a newer offered version counts again.
         """
         p_backup = (backup if backup is not None else self._calc_backup()).p_backup
 
@@ -2009,6 +3031,8 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         pending_updates: list[str] = []
         currently_pending: set[str] = set()
         changed = False
+        self._attempt_updates = {}
+        self._attempt_update_counts_from = {}
 
         for state in self.hass.states.async_all():
             if state.domain != "update" or state.state != "on":
@@ -2031,8 +3055,15 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             first_seen = self._update_first_seen[state.entity_id]
             name = state.attributes.get("friendly_name", state.entity_id)
             pending_updates.append(name)
-            if now - first_seen >= grace:
+            counted = now - first_seen >= grace
+            self._attempt_updates[state.entity_id] = counted
+            if counted:
                 update_count += 1
+            else:
+                # b6: when it starts to count, for the panel (not used for counting).
+                self._attempt_update_counts_from[state.entity_id] = (
+                    dt_util.as_utc(first_seen) + grace
+                )
 
         # Prune entries for updates that are done (installed or skipped: state
         # "off"), ignored, or gone (no state and no registry entry). An update
@@ -2044,15 +3075,16 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 continue
             state = self.hass.states.get(stale_id)
             entity_entry = ent_reg.async_get(stale_id)
-            ignored = self._is_ignored(stale_id, entity_entry)  # disabled counts as ignored
+            # Disabled counts as ignored.
+            ignored = self._is_ignored(stale_id, entity_entry, pauses=False)
             if not ignored and state is None and entity_entry is not None:
                 continue  # registered, no state yet: not ready
             if (
                 not ignored
                 and state is not None
-                and state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+                and state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN, STATE_ON)
             ):
-                continue
+                continue  # not ready, or on: paused, so after the pause or its Undo it counts as before
             del self._update_first_seen[stale_id]
             self._update_seen_version.pop(stale_id, None)
             changed = True
@@ -2062,9 +3094,11 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._first_seen_store.async_delay_save(self._first_seen_data, FIRST_SEEN_SAVE_DELAY)
 
         p_core_lag = 0
+        self._core_lag_ignored = False
+        self._core_lag_skipped = None
         core_entity_id = self._detect_core_update_entity()
         core_state = self.hass.states.get(core_entity_id) if core_entity_id else None
-        if core_state:
+        if core_entity_id and core_state:
             current: str | None = core_state.attributes.get("installed_version")
             latest: str | None = core_state.attributes.get("latest_version")
             if current and latest and "." in current and "." in latest:
@@ -2074,11 +3108,19 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     if ((lat_parts[0] * 12) + lat_parts[1]) - (
                         (cur_parts[0] * 12) + cur_parts[1]
                     ) >= 3:
-                        p_core_lag = 20
+                        # A pause waits until something is back; it never hides an outdated Core.
+                        if self._is_ignored(
+                            core_entity_id, ent_reg.async_get(core_entity_id), pauses=False
+                        ):
+                            self._core_lag_ignored = True
+                        elif _skipped_version(core_state.attributes) == latest:
+                            self._core_lag_skipped = latest
+                        else:
+                            p_core_lag = 20
                 except (ValueError, IndexError):
                     pass
 
-        p_updates = min(35, (update_count * 5) + p_core_lag)
+        p_updates = update_penalty(update_count, p_core_lag)
         return p_backup, update_count, p_updates, p_core_lag, pending_updates
 
     # ------------------------------------------------------------------
@@ -2131,7 +3173,7 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.warning("HAGHS: Failed to read the issue registry", exc_info=True)
             return 0, 0, []
 
-        penalty = min(REPAIR_PENALTY_CAP, len(identifiers) * REPAIR_PENALTY_PER_ISSUE)
+        penalty = repair_penalty(len(identifiers))
         return penalty, len(identifiers), identifiers[:REPAIR_LIST_CAP]
 
     # ------------------------------------------------------------------
@@ -2221,82 +3263,138 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Return the template for *key*: translated if present, else English."""
         return self._rec_translations.get(key, REC_TEMPLATES[key])
 
+    def _rec_count(self, key: str, count: int) -> str:
+        """Return the template for *key* in the form for *count*: `<key>_one` for exactly 1, else `<key>`.
+
+        HA's translations are plain str.format() templates and cannot choose a plural form themselves.
+        """
+        return self._rec(f"{key}_one" if count == 1 else key)
+
     def _build_recommendations(
         self,
         hw: _HardwareResult,
         app: _ApplicationResult,
-    ) -> list[str]:
-        """Build human-readable recommendation strings.
+    ) -> list[_RecLine]:
+        """Build human-readable recommendation strings, each with its template key.
 
         Templates resolve via HA translations (category "common"); the
         const.py defaults are the final fallback.
         """
-        advice: list[str] = []
+        advice: list[_RecLine] = []
+
+        def add(key: str, text: str) -> None:
+            advice.append(_RecLine(key, text))
+
         if app.stale.watch_count > 0:
-            advice.append(
-                self._rec("rec_stale").format(
+            add(
+                "rec_stale",
+                self._rec_count("rec_stale", app.stale.watch_count).format(
                     count=app.stale.watch_count,
                     hours=self.stale_threshold_hours,
                     penalty=app.stale.penalty,
-                )
+                ),
             )
         if hw.p_cpu > 0:
             cpu_key = "rec_cpu_load_psi" if hw.cpu_used_psi else "rec_cpu_load_classic"
-            advice.append(self._rec(cpu_key).format(cpu_pct=hw.cpu))
+            add(cpu_key, self._rec(cpu_key).format(cpu_pct=hw.cpu))
         if hw.p_ram > 0:
             ram_key = "rec_ram_pressure_psi" if hw.ram_used_psi else "rec_ram_pressure_classic"
-            advice.append(self._rec(ram_key).format(ram_pct=hw.ram))
+            add(ram_key, self._rec(ram_key).format(ram_pct=hw.ram))
         if self._cpu_ram_unmeasured(hw):
-            advice.append(self._rec("rec_cpu_ram_unmeasured"))
+            add("rec_cpu_ram_unmeasured", self._rec("rec_cpu_ram_unmeasured"))
         if hw.p_io > 0:
-            advice.append(self._rec("rec_io_pressure").format(io_pct=hw.io))
+            add("rec_io_pressure", self._rec("rec_io_pressure").format(io_pct=hw.io))
         if self._is_disk_low_sd(hw):
-            advice.append(
+            add(
+                "rec_disk_sd_low",
                 self._rec("rec_disk_sd_low").format(
                     free_gb=hw.disk_free / _GB,
                     storage_type=self._storage_type,
-                )
+                ),
             )
         elif self._is_disk_low_ssd(hw):
-            advice.append(self._rec("rec_disk_ssd_low").format(free_gb=hw.disk_free / _GB))
+            add(
+                "rec_disk_ssd_low", self._rec("rec_disk_ssd_low").format(free_gb=hw.disk_free / _GB)
+            )
         if app.db_mb > app.db_limit_mb:
-            advice.append(
+            add(
+                "rec_db_over_limit",
                 self._rec("rec_db_over_limit").format(
                     db_gb=app.db_mb / 1000,
                     limit_gb=app.db_limit_mb / 1000,
-                )
+                ),
             )
         if hw.p_power > 0:
-            advice.append(self._rec("rec_power_unstable"))
-        if app.p_backup > 0:
-            advice.append(self._rec("rec_backup_stale"))
+            add("rec_power_unstable", self._rec("rec_power_unstable"))
+        if app.p_backup > 0 and not app.backup.missing_due:
+            add("rec_backup_stale", self._rec("rec_backup_stale"))
         if app.backup.unverified:
-            advice.append(
-                self._rec(
-                    "rec_backup_no_schedule"
-                    if app.backup.status == "not_configured"
-                    else "rec_backup_unknown"
+            # The reason (no schedule, no successful backup known), then since when and from when
+            # it costs points (#254, Deniz 2026-12-09).
+            reason = {
+                "not_configured": "rec_backup_no_schedule",
+                "unknown": "rec_backup_unknown",
+            }.get(app.backup.reason or "")
+            if reason is not None:
+                add(reason, self._rec(reason))
+            if app.backup.missing_since is not None:
+                since, due = _backup_missing_dates(app.backup.missing_since)
+                add(
+                    "rec_backup_missing",
+                    self._rec("rec_backup_missing").format(
+                        date=since, due=due, points=BACKUP_PENALTY
+                    ),
                 )
-            )
         if app.update_count > 0:
-            advice.append(self._rec("rec_updates_pending").format(count=app.update_count))
+            add(
+                "rec_updates_pending",
+                self._rec_count("rec_updates_pending", app.update_count).format(
+                    count=app.update_count
+                ),
+            )
         if app.p_zombie > 0:
-            advice.append(self._rec("rec_zombies").format(count=app.zombie_count))
+            add(
+                "rec_zombies",
+                self._rec_count("rec_zombies", app.zombie_count).format(count=app.zombie_count),
+            )
         if app.p_core_lag > 0:
-            advice.append(self._rec("rec_core_lag"))
+            add("rec_core_lag", self._rec("rec_core_lag"))
+        if app.core_lag_ignored:
+            add("rec_core_lag_ignored", self._rec("rec_core_lag_ignored"))
+        if app.core_lag_skipped is not None:
+            add(
+                "rec_core_lag_skipped",
+                self._rec("rec_core_lag_skipped").format(version=app.core_lag_skipped),
+            )
         if app.integration_unhealthy_count > 0:
-            advice.append(
-                self._rec("rec_integration_health").format(count=app.integration_unhealthy_count)
+            add(
+                "rec_integration_health",
+                self._rec_count("rec_integration_health", app.integration_unhealthy_count).format(
+                    count=app.integration_unhealthy_count
+                ),
             )
         missing_bonus = CONFIG_AUDIT_MAX_BONUS - app.config_bonus
-        if missing_bonus > 0 and "application" not in getattr(self, "_pillar_fallbacks", set()):
-            advice.append(self._rec("rec_config_audit").format(missing=missing_bonus))
+        if missing_bonus > 0 and not self._pillar_failed("application"):
+            add("rec_config_audit", self._rec("rec_config_audit").format(missing=missing_bonus))
         if app.p_repairs > 0:
-            advice.append(self._rec("rec_repairs").format(count=app.repair_count))
+            add(
+                "rec_repairs",
+                self._rec_count("rec_repairs", app.repair_count).format(count=app.repair_count),
+            )
         if app.dead_device_count > 0:
-            advice.append(self._rec("rec_dead_devices").format(count=app.dead_device_count))
+            add(
+                "rec_dead_devices",
+                self._rec_count("rec_dead_devices", app.dead_device_count).format(
+                    count=app.dead_device_count
+                ),
+            )
         if app.empty_device_count > 0:
-            advice.append(self._rec("rec_empty_devices").format(count=app.empty_device_count))
+            add(
+                "rec_empty_devices",
+                self._rec_count("rec_empty_devices", app.empty_device_count).format(
+                    count=app.empty_device_count
+                ),
+            )
         return advice + self._failure_recommendations()
 
     def _is_disk_low_sd(self, hw: _HardwareResult) -> bool:
@@ -2331,21 +3429,23 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "rec_disk_low": self._is_disk_low_sd(hw) or self._is_disk_low_ssd(hw),
             "rec_db_over_limit": app.db_mb > app.db_limit_mb,
             "rec_power_unstable": hw.p_power > 0,
-            "rec_backup_stale": app.p_backup > 0,
+            "rec_backup_stale": app.p_backup > 0 and not app.backup.missing_due,
             "rec_updates_pending": app.update_count > 0,
             "rec_zombie": app.zombie_count > 0,
             "rec_core_lag": app.p_core_lag > 0,
             "rec_integration_health": app.integration_unhealthy_count > 0,
             "rec_config_audit": (CONFIG_AUDIT_MAX_BONUS - app.config_bonus) > 0
-            and "application" not in getattr(self, "_pillar_fallbacks", set()),
+            and not self._pillar_failed("application"),
             "rec_repairs": app.p_repairs > 0,
             "rec_dead_devices": app.dead_device_count > 0,
             "rec_empty_devices": app.empty_device_count > 0,
             "rec_stale": app.stale.watch_count > 0,
-            "rec_pillar_fallback": bool(getattr(self, "_pillar_fallbacks", set())),
+            "rec_pillar_fallback": bool(self._failed_pillars()),
             "rec_update_failed": False,
             "rec_cpu_ram_unmeasured": self._cpu_ram_unmeasured(hw),
             "rec_backup_unverified": app.backup.unverified,
+            "rec_core_lag_ignored": app.core_lag_ignored,
+            "rec_core_lag_skipped": app.core_lag_skipped is not None,
         }
 
     def _sync_cpu_ram_issue(self, hw: _HardwareResult) -> None:
@@ -2355,7 +3455,7 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         update cycle: one WARNING per failure streak, and the remembered state changes only after
         a successful sync, so the next cycle tries again.
         """
-        if "hardware" in self._pillar_fallbacks:
+        if self._pillar_failed("hardware"):
             return
         missing = self._cpu_ram_unmeasured(hw)
         if missing == self._cpu_ram_issue:
@@ -2391,12 +3491,61 @@ class HaghsDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._failed_informational.discard(REPAIR_SYNC)
         self._cpu_ram_issue = missing
 
+    def _sync_backup_issue(self, app: _ApplicationResult) -> None:
+        """Keep the "no backup detected" repair (#254) in step: shown with the time, it names the day the points start.
+
+        Like the CPU/RAM repair: one per entry, touched only on a change, a failing issue registry
+        warns once per failure streak and is retried on the next update.
+        """
+        if self._pillar_failed("application"):
+            return
+        since = app.backup.missing_since
+        # The local dates belong to the key: a new time zone rewrites them.
+        key = f"{since}|{_backup_missing_dates(since)}" if since is not None else None
+        if self._backup_issue_synced and key == self._backup_issue:
+            self._failed_informational.discard(BACKUP_REPAIR_SYNC)
+            return
+        issue_id = entry_issue_id(IssueIds.BACKUP_MISSING, self._entry_id)
+        try:
+            if since is not None:
+                seen, starts = _backup_missing_dates(since)
+                ir.async_create_issue(
+                    self.hass,
+                    DOMAIN,
+                    issue_id,
+                    is_fixable=False,
+                    is_persistent=False,
+                    severity=ir.IssueSeverity.WARNING,
+                    translation_key=IssueIds.BACKUP_MISSING,
+                    translation_placeholders={
+                        "since": seen,
+                        "date": starts,
+                        "points": str(BACKUP_PENALTY),
+                    },
+                )
+            else:
+                ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        except Exception:
+            if BACKUP_REPAIR_SYNC not in self._failed_informational:
+                self._failed_informational.add(BACKUP_REPAIR_SYNC)
+                _LOGGER.warning(
+                    "HAGHS: Could not update its backup repair; the score is not affected and"
+                    " the next update tries again",
+                    exc_info=True,
+                )
+            else:
+                _LOGGER.debug("HAGHS: Backup repair update still failing", exc_info=True)
+            return
+        self._failed_informational.discard(BACKUP_REPAIR_SYNC)
+        self._backup_issue = key
+        self._backup_issue_synced = True
+
     def _cpu_ram_unmeasured(self, hw: _HardwareResult) -> bool:
         """CPU or RAM left out of a measured hardware pillar (not for the neutral fallback)."""
         return hw.cpu_ram_source in (
             CPU_RAM_SOURCE_PARTIAL,
             CPU_RAM_SOURCE_NONE,
-        ) and "hardware" not in getattr(self, "_pillar_fallbacks", set())
+        ) and not self._pillar_failed("hardware")
 
     # ------------------------------------------------------------------
     # Helpers

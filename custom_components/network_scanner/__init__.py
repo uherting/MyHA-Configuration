@@ -18,6 +18,7 @@ from homeassistant.helpers import (
 from homeassistant.helpers.typing import ConfigType
 
 from .alerts import async_listen_for_new_devices
+from .cards import async_setup_cards
 from .const import (
     CONF_DEVICES,
     CONF_EXTRA_ARGUMENTS,
@@ -61,6 +62,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the Network Scanner integration."""
     async_setup_services(hass)
     async_setup_reply_listener(hass)
+    await async_setup_cards(hass)
     return True
 
 
@@ -82,7 +84,10 @@ async def async_setup_entry(
     try:
         # Creating the scanner runs `nmap -V`, which blocks.
         scanner = await hass.async_add_executor_job(
-            NmapScanner, entry.data[CONF_IP_RANGE], extra_arguments
+            NmapScanner,
+            entry.data[CONF_IP_RANGE],
+            extra_arguments,
+            hass.config.config_dir,
         )
     except nmap.PortScannerError as err:
         raise ConfigEntryError(

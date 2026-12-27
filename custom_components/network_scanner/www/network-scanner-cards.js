@@ -1,0 +1,1102 @@
+/**
+ * Dashboard cards for the Network Scanner integration.
+ *
+ * Plain JavaScript with no build step. The integration loads this file into
+ * Home Assistant's frontend by itself; nothing has to be added as a resource.
+ */
+
+const DOCS = "https://github.com/parvez/network_scanner#dashboard-cards";
+const DAY = 86400000;
+const GREEN = "#4caf50";
+const AMBER = "#ffa726";
+const RED = "#ef5350";
+const BLUE = "#29b6f6";
+const GRAY = "#9e9e9e";
+
+/* ---------- Texts ---------- */
+
+// To add a language, copy the "en" block and translate the values. Keep the
+// {placeholders}. Texts with several forms use the plural forms of the language:
+// https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/PluralRules
+// A missing text is shown in English. This block must stay valid JSON.
+const TEXTS = {
+  "en": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "scan": "Scan",
+    "devices": { "one": "{count} device", "other": "{count} devices" },
+    "unavailable": "Unavailable",
+    "scanning": "Scanning…",
+    "no_scan": "No scan yet",
+    "just_now": "just now",
+    "ago": "{duration} ago",
+    "minutes": "{count} min",
+    "hours": "{count} h",
+    "days": "{count} d",
+    "milliseconds": "{count} ms",
+    "device_list": "Devices",
+    "search": "Search",
+    "search_devices": "Search devices",
+    "no_active_match": "No active device matches your search.",
+    "no_inactive_match": "No inactive device matches your search.",
+    "no_active": "No active devices.",
+    "no_inactive": "No inactive devices.",
+    "not_set_up": "Network Scanner isn't set up yet, or its sensors are disabled.",
+    "waiting": "Waiting for a scan to finish. If this stays, check Network Scanner under Settings > Devices & services.",
+    "unknown_device": "Unknown Device",
+    "unknown_vendor": "Unknown",
+    "new_badge": "NEW",
+    "no_ip": "No IP address yet",
+    "online": "Online",
+    "online_for": "Online · {duration}",
+    "seen": "Seen {ago}",
+    "never_seen": "Never seen",
+    "uptime": "Online {percent}% of the last 24 hours",
+    "show": "Show",
+    "hide": "Hide",
+    "open": "Open",
+    "details": { "one": "{count} detail", "other": "{count} details" },
+    "type": "type",
+    "other_addresses": "other addresses",
+    "name": "Name",
+    "name_it": "Name it",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "ignore": "Ignore",
+    "ignore_question": "Hide this device from the lists, alerts and activity? You can undo this under Configure > Settings.",
+    "ignore_it": "Ignore it",
+    "ignoring": "Ignoring…",
+    "bad_name": "Enter a name without a semicolon (;).",
+    "failed": "That didn't work. Try again.",
+    "event_new": "New",
+    "event_back": "Back",
+    "event_left": "Left",
+    "away": "Away {duration}",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "nothing_yet": "Nothing yet.",
+    "activity": "Activity",
+    "invalid_config": "Invalid configuration",
+    "not_a_number": "{option} must be a number",
+    "label_title": "Title",
+    "label_default_tab": "First tab",
+    "label_max_height": "Maximum height of the list",
+    "label_show_tabs": "Show the tabs",
+    "label_show_search": "Show the search box",
+    "label_show_actions": "Name and ignore unknown devices",
+    "label_max_events": "Number of events",
+    "label_network": "Network",
+    "help_max_height": "The list scrolls when it's taller. 0 for no limit.",
+    "help_show_tabs": "You can hide them if you use the Network Scanner tiles, which switch this list too.",
+    "help_show_actions": "Adds buttons to unknown devices. Only administrators see them.",
+    "help_max_events": "Network Scanner keeps the newest 50.",
+    "help_network": "Leave empty for every network you scan.",
+    "summary_card": "Network Scanner: Tiles",
+    "summary_card_about": "Active and inactive device counts, and a button to scan now.",
+    "devices_card": "Network Scanner: Devices",
+    "devices_card_about": "Your devices with their status and services, in active and inactive tabs.",
+    "activity_card": "Network Scanner: Activity",
+    "activity_card_about": "A timeline of new, returning and departed devices."
+  },
+  "ru": {
+    "active": "Активные",
+    "inactive": "Неактивные",
+    "scan": "Сканер",
+    "devices": {
+      "one": "{count} устройство", "few": "{count} устройства", "many": "{count} устройств", "other": "{count} устройства"
+    },
+    "unavailable": "Недоступно",
+    "scanning": "Сканирование…",
+    "no_scan": "Ещё не было",
+    "just_now": "только что",
+    "ago": "{duration} назад",
+    "minutes": "{count} мин",
+    "hours": "{count} ч",
+    "days": "{count} д",
+    "milliseconds": "{count} мс",
+    "device_list": "Устройства",
+    "search": "Поиск",
+    "search_devices": "Поиск устройств",
+    "no_active_match": "Нет активных устройств, соответствующих запросу.",
+    "no_inactive_match": "Нет неактивных устройств, соответствующих запросу.",
+    "no_active": "Нет активных устройств.",
+    "no_inactive": "Нет неактивных устройств.",
+    "not_set_up": "Network Scanner ещё не настроен, или его датчики отключены.",
+    "waiting": "Ожидание завершения сканирования. Если это сообщение не исчезает, проверьте Network Scanner в разделе «Настройки > Устройства и службы».",
+    "unknown_device": "Неизвестное устройство",
+    "unknown_vendor": "Неизвестно",
+    "new_badge": "НОВОЕ",
+    "no_ip": "IP-адреса пока нет",
+    "online": "В сети",
+    "online_for": "В сети · {duration}",
+    "seen": "Замечено {ago}",
+    "never_seen": "Не замечено",
+    "uptime": "В сети {percent}% времени за последние 24 часа",
+    "show": "Показать",
+    "hide": "Скрыть",
+    "open": "Открыть",
+    "details": {
+      "one": "{count} параметр", "few": "{count} параметра", "many": "{count} параметров", "other": "{count} параметра"
+    },
+    "type": "тип",
+    "other_addresses": "другие адреса",
+    "name": "Название",
+    "name_it": "Назвать",
+    "save": "Сохранить",
+    "saving": "Сохранение…",
+    "cancel": "Отмена",
+    "ignore": "Игнорировать",
+    "ignore_question": "Скрыть это устройство из списков, уведомлений и активности? Это можно отменить в разделе «Настроить > Настройки».",
+    "ignore_it": "Игнорировать",
+    "ignoring": "Сохранение…",
+    "bad_name": "Введите название без точки с запятой (;).",
+    "failed": "Не получилось. Попробуйте ещё раз.",
+    "event_new": "Новое",
+    "event_back": "Вернулось",
+    "event_left": "Отключилось",
+    "away": "Не в сети {duration}",
+    "today": "Сегодня",
+    "yesterday": "Вчера",
+    "nothing_yet": "Пока ничего нет.",
+    "activity": "Активность",
+    "invalid_config": "Неверная конфигурация",
+    "not_a_number": "Значение {option} должно быть числом",
+    "label_title": "Заголовок",
+    "label_default_tab": "Первая вкладка",
+    "label_max_height": "Максимальная высота списка",
+    "label_show_tabs": "Показывать вкладки",
+    "label_show_search": "Показывать поле поиска",
+    "label_show_actions": "Называть и игнорировать неизвестные устройства",
+    "label_max_events": "Количество событий",
+    "label_network": "Сеть",
+    "help_max_height": "Более длинный список прокручивается. 0 — без ограничения.",
+    "help_show_tabs": "Их можно скрыть, если вы используете плитки Network Scanner: они тоже переключают этот список.",
+    "help_show_actions": "Добавляет кнопки к неизвестным устройствам. Их видят только администраторы.",
+    "help_max_events": "Network Scanner хранит последние 50.",
+    "help_network": "Оставьте пустым, чтобы показывать все сканируемые сети.",
+    "summary_card": "Network Scanner: Плитки",
+    "summary_card_about": "Количество активных и неактивных устройств и кнопка сканирования.",
+    "devices_card": "Network Scanner: Устройства",
+    "devices_card_about": "Ваши устройства, их состояние и службы на вкладках активных и неактивных.",
+    "activity_card": "Network Scanner: Активность",
+    "activity_card_about": "Хронология новых, вернувшихся и отключившихся устройств."
+  }
+};
+
+// Names of the services devices announce. They arrive in English (see _LABELS
+// in mdns.py), so only the ones that differ are listed. Also valid JSON.
+const SERVICE_NAMES = {
+  "ru": {
+    "_adisk._tcp": "Диск Time Machine",
+    "_afpovertcp._tcp": "Общий доступ к файлам (AFP)",
+    "_androidtvremote2._tcp": "Пульт Android TV",
+    "_apple-mobdev2._tcp": "Мобильное устройство Apple",
+    "_http._tcp": "Веб-страница",
+    "_https._tcp": "Веб-страница (HTTPS)",
+    "_ipp._tcp": "Принтер (IPP)",
+    "_ipps._tcp": "Принтер (IPPS)",
+    "_matterc._udp": "Matter (готово к подключению)",
+    "_meshcop._udp": "Пограничный маршрутизатор Thread",
+    "_pdl-datastream._tcp": "Принтер (прямая печать)",
+    "_printer._tcp": "Принтер (LPR)",
+    "_raop._tcp": "Аудио AirPlay",
+    "_rfb._tcp": "Общий экран (VNC)",
+    "_scanner._tcp": "Сканер",
+    "_sftp-ssh._tcp": "Передача файлов (SFTP)",
+    "_smb._tcp": "Общий доступ к файлам (SMB)",
+    "_uscan._tcp": "Сканер (AirScan)",
+    "_uscans._tcp": "Сканер (AirScan, защищённый)",
+    "_workstation._tcp": "Компьютер",
+    "_zwave-js-server._tcp": "Сервер Z-Wave JS"
+  }
+};
+
+let language = "en";
+
+/** Use the language in the user's profile, or English if it isn't translated. */
+function useLanguage(hass) {
+  // Before a card has its own hass, and in the card picker, ask the page's.
+  const from = hass || document.querySelector("home-assistant")?.hass;
+  const wanted = from?.locale?.language || from?.language || "en";
+  language = [wanted, wanted.split("-")[0]].find((name) => Object.hasOwn(TEXTS, name)) || "en";
+  return language;
+}
+
+/** A text in the user's language, with its {placeholders} filled in. */
+function t(key, values = {}) {
+  const own = TEXTS[language][key];
+  let text = own ?? TEXTS.en[key];
+  if (typeof text === "object") {
+    const rules = new Intl.PluralRules(own === undefined ? "en" : language);
+    text = text[rules.select(values.count)] ?? text.other;
+  }
+  return text.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+}
+
+const serviceLabel = (service) => SERVICE_NAMES[language]?.[service.type] || service.label;
+
+/* ---------- Data ---------- */
+
+const KINDS = ["devices", "inactive_devices", "last_scan", "last_activity", "scan_now"];
+
+/** Find Network Scanner's entities, whatever they were renamed to. */
+function findEntities(hass, network) {
+  const found = Object.fromEntries(KINDS.map((kind) => [kind, []]));
+  for (const entity of Object.values(hass.entities || {})) {
+    if (
+      entity.platform === "network_scanner" &&
+      found[entity.translation_key] &&
+      (!network || entity.device_id === network)
+    ) {
+      found[entity.translation_key].push(entity.entity_id);
+    }
+  }
+  return found;
+}
+
+const isDown = (state) => !state || state.state === "unavailable" || state.state === "unknown";
+
+/** Devices from both lists of every network; active wins if two networks overlap. */
+function readDevices(hass, entities) {
+  const devices = new Map();
+  for (const kind of ["devices", "inactive_devices"]) {
+    for (const id of entities[kind]) {
+      for (const device of hass.states[id]?.attributes.devices || []) {
+        if (!devices.has(device.mac)) devices.set(device.mac, device);
+      }
+    }
+  }
+  return [...devices.values()];
+}
+
+const ipKey = (ip) =>
+  ip ? ip.split(".").map((part) => part.padStart(3, "0")).join(".") : "999";
+
+/* ---------- Words and icons ---------- */
+
+const WORD_ICONS = [
+  [/iphone|phone|pixel|galaxy/i, "cellphone"],
+  [/ipad|tablet/i, "tablet"],
+  [/macbook|laptop|notebook/i, "laptop"],
+  [/watch/i, "watch"],
+  [/\btv\b|television|roku/i, "television"],
+  [/camera|doorbell/i, "cctv"],
+  [/printer/i, "printer"],
+  [/thermostat/i, "thermostat"],
+  [/vacuum/i, "robot-vacuum"],
+  [/speaker|homepod|echo|media player/i, "speaker"],
+  [/plug|outlet/i, "power-socket-us"],
+  [/light|bulb|lamp/i, "lightbulb"],
+  [/switch/i, "toggle-switch"],
+  [/router|gateway|access point/i, "router-wireless"],
+  [/\bnas\b/i, "nas"],
+  [/server/i, "server"],
+  [/\block\b/i, "lock"],
+  [/sensor/i, "gauge"],
+  [/desktop|computer|\bpc\b/i, "desktop-classic"],
+];
+const VENDOR_ICONS = [
+  [/espressif|tuya|shelly/i, "chip"],
+  [/raspberry/i, "developer-board"],
+  [/synology|qnap/i, "nas"],
+  [/ubiquiti|tp-link|netgear|cisco|eero|aruba/i, "router-wireless"],
+  [/brother|epson|canon/i, "printer"],
+  [/sonos|bose/i, "speaker"],
+  [/apple/i, "devices"],
+  [/nintendo/i, "controller"],
+];
+// Most telling first: a device's icon comes from its first match.
+const SERVICE_ICONS = [
+  [/zwave/, "signal-variant"],
+  [/home-assistant/, "home-automation"],
+  [/ipp|printer|pdl-/, "printer"],
+  [/scan/, "scanner"],
+  [/androidtv|amzn|googlecast|airplay/, "television"],
+  [/sonos|raop|spotify/, "speaker"],
+  [/_nut/, "power-plug-battery"],
+  [/hue/, "lightbulb"],
+  [/matter|meshcop/, "hub"],
+  [/esphome|shelly/, "chip"],
+  [/smb|afp|adisk|sftp/, "folder-network"],
+  [/plex/, "play-network"],
+  [/ssh/, "console"],
+  [/rfb/, "monitor-share"],
+  [/sleep-proxy/, "sleep"],
+  [/companion|apple|workstation/, "devices"],
+  [/hap/, "home"],
+  [/http/, "web"],
+];
+const COLORS = [BLUE, "#ff9800", "#66bb6a", "#ab47bc", "#ec407a", "#26a69a", "#f9a825", "#5c6bc0"];
+
+const pick = (list, text) => list.find(([pattern]) => pattern.test(text || ""))?.[1];
+
+const isUnknown = (device) => device.name === "Unknown Device";
+
+function deviceName(device) {
+  if (!isUnknown(device)) return device.name;
+  // Some services are named after an ID; use the first that reads like a name.
+  const announced = (device.services || [])
+    .map((service) => service.name)
+    .find((name) => !name.includes("@") && /[a-z]{3}/i.test(name));
+  return device.ha_name || announced || device.hostname || device.name;
+}
+
+/** The name to show: "Unknown Device" is translated, real names never are. */
+function shownName(device) {
+  const name = deviceName(device);
+  return name === "Unknown Device" ? t("unknown_device") : name;
+}
+
+const shownVendor = (vendor) => (vendor === "Unknown" ? t("unknown_vendor") : vendor);
+
+const deviceType = (device) =>
+  device.type && device.type !== "Unknown Device" ? device.type : "";
+
+const deviceBrand = (device) =>
+  device.manufacturer
+    ? [device.manufacturer, device.model].filter(Boolean).join(" ")
+    : device.vendor || "Unknown";
+
+function deviceIcon(device) {
+  const types = (device.services || []).map((service) => service.type);
+  const main = SERVICE_ICONS.find(([pattern]) => types.some((type) => pattern.test(type)));
+  return (
+    pick(WORD_ICONS, deviceType(device)) ||
+    pick(WORD_ICONS, deviceName(device)) ||
+    pick(WORD_ICONS, device.kind) ||
+    main?.[1] ||
+    pick(VENDOR_ICONS, `${deviceBrand(device)} ${device.vendor}`)
+  );
+}
+
+function deviceColor(device) {
+  let hash = 7;
+  for (const char of device.vendor || device.name) {
+    hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  }
+  return COLORS[hash % COLORS.length];
+}
+
+/** Escape text for HTML. Everything a device reports goes through this. */
+const esc = (text) =>
+  String(text ?? "").replace(
+    /[&<>"']/g,
+    (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]
+  );
+
+const icon = (name) => `<ha-icon icon="mdi:${name}"></ha-icon>`;
+
+function duration(seconds) {
+  if (seconds < 3600) return t("minutes", { count: Math.floor(seconds / 60) });
+  if (seconds < DAY / 1000) return t("hours", { count: Math.floor(seconds / 3600) });
+  return t("days", { count: Math.floor(seconds / 86400) });
+}
+
+const secondsSince = (time) => Math.max(0, (Date.now() - new Date(time)) / 1000);
+const ago = (time) => {
+  const seconds = secondsSince(time);
+  return seconds < 60 ? t("just_now") : t("ago", { duration: duration(seconds) });
+};
+
+/** The language and 12/24-hour clock chosen in the user's profile. */
+function timeFormat(hass) {
+  const { language, time_format: format } = hass.locale || {};
+  const options = { hour: "numeric", minute: "2-digit" };
+  if (format === "12") options.hour12 = true;
+  if (format === "24") options.hourCycle = "h23";
+  return [format === "system" ? undefined : language, options];
+}
+
+/* ---------- The tab the cards on a page share ---------- */
+
+const tab = {
+  current: undefined,
+  cards: new Set(),
+  show(name) {
+    this.current = name;
+    this.cards.forEach((card) => card.render());
+  },
+};
+
+/* ---------- Cards ---------- */
+
+const BASE_CSS = `
+  :host { display: block; height: 100%; }
+  ha-card { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }
+  .title { font-size: var(--ha-card-header-font-size, 24px); line-height: 1.3; padding: 14px 16px 6px;
+    color: var(--ha-card-header-color, var(--primary-text-color)); }
+  .list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; container-type: inline-size; }
+  .sub { font-size: 12px; color: var(--secondary-text-color); overflow-wrap: anywhere; }
+  .mono { font-family: var(--ha-font-family-code, monospace); font-size: 11px; }
+  .empty { padding: 20px 16px; color: var(--secondary-text-color); }
+  button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+  button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visible {
+    outline: 2px solid var(--primary-color); outline-offset: 2px; }
+`;
+
+class NetworkScannerCard extends HTMLElement {
+  static css = "";
+  static usesTab = false;
+
+  setConfig(config) {
+    this._language = useLanguage(this._hass);
+    if (!config) throw new Error(t("invalid_config"));
+    for (const key of ["max_height", "max_events"]) {
+      if (config[key] !== undefined && !(Number(config[key]) >= 0)) {
+        throw new Error(t("not_a_number", { option: key }));
+      }
+    }
+    this._config = config;
+    this._entities = undefined;
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    this.shadowRoot.innerHTML =
+      `<style>${BASE_CSS}${this.constructor.css}</style><ha-card>${this.layout()}</ha-card>`;
+    this.connectEvents(this.shadowRoot);
+    if (this._hass) this.render();
+  }
+
+  set hass(hass) {
+    const old = this._hass;
+    this._hass = hass;
+    if (!this._config) return;
+    // The fixed texts are only written once, so start over in a new language.
+    if (useLanguage(hass) !== this._language) this.setConfig(this._config);
+    // hass changes with every state in Home Assistant; only a few matter here.
+    if (!this._entities || old?.entities !== hass.entities) {
+      this._entities = findEntities(hass, this._config.network);
+    } else if (
+      old.locale === hass.locale &&
+      Object.values(this._entities).flat().every((id) => old.states[id] === hass.states[id])
+    ) {
+      return;
+    }
+    this.render();
+  }
+
+  connectedCallback() {
+    if (this.constructor.usesTab) tab.cards.add(this);
+    // Keep "3 min ago" right between scans.
+    this._timer = setInterval(() => this.render(), 60000);
+    this.render();
+  }
+
+  disconnectedCallback() {
+    tab.cards.delete(this);
+    clearInterval(this._timer);
+  }
+
+  render() {
+    if (this._hass && this._entities && this._config) this.update(this._hass, this._entities);
+  }
+
+  $(selector) {
+    return this.shadowRoot.querySelector(selector);
+  }
+
+  title() {
+    return this._config.title ? `<div class="title">${esc(this._config.title)}</div>` : "";
+  }
+
+  listStyle(fallback) {
+    const height = Number(this._config.max_height ?? fallback);
+    return height ? `style="max-height:${height}px"` : "";
+  }
+
+  /** Why there's nothing to show, or undefined. */
+  problem(hass, ids) {
+    if (!ids.length) return t("not_set_up");
+    if (ids.every((id) => isDown(hass.states[id]))) {
+      return t("waiting");
+    }
+    return undefined;
+  }
+
+  connectEvents() {}
+  getCardSize() { return 6; }
+  getGridOptions() { return { columns: 12, min_columns: 6 }; }
+}
+
+/* ---------- Tiles: Active, Inactive, Scan ---------- */
+
+class SummaryCard extends NetworkScannerCard {
+  static usesTab = true;
+  static css = `
+    ha-card { background: none; border: none; box-shadow: none; overflow: visible; container-type: inline-size; height: auto; }
+    .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .tile { display: flex; align-items: center; gap: 10px; padding: 10px; text-align: left; min-width: 0;
+      background: var(--ha-card-background, var(--card-background-color));
+      border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color));
+      border-radius: var(--ha-card-border-radius, 12px); color: var(--primary-text-color); }
+    .tile:hover { background: color-mix(in srgb, var(--c) 7%, var(--ha-card-background, var(--card-background-color))); }
+    .tile[aria-pressed="true"] { border-color: var(--c); }
+    .pic { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+      color: var(--c); background: color-mix(in srgb, var(--c) 20%, transparent); --mdc-icon-size: 22px; }
+    .text { min-width: 0; }
+    .name { font-size: 14px; font-weight: 500; }
+    .name, .state { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .state { font-size: 12px; color: var(--secondary-text-color); }
+    .busy ha-icon { animation: spin 1.6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .busy ha-icon { animation: none; } }
+    @container (max-width: 380px) { .tile { flex-direction: column; text-align: center; gap: 5px; } .text { max-width: 100%; } }
+  `;
+
+  layout() {
+    const tile = (id, name, symbol, color) =>
+      `<button class="tile" data-id="${id}" style="--c:${color}"><span class="pic">${icon(symbol)}</span>` +
+      `<span class="text"><div class="name">${esc(name)}</div><div class="state">–</div></span></button>`;
+    return (
+      '<div class="tiles">' +
+      tile("active", t("active"), "lan-connect", GREEN) +
+      tile("inactive", t("inactive"), "lan-disconnect", RED) +
+      tile("scan", t("scan"), "radar", BLUE) +
+      "</div>"
+    );
+  }
+
+  connectEvents(root) {
+    root.addEventListener("click", (event) => {
+      const id = event.target.closest(".tile")?.dataset.id;
+      if (id === "scan") this.scan();
+      else if (id) tab.show(id);
+    });
+  }
+
+  async scan() {
+    const buttons = this._entities?.scan_now;
+    if (this._scanning || !buttons?.length) return;
+    this._scanning = this.lastScan();
+    this.render();
+    try {
+      await this._hass.callService("button", "press", { entity_id: buttons });
+      // The press can return before a queued scan runs, so wait for its result.
+      await new Promise((resolve) => {
+        this._scanDone = resolve;
+        setTimeout(resolve, 30000);
+        this.render();
+      });
+    } catch (err) {
+      // Home Assistant has already shown the error.
+    }
+    this._scanning = this._scanDone = undefined;
+    this.render();
+  }
+
+  lastScan() {
+    const times = this._entities.last_scan
+      .map((id) => this._hass.states[id])
+      .filter((state) => !isDown(state))
+      .map((state) => state.state)
+      .sort();
+    return times.at(-1) || "none";
+  }
+
+  update(hass, entities) {
+    const count = (kind) => {
+      const states = entities[kind].map((id) => hass.states[id]).filter((state) => !isDown(state));
+      return states.length ? states.reduce((sum, state) => sum + Number(state.state), 0) : undefined;
+    };
+    const last = this.lastScan();
+    if (this._scanDone && last !== this._scanning) this._scanDone();
+    const devices = (total) =>
+      total === undefined ? t("unavailable") : t("devices", { count: total });
+    const text = {
+      active: devices(count("devices")),
+      inactive: devices(count("inactive_devices")),
+      scan: this._scanning ? t("scanning") : last === "none" ? t("no_scan") : ago(last),
+    };
+    for (const tile of this.shadowRoot.querySelectorAll(".tile")) {
+      const id = tile.dataset.id;
+      tile.querySelector(".state").textContent = text[id];
+      if (id !== "scan") tile.setAttribute("aria-pressed", String(tab.current === id));
+      else tile.classList.toggle("busy", Boolean(this._scanning));
+    }
+  }
+
+  getCardSize() { return 1; }
+  static getStubConfig() { return {}; }
+  static getConfigForm() { useLanguage(); return form([NETWORK]); }
+}
+
+/* ---------- Devices ---------- */
+
+class DevicesCard extends NetworkScannerCard {
+  static usesTab = true;
+  static css = `
+    .bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 16px;
+      border-bottom: 1px solid var(--divider-color); }
+    .tabs { display: flex; gap: 4px; }
+    .tab { border-radius: 16px; padding: 6px 14px; font-size: 13px; font-weight: 500; color: var(--secondary-text-color); white-space: nowrap; }
+    .tab:hover { background: color-mix(in srgb, var(--primary-color) 10%, transparent); }
+    .tab[aria-selected="true"] { color: var(--primary-color); background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
+    input { flex: 1 1 130px; min-width: 0; box-sizing: border-box; font: inherit; font-size: 14px; padding: 7px 12px;
+      color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
+      border: 1px solid transparent; border-radius: 10px; }
+    input::placeholder { color: var(--secondary-text-color); }
+    .device { padding: 11px 16px; border-bottom: 1px solid var(--divider-color); }
+    .device:last-child { border-bottom: none; }
+    .top { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 12px; }
+    .pic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 600;
+      color: var(--c); background: color-mix(in srgb, var(--c) 20%, transparent); --mdc-icon-size: 21px; }
+    .info { line-height: 1.45; }
+    .name { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+    .pill { display: inline-block; border: 1px solid var(--c); color: var(--c); border-radius: 9px; padding: 0 7px;
+      font-size: 10px; font-weight: 500; line-height: 15px; vertical-align: 2px; margin-left: 6px; }
+    .new { background: ${BLUE}; border-color: ${BLUE}; color: #fff; }
+    .status { font-size: 13px; min-width: 92px; white-space: nowrap; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+    .uptime { position: relative; height: 4px; margin-top: 6px; border-radius: 2px; overflow: hidden;
+      background: var(--divider-color); }
+    .uptime b, .uptime i { position: absolute; top: 0; bottom: 0; }
+    .uptime b { right: 0; background: color-mix(in srgb, ${RED} 45%, var(--card-background-color)); }
+    .uptime i { background: ${GREEN}; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 5px 0 0 50px; font-size: 12px; }
+    .actions button { color: var(--primary-color); font-weight: 500; padding: 3px 0; }
+    .actions button[data-do="ignore"], .actions button[data-do="cancel"] { color: var(--secondary-text-color); }
+    .actions button:disabled { opacity: .5; cursor: default; }
+    .actions input { flex: 1 1 150px; max-width: 280px; }
+    .actions .note { flex: 1 1 100%; color: var(--secondary-text-color); }
+    .actions .error { flex: 1 1 100%; color: var(--error-color, ${RED}); }
+    details { margin-left: 50px; }
+    summary { cursor: pointer; list-style: none; border-radius: 6px; }
+    summary::-webkit-details-marker { display: none; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 9px; border-radius: 11px;
+      background: color-mix(in srgb, var(--c) 16%, transparent); --mdc-icon-size: 14px; }
+    .chip ha-icon, .service ha-icon { color: var(--c); flex: none; }
+    .arrow { font-size: 11px; padding: 2px 4px; color: var(--secondary-text-color); }
+    .arrow::before { content: attr(data-show) " ▾"; }
+    details[open] > summary .arrow::before { content: attr(data-hide) " ▴"; }
+    .services { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px;
+      margin-top: 10px; align-items: start; }
+    .service { border: 1px solid var(--divider-color); border-radius: 10px; padding: 9px 11px; min-width: 0; --mdc-icon-size: 18px; }
+    .service:has(details[open]) { grid-column: 1 / -1; }
+    .service details { margin: 5px 0 0; }
+    .service summary { font-size: 11px; color: var(--secondary-text-color); }
+    .head { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13px; }
+    .head a { margin-left: auto; color: var(--primary-color); text-decoration: none; font-weight: 500; font-size: 12px; white-space: nowrap; }
+    dl { display: grid; grid-template-columns: minmax(70px, max-content) minmax(0, 1fr); gap: 3px 14px; margin: 7px 0 0;
+      max-height: 260px; overflow: auto; }
+    dt { color: var(--secondary-text-color); overflow-wrap: anywhere; }
+    dd { margin: 0; overflow-wrap: anywhere; }
+    .info .mono { white-space: nowrap; }
+    @container (max-width: 480px) { .device > details { margin-left: 0; } dl { grid-template-columns: minmax(60px, 35%) minmax(0, 1fr); } }
+    @container (max-width: 340px) {
+      .top { grid-template-columns: 38px minmax(0, 1fr); gap: 4px 12px; }
+      .status { grid-column: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+      .uptime { flex: 1 1 100%; }
+    }
+  `;
+
+  layout() {
+    this._open = this._open || new Set();
+    this._rows = new Map();
+    // The device being named or ignored: {mac, mode, value, error, busy}.
+    this._edit = undefined;
+    const button = (id, name) =>
+      `<button class="tab" role="tab" data-tab="${id}">${esc(name)} <span></span></button>`;
+    const tabs = this._config.show_tabs !== false
+      ? `<div class="tabs" role="tablist" aria-label="${esc(t("device_list"))}">${button("active", t("active"))}${button("inactive", t("inactive"))}</div>` : "";
+    const search = this._config.show_search !== false
+      ? `<input type="search" placeholder="${esc(t("search"))}" aria-label="${esc(t("search_devices"))}">` : "";
+    return (
+      this.title() +
+      (tabs || search ? `<div class="bar">${tabs}${search}</div>` : "") +
+      `<div class="list" ${this.listStyle(600)}><div class="devices"></div><div class="empty" hidden></div></div>`
+    );
+  }
+
+  connectEvents(root) {
+    root.querySelector(".tabs")?.addEventListener("click", (event) => {
+      const button = event.target.closest(".tab");
+      if (button) tab.show(button.dataset.tab);
+    });
+    root.querySelector(".bar input")?.addEventListener("input", () => this.render());
+    const devices = root.querySelector(".devices");
+    devices.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-do]");
+      if (button) this.act(button.dataset.do, button.closest(".device").dataset.mac);
+    });
+    devices.addEventListener("input", (event) => {
+      if (this._edit && event.target.matches(".actions input")) this._edit.value = event.target.value;
+    });
+    devices.addEventListener("keydown", (event) => {
+      if (!event.target.matches(".actions input") || event.isComposing) return;
+      if (event.key === "Enter") this.act("save", this._edit.mac);
+      if (event.key === "Escape") this.act("cancel", this._edit.mac);
+    });
+    // "toggle" doesn't bubble, so catch it on the way down.
+    devices.addEventListener("toggle", (event) => {
+      const { key } = event.target.dataset;
+      if (event.target.open) this._open.add(key);
+      else if (event.target.isConnected) this._open.delete(key);
+    }, true);
+  }
+
+  update(hass, entities) {
+    const shown = tab.current || (this._config.default_tab === "inactive" ? "inactive" : "active");
+    const all = readDevices(hass, entities);
+    const isActive = (device) => device.status === "active";
+    for (const button of this.shadowRoot.querySelectorAll(".tab")) {
+      const active = button.dataset.tab === "active";
+      button.setAttribute("aria-selected", String(button.dataset.tab === shown));
+      button.querySelector("span").textContent = all.filter((d) => isActive(d) === active).length;
+    }
+
+    const search = (this.$(".bar input")?.value || "").trim().toLowerCase();
+    const devices = all
+      .filter((device) => isActive(device) === (shown === "active"))
+      .filter((device) => !search || this.searchText(device).includes(search));
+    // The inactive list keeps the sensor's order: most recently seen first.
+    if (shown === "active") devices.sort((a, b) => ipKey(a.ip).localeCompare(ipKey(b.ip)));
+
+    this.showRows(devices);
+    const empty = this.$(".empty");
+    empty.hidden = devices.length > 0;
+    empty.textContent =
+      this.problem(hass, entities.devices) ||
+      (shown === "active"
+        ? t(search ? "no_active_match" : "no_active")
+        : t(search ? "no_inactive_match" : "no_inactive"));
+  }
+
+  /** Handle the buttons under a device. */
+  async act(what, mac) {
+    if (this._edit?.busy) return;
+    if (what === "name" || what === "ignore") {
+      const device = readDevices(this._hass, this._entities).find((d) => d.mac === mac);
+      // Start from the name it goes by now, unless that's nothing useful.
+      const name = device ? deviceName(device) : "";
+      this._edit = { mac, mode: what, value: name === "Unknown Device" ? "" : name };
+      this.render();
+      const field = this.$(".actions input") || this.$('.actions [data-do="confirm"]');
+      field?.focus();
+      field?.select?.();
+      return;
+    }
+    if (what === "cancel") {
+      this._edit = undefined;
+      this.render();
+      this.focusRow(mac);
+      return;
+    }
+    const edit = this._edit;
+    if (!edit) return;
+    const name = edit.value.trim();
+    if (edit.mode === "name" && (!name || name.includes(";"))) {
+      edit.error = t("bad_name");
+      this.render();
+      return;
+    }
+    edit.busy = true;
+    edit.error = undefined;
+    this.render();
+    try {
+      if (edit.mode === "name") {
+        await this._hass.callService("network_scanner", "name_device", { mac, name }, undefined, false);
+      } else {
+        await this._hass.callService("network_scanner", "ignore_device", { mac }, undefined, false);
+      }
+      this._edit = undefined;
+    } catch (err) {
+      edit.busy = false;
+      edit.error = err?.message || t("failed");
+    }
+    this.render();
+    this.focusRow(mac);
+  }
+
+  /** Keep the keyboard where it was after a device's buttons are redrawn. */
+  focusRow(mac) {
+    const row = this._rows.get(mac)?.element;
+    row?.querySelector(".actions input, .actions button")?.focus();
+  }
+
+  actions(device) {
+    // Names are saved in Network Scanner's settings, which only administrators can change.
+    if (this._config.show_actions === false || !this._hass.user?.is_admin) return "";
+    const unknown = isUnknown(device);
+    const edit = this._edit?.mac === device.mac ? this._edit : undefined;
+    const button = (what, text) =>
+      `<button data-do="${what}"${edit?.busy ? " disabled" : ""}>${esc(text)}</button>`;
+    const error = edit?.error ? `<span class="error" role="alert">${esc(edit.error)}</span>` : "";
+    if (edit?.mode === "name") {
+      // The typed text isn't part of the row, so typing doesn't redraw it.
+      return `<div class="actions"><input aria-label="${esc(t("name"))}" placeholder="${esc(t("name"))}" maxlength="100"${edit.busy ? " disabled" : ""}>` +
+        `${button("save", t(edit.busy ? "saving" : "save"))}${button("cancel", t("cancel"))}${error}</div>`;
+    }
+    if (edit?.mode === "ignore") {
+      return `<div class="actions"><span class="note">${esc(t("ignore_question"))}</span>` +
+        `${button("confirm", t(edit.busy ? "ignoring" : "ignore_it"))}${button("cancel", t("cancel"))}${error}</div>`;
+    }
+    return unknown
+      ? `<div class="actions">${button("name", t("name_it"))}${button("ignore", t("ignore"))}</div>`
+      : "";
+  }
+
+  /** Update only the rows that changed, so open details and focus survive a scan. */
+  showRows(devices) {
+    const list = this.$(".devices");
+    const rows = new Map();
+    let place = list.firstElementChild;
+    for (const device of devices) {
+      const html = this.device(device);
+      let row = this._rows.get(device.mac);
+      if (!row || row.html !== html) {
+        const template = document.createElement("template");
+        template.innerHTML = html;
+        const element = template.content.firstElementChild;
+        const field = element.querySelector(".actions input");
+        if (field) field.value = this._edit.value;
+        const typing = field && row?.element.contains(this.shadowRoot.activeElement);
+        if (row) {
+          if (place === row.element) place = element;
+          row.element.replaceWith(element);
+        }
+        if (typing) queueMicrotask(() => field.focus());
+        row = { html, element };
+      }
+      if (row.element === place) place = place.nextElementSibling;
+      else list.insertBefore(row.element, place);
+      rows.set(device.mac, row);
+    }
+    for (const [mac, row] of this._rows) if (!rows.has(mac)) row.element.remove();
+    this._rows = rows;
+  }
+
+  searchText(device) {
+    return [
+      shownName(device), device.name, device.ha_name, deviceType(device), device.kind, device.ip, device.mac,
+      device.vendor, shownVendor(device.vendor), deviceBrand(device), device.hostname,
+      ...(device.services || []).flatMap((s) => [serviceLabel(s), s.label, s.type, s.name, s.host, ...Object.values(s.details)]),
+    ].join(" ").toLowerCase();
+  }
+
+  details(key, summary, body) {
+    return `<details data-key="${esc(key)}"${this._open.has(key) ? " open" : ""}><summary>${summary}</summary>${body}</details>`;
+  }
+
+  device(device) {
+    const services = device.services || [];
+    const brand = deviceBrand(device);
+    const symbol = deviceIcon(device);
+    const labels = [...new Map(services.map((service) => [service.label, service])).values()];
+    const isNew = device.first_seen && Date.now() - new Date(device.first_seen) < DAY;
+    return (
+      `<div class="device" data-mac="${esc(device.mac)}" style="--c:${deviceColor(device)}"><div class="top">` +
+      `<div class="pic">${symbol ? icon(symbol) : esc((brand !== "Unknown" ? brand : shownName(device))[0]?.toUpperCase())}</div>` +
+      `<div class="info"><span class="name">${esc(shownName(device))}</span>` +
+      (isNew ? `<span class="pill new">${esc(t("new_badge"))}</span>` : "") +
+      (deviceType(device) ? `<span class="pill">${esc(deviceType(device))}</span>` : "") +
+      `<div class="sub">${esc(device.ip || t("no_ip"))} · ${esc(shownVendor(brand))}</div>` +
+      (device.vendor && device.vendor !== brand ? `<div class="sub">${esc(shownVendor(device.vendor))}</div>` : "") +
+      `<div class="sub mono">${esc(device.mac)}</div></div>${this.status(device)}</div>` +
+      this.actions(device) +
+      (services.length
+        ? this.details(
+            device.mac,
+            `<div class="chips">${labels
+              .map((s) => `<span class="chip">${this.serviceIcon(s)}${esc(serviceLabel(s))}</span>`)
+              .join("")}<span class="arrow" data-show="${esc(t("show"))}" data-hide="${esc(t("hide"))}"></span></div>`,
+            `<div class="services">${services.map((s) => this.service(device, s)).join("")}</div>`
+          )
+        : "") +
+      "</div>"
+    );
+  }
+
+  status(device) {
+    const [color, text] =
+      device.status !== "active"
+        ? [RED, device.last_seen ? t("seen", { ago: ago(device.last_seen) }) : t("never_seen")]
+        : device.in_latest_scan === false
+          ? [AMBER, t("seen", { ago: ago(device.last_seen) })]
+          : [GREEN, device.online_since && secondsSince(device.online_since) >= 60
+              ? t("online_for", { duration: duration(secondsSince(device.online_since)) }) : t("online")];
+    const start = Date.now() - DAY;
+    const at = (time) => Math.min(100, Math.max(0, ((new Date(time) - start) / DAY) * 100));
+    const periods = device.online_periods || [];
+    // Time before the device was first seen is neither online nor offline.
+    const known = device.first_seen ? at(device.first_seen) : 100;
+    const bar = [`<b style="left:${known.toFixed(1)}%"></b>`].concat(periods.map(([from, to], index) => {
+      const end = index === periods.length - 1 && device.status === "active" ? 100 : at(to);
+      return `<i style="left:${at(from).toFixed(1)}%;width:${Math.max(end - at(from), 0.5).toFixed(1)}%"></i>`;
+    }));
+    const uptime = device.uptime == null ? "" : ` title="${esc(t("uptime", { percent: Number(device.uptime) }))}"`;
+    return (
+      `<div class="status"><span><span class="dot" style="background:${color}"></span>${esc(text)}</span>` +
+      (device.response_time != null ? `<div class="sub">${esc(t("milliseconds", { count: device.response_time }))}</div>` : "") +
+      `<div class="uptime"${uptime}>${bar.join("")}</div></div>`
+    );
+  }
+
+  serviceIcon(service) {
+    return icon(pick(SERVICE_ICONS, service.type) || "lan-connect");
+  }
+
+  service(device, service) {
+    const others = service.addresses.filter((address) => address !== device.ip);
+    const facts = [[t("type"), service.type], ...(others.length ? [[t("other_addresses"), others.join(", ")]] : []),
+      ...Object.entries(service.details)];
+    const web = /^_(https?)\._tcp$/.exec(service.type);
+    const port = Number(service.port);
+    const link = web && device.ip && port
+      ? `<a target="_blank" rel="noopener noreferrer" href="${web[1]}://${esc(device.ip)}:${port}">${esc(t("open"))} ↗</a>` : "";
+    return (
+      `<div class="service"><div class="head">${this.serviceIcon(service)}${esc(serviceLabel(service))}${link}</div>` +
+      `<div class="sub">${esc(service.name)}</div>` +
+      `<div class="sub mono">${esc(service.host)}${port ? `:${port}` : ""}</div>` +
+      this.details(
+        `${device.mac} ${service.type} ${service.name}`,
+        esc(t("details", { count: facts.length })),
+        `<dl class="mono">${facts
+          .map(([name, value]) => `<dt>${esc(name)}</dt><dd>${value === null || value === "" ? "–" : esc(value)}</dd>`)
+          .join("")}</dl>`
+      ) +
+      "</div>"
+    );
+  }
+
+  static getStubConfig() { return {}; }
+  static getConfigForm() {
+    useLanguage();
+    return form([
+      TITLE,
+      { name: "default_tab", selector: { select: { mode: "dropdown", options: [
+        { value: "active", label: t("active") }, { value: "inactive", label: t("inactive") }] } } },
+      MAX_HEIGHT,
+      { name: "show_tabs", default: true, selector: { boolean: {} } },
+      { name: "show_search", default: true, selector: { boolean: {} } },
+      { name: "show_actions", default: true, selector: { boolean: {} } },
+      NETWORK,
+    ]);
+  }
+}
+
+/* ---------- Activity ---------- */
+
+const EVENTS = { new: [BLUE, "event_new"], back: [GREEN, "event_back"], left: [GRAY, "event_left"] };
+
+class ActivityCard extends NetworkScannerCard {
+  static css = `
+    .events { padding: 0 16px 10px; }
+    .empty { padding: 10px 0; }
+    .day { position: sticky; top: 0; z-index: 2; font-weight: 500; font-size: 14px; padding: 10px 0 6px;
+      background: var(--ha-card-background, var(--card-background-color)); }
+    .event { display: flex; gap: 14px; position: relative; }
+    .event:not(.last)::before { content: ""; position: absolute; left: 4px; top: 24px; bottom: -12px; width: 2px; background: var(--divider-color); }
+    .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 14px; background: var(--c); z-index: 1; }
+    .line { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 9px 0;
+      border-bottom: 1px solid var(--divider-color); }
+    .last .line { border-bottom: none; }
+    .who, .what { font-size: 14px; overflow-wrap: anywhere; }
+    .who { font-weight: 500; }
+    .what, .when { text-align: right; white-space: nowrap; }
+  `;
+
+  layout() {
+    return `${this.title()}<div class="list" ${this.listStyle(400)}><div class="events"></div></div>`;
+  }
+
+  update(hass, entities) {
+    const byMac = new Map(readDevices(hass, entities).map((device) => [device.mac, device]));
+    const midnight = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    const events = entities.last_activity
+      .flatMap((id) => hass.states[id]?.attributes.entries || [])
+      .map((entry) => ({ ...entry, at: new Date(entry.time) }))
+      .sort((a, b) => b.at - a.at)
+      .slice(0, Number(this._config.max_events ?? 30) || undefined);
+    const [language, clock] = timeFormat(hass);
+    const today = midnight(new Date());
+    const heading = (date) => {
+      const days = Math.round((today - midnight(date)) / DAY);
+      const text = date.toLocaleDateString(language, { year: "numeric", month: "long", day: "numeric" });
+      return (days === 0 ? `${t("today")} · ` : days === 1 ? `${t("yesterday")} · ` : "") + text;
+    };
+    const html = events.map((event, index) => {
+      const day = midnight(event.at);
+      const before = events[index - 1];
+      const after = events[index + 1];
+      const vendor = event.vendor && event.vendor !== "Unknown" ? event.vendor : "";
+      const known = deviceName({ hostname: event.hostname, ...byMac.get(event.mac), name: event.name });
+      const who = known !== "Unknown Device" ? known : vendor || event.mac;
+      const facts = [event.away ? t("away", { duration: duration(event.away) }) : "", event.ip, vendor !== who ? vendor : ""];
+      const [color, what] = EVENTS[event.event] || [GRAY];
+      return (
+        (!before || midnight(before.at) !== day ? `<div class="day">${esc(heading(event.at))}</div>` : "") +
+        `<div class="event${!after || midnight(after.at) !== day ? " last" : ""}" style="--c:${color}"><span class="dot"></span>` +
+        `<div class="line"><span class="who">${esc(who)}</span><span class="what">${esc(what ? t(what) : event.event)}</span>` +
+        `<span class="sub">${esc(facts.filter(Boolean).join(" · "))}</span>` +
+        `<span class="sub when">${esc(event.at.toLocaleTimeString(language, clock))}</span></div></div>`
+      );
+    }).join("");
+    const next = html || `<div class="empty">${
+      entities.last_activity.length ? esc(t("nothing_yet")) : esc(this.problem(hass, []))}</div>`;
+    if (next !== this._html) this.$(".events").innerHTML = this._html = next;
+  }
+
+  setConfig(config) {
+    this._html = undefined;
+    super.setConfig(config);
+  }
+
+  static getStubConfig() { useLanguage(); return { title: t("activity") }; }
+  static getConfigForm() {
+    useLanguage();
+    return form([
+      TITLE,
+      { name: "max_events", selector: { number: { min: 1, max: 50, mode: "box" } } },
+      MAX_HEIGHT,
+      NETWORK,
+    ]);
+  }
+}
+
+/* ---------- Settings form ---------- */
+
+const TITLE = { name: "title", selector: { text: {} } };
+const MAX_HEIGHT = { name: "max_height", selector: { number: { min: 0, max: 5000, step: 10, mode: "box", unit_of_measurement: "px" } } };
+const NETWORK = { name: "network", selector: { device: { filter: { integration: "network_scanner" } } } };
+const HELP = ["max_height", "show_tabs", "show_actions", "max_events", "network"];
+
+const form = (schema) => ({
+  schema,
+  computeLabel: (field) => t(`label_${field.name}`),
+  computeHelper: (field) => (HELP.includes(field.name) ? t(`help_${field.name}`) : undefined),
+});
+
+/* ---------- Registration ---------- */
+
+const CARDS = [
+  ["network-scanner-summary-card", SummaryCard, "summary_card"],
+  ["network-scanner-devices-card", DevicesCard, "devices_card"],
+  ["network-scanner-activity-card", ActivityCard, "activity_card"],
+];
+
+// Which cards to suggest when someone picks one of the integration's entities.
+const SUGGEST = {
+  "network-scanner-summary-card": KINDS,
+  "network-scanner-devices-card": ["devices", "inactive_devices"],
+  "network-scanner-activity-card": ["last_activity"],
+};
+
+window.customCards = window.customCards || [];
+for (const [type, card, key] of CARDS) {
+  // After an update an open page can load a second version; the first one stays.
+  if (customElements.get(type)) continue;
+  customElements.define(type, card);
+  window.customCards.push({
+    type,
+    // Read when the card picker opens: the language isn't known yet when this loads.
+    get name() { useLanguage(); return t(key); },
+    get description() { useLanguage(); return t(`${key}_about`); },
+    preview: true, documentationURL: DOCS,
+    getEntitySuggestion: (hass, entityId) => {
+      const entity = hass.entities?.[entityId];
+      return entity?.platform === "network_scanner" && SUGGEST[type].includes(entity.translation_key)
+        ? { config: { type: `custom:${type}`, ...card.getStubConfig() } }
+        : null;
+    },
+  });
+}
