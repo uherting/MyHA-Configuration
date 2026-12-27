@@ -24,41 +24,60 @@ cards:
         square: false
         columns: 1
         cards:
+          # # ========================================
+          # # L2 Lounge
+          # # ========================================
+          # - type: thermostat
+          #   entity: climate.zb_trv_lounge_l2
+          #   features:
+          #     - type: climate-hvac-modes
+          #       hvac_modes:
+          #         - heat
+          #         - auto
+          #         - "off"
+
+          # # ========================================
+          # # L2 Kitchen
+          # # ========================================
+          # - type: thermostat
+          #   entity: climate.zb_trv_kitchen_l2
+          #   features:
+          #     - type: climate-hvac-modes
+          #       hvac_modes:
+          #         - heat
+          #         - auto
+          #         - "off"
+
+          # # ========================================
+          # # L2 Bedroom
+          # # ========================================
+          # - type: thermostat
+          #   entity: climate.zb_trv_bedroom_l2
+          #   features:
+          #     - type: climate-hvac-modes
+          #       hvac_modes:
+          #         - heat
+          #         - auto
+          #         - "off"
+
           # ========================================
           # L2 Lounge
           # ========================================
-          - type: thermostat
+          - type: custom:versatile-thermostat-ui-card
             entity: climate.zb_trv_lounge_l2
-            features:
-              - type: climate-hvac-modes
-                hvac_modes:
-                  - heat
-                  - auto
-                  - "off"
-
+            theme: vtherm
           # ========================================
           # L2 Kitchen
           # ========================================
-          - type: thermostat
+          - type: custom:versatile-thermostat-ui-card
             entity: climate.zb_trv_kitchen_l2
-            features:
-              - type: climate-hvac-modes
-                hvac_modes:
-                  - heat
-                  - auto
-                  - "off"
-
+            theme: vtherm
           # ========================================
           # L2 Bedroom
           # ========================================
-          - type: thermostat
+          - type: custom:versatile-thermostat-ui-card
             entity: climate.zb_trv_bedroom_l2
-            features:
-              - type: climate-hvac-modes
-                hvac_modes:
-                  - heat
-                  - auto
-                  - "off"
+            theme: vtherm
 
       # ==============================================================================
       # scheduler card (doesn't work as of 20251025)
