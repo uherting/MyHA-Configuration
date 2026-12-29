@@ -34,16 +34,54 @@ def _scope(plan: dict[str, Any]) -> set[str]:
     """Objects the plan touched: only findings about these can be a consequence of it."""
     scope: set[str] = set()
     for action in plan.get("actions", []):
+        entities = action.get("entities")  # a device names their IDs, a reload only their number
         scope.update(
             i
             for i in (
                 action.get("object_id"),
                 action.get("target"),
-                *(action.get("entities") or []),
+                *(entities if isinstance(entities, list) else []),
             )
             if isinstance(i, str)
         )
     return scope
+
+
+def _reloaded(plan: dict[str, Any], snapshot: dict[str, Any]) -> dict[str, list[str]]:
+    """The entities of each integration the plan loaded anew: they show whether it still works."""
+    entries = {
+        a["object_id"]
+        for a in plan.get("actions", [])
+        if a.get("kind") == "reload_integration" and (a.get("result") or {}).get("state") == "done"
+    }
+    members: dict[str, list[str]] = {entry: [] for entry in entries}
+    for obj in snapshot["objects"] if entries else ():
+        if obj["object_type"] == "entity" and obj.get("config_entry_id") in entries:
+            members[obj["config_entry_id"]].append(obj["object_id"])
+    return members
+
+
+def _switched_off(plan: dict[str, Any]) -> set[str]:
+    """Entities the plan disabled and nobody undid.
+
+    A disabled entity is never unavailable, so such a finding means that someone enabled it again:
+    the old problem is back by their choice, it is no consequence of the plan.
+    """
+    off: set[str] = set()
+    for action in plan.get("actions", []):
+        result = action.get("result") or {}
+        if result.get("state") != "done":
+            continue
+        kind = action.get("kind")
+        if (
+            kind == "disable_entity"
+            or (kind == "set_entity_state" and action.get("target") == "disable")
+            or result.get("disabled_old")
+        ):
+            off.add(action["object_id"])
+        elif kind == "disable_device":
+            off.update(action.get("entities") or [])
+    return off
 
 
 def _watched_runs(
@@ -89,6 +127,7 @@ def start(
             "findings": sorted(findings),
             "recurring": sorted(recurring),
             "scope": sorted(_scope(plan)),
+            "reloaded": _reloaded(plan, snapshot),
             "runs": _watched_runs(plan, snapshot, now, errors_since),
         },
         "baseline_counts": {
@@ -105,24 +144,36 @@ def after_undo(plan: dict[str, Any]) -> None:
     What was put back leaves the scope, so its return is not taken for a consequence of the plan.
     """
     followup = plan.get("followup")
-    if not followup or followup["state"] != "watching":
+    if not followup or followup["state"] not in ("watching", "regression"):
         return
     left = [a for a in plan.get("actions", []) if (a.get("result") or {}).get("state") == "done"]
     if not left:
         stop(plan)
         return
+    if followup["state"] != "watching":
+        return
     baseline = followup["baseline"]
     baseline["scope"] = sorted(_scope({"actions": left}))
     standing = {a["object_id"] for a in left}
-    baseline["runs"] = {k: v for k, v in (baseline.get("runs") or {}).items() if k in standing}
+    for part in ("reloaded", "runs"):
+        baseline[part] = {k: v for k, v in (baseline.get(part) or {}).items() if k in standing}
 
 
 def stop(plan: dict[str, Any]) -> None:
-    """A plan that was undone is not watched any more."""
+    """A plan that was undone is not watched any more, and what it had reported is settled."""
     followup = plan.get("followup")
-    if followup and followup["state"] == "watching":
+    if followup and followup["state"] in ("watching", "regression"):
         followup["state"] = "stopped"
         followup.pop("baseline", None)
+
+
+def acknowledge(plan: dict[str, Any], now: datetime, user_id: str | None) -> bool:
+    """Someone looked at the regression and is done with it; False if the plan reports none."""
+    followup = plan.get("followup")
+    if not followup or followup["state"] != "regression":
+        return False
+    followup.update(state="acknowledged", acknowledged_at=now.isoformat(), acknowledged_by=user_id)
+    return True
 
 
 def check(
@@ -136,15 +187,22 @@ def check(
     findings, recurring = _current(snapshot)
     for plan in plans:
         followup = plan.get("followup")
+        if followup and followup["state"] == "regression" and plan.get("status") == "undone":
+            stop(plan)  # undone by a version that left the regression standing
+            changed = True
+            continue
         if not followup or followup["state"] != "watching":
             continue
         baseline = followup["baseline"]
         known = set(baseline["findings"])
         scope = set(baseline.get("scope", []))  # empty: nothing to narrow down by
+        scope.update(*(baseline.get("reloaded") or {}).values())
+        switched_off = _switched_off(plan)
         new = [
             {"key": key, "object_id": f["object_id"], "classification": f["classification"]}
             for key, f in sorted(findings.items())
             if key not in known
+            and not (f["classification"] == "unavailable" and f["object_id"] in switched_off)
             and (not scope or {f["object_id"], f.get("affected_object")} & scope)
         ]
         new += [

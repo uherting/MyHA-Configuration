@@ -10,10 +10,11 @@ the cause and is reported on its own.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from typing import Any
 
 SERVICE_SHAPE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
+CALLS = "CALLS"  # the relation of a script to what calls it as an action
 SERVICE_KEYS = ("action", "service", "perform_action")  # the last one: dashboard cards
 # content, not calls
 SKIPPED_KEYS = ("data", "data_template", "service_data", "variables", "target")
@@ -89,6 +90,22 @@ def dashboard_calls(config: Any) -> set[str]:
     return {action for action, _, _ in dashboard_call_places(config)}
 
 
+def _all_calls(
+    items: Iterable[dict[str, Any]], dashboards: Mapping[str, Any], helpers: Mapping[str, Any]
+) -> Iterator[tuple[str, str, str]]:
+    """Every literal call as (source key, action, location)."""
+    for item in items:
+        if item["object_type"] in ("automation", "script"):
+            for service, location in service_calls(item.get("actions")):
+                yield f"{item['object_type']}:{item['object_id']}", service, location
+    for ident, options in helpers.items():
+        for service, location in service_calls(options, ""):
+            yield f"config_entry:{ident}", service, location
+    for ident, config in dashboards.items():
+        for service, location, _ in dashboard_call_places(config):
+            yield f"dashboard:{ident}", service, location
+
+
 def action_callers(
     items: Iterable[dict[str, Any]],
     dashboards: Mapping[str, Any],
@@ -99,18 +116,33 @@ def action_callers(
     Only literal calls count; a template or a blueprint input that merely names an action does not.
     """
     found: dict[str, set[str]] = {}
-    for item in items:
-        if item["object_type"] not in ("automation", "script"):
-            continue
-        for service, _ in service_calls(item.get("actions")):
-            found.setdefault(service, set()).add(f"{item['object_type']}:{item['object_id']}")
-    for ident, options in (helpers or {}).items():
-        for service, _ in service_calls(options, ""):
-            found.setdefault(service, set()).add(f"config_entry:{ident}")
-    for ident, config in dashboards.items():
-        for service in dashboard_calls(config):
-            found.setdefault(service, set()).add(f"dashboard:{ident}")
+    for source, service, _ in _all_calls(items, dashboards, helpers or {}):
+        found.setdefault(service, set()).add(source)
     return {action: sorted(keys) for action, keys in sorted(found.items())}
+
+
+def script_call_edges(
+    items: Iterable[dict[str, Any]],
+    dashboards: Mapping[str, Any],
+    helpers: Mapping[str, Any],
+    scripts: Mapping[str, str],
+) -> list[dict[str, str]]:
+    """A connection for each literal ``script.x`` call; ``scripts`` maps the action to its entity.
+
+    The relation is one of its own: the call names the key of the script, which stays when its
+    entity gets a new ID, so it is a use but never a reference to rewrite.
+    """
+    return [
+        {
+            "source": source,
+            "target": f"entity:{scripts[service]}",
+            "relation": CALLS,
+            "confidence": "certain",
+            "location": location,
+        }
+        for source, service, location in _all_calls(items, dashboards, helpers)
+        if service in scripts
+    ]
 
 
 def _in_outage(domain: str, name: str, unloaded_domains: Collection[str]) -> bool:

@@ -8,12 +8,13 @@ from typing import Any, cast
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 
-from . import counter_repair, entity_space
+from . import counter_repair, counter_usage, entity_about, entity_space
 from .const import DOMAIN
 from .db_health import database_first, db_health, recorder_retention, start_check
 from .entity_recorder import entity_recorder
+from .finding_chart import async_finding_chart
 from .inventory import InventoryScanner
 from .maintenance import recorder_costs
 from .meter import recorder_ready
@@ -29,8 +30,36 @@ from .ws_common import (
     STATISTICS_LAST_IDS,
     _versioned,
     finite_float,
+    panel_session_only,
     with_scanner,
 )
+
+FINDING_CHART_TIMEOUT = 20  # seconds; it reads a few entities only
+PERIOD = {vol.Required("from"): finite_float, vol.Required("to"): finite_float}
+USAGE_LATEST = 4102444800  # 1 January 2100; a time after that is a mistake
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/finding_chart", vol.Required("finding_key"): str}
+)
+@websocket_api.async_response
+@with_scanner
+async def websocket_finding_chart(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    scanner: InventoryScanner,
+) -> None:
+    """The outages, runs or battery of one finding. Read-only."""
+    try:
+        async with asyncio.timeout(FINDING_CHART_TIMEOUT):
+            snapshot = await scanner.async_get_snapshot()
+            result = await async_finding_chart(hass, scanner, snapshot, msg["finding_key"])
+    except Exception as err:
+        connection.send_error(msg["id"], "finding_chart_failed", f"{type(err).__name__}: {err}")
+        return
+    connection.send_result(msg["id"], _versioned(result))
 
 
 @websocket_api.require_admin
@@ -48,7 +77,13 @@ async def websocket_recorder_costs(
     """Rank the entities that fill the recorder database. Read-only."""
     try:
         snapshot = await scanner.async_get_snapshot()
-        result = await recorder_costs(hass, snapshot, refresh=msg["refresh"], store=scanner.replies)
+        async with asyncio.timeout(RELIABILITY_TIMEOUT):
+            result = await recorder_costs(
+                hass, snapshot, refresh=msg["refresh"], store=scanner.replies
+            )
+    except TimeoutError:  # the query itself runs on and leaves its rows in the cache
+        connection.send_error(msg["id"], "recorder_timeout", "The database query takes too long")
+        return
     except Exception as err:
         connection.send_error(msg["id"], "recorder_failed", f"{type(err).__name__}: {err}")
         return
@@ -85,6 +120,7 @@ async def websocket_reliability(
                 compare=msg["compare"],
                 store=scanner.replies,
                 cached_only=msg["cached_only"],
+                starts=scanner.starts.starts,
             )
     except Exception as err:
         connection.send_error(msg["id"], "reliability_failed", f"{type(err).__name__}: {err}")
@@ -262,6 +298,11 @@ async def websocket_entity_space(
         elif msg["start"]:
             await entity_space.start(hass, scanner.replies)
         result = entity_space.status(hass, scanner.replies)
+        if result["available"] and result["result"]:
+            from homeassistant.components.recorder import get_instance
+
+            recorded = getattr(get_instance(hass), "entity_filter", None)
+            result = entity_space.with_usage(result, await scanner.async_get_snapshot(), recorded)
     except Exception as err:
         connection.send_error(msg["id"], "entity_space_failed", f"{type(err).__name__}: {err}")
         return
@@ -292,32 +333,56 @@ async def websocket_entity_attributes(
 @websocket_api.require_admin
 @websocket_api.websocket_command(
     {
-        vol.Required("type"): f"{DOMAIN}/range_series",
+        vol.Required("type"): f"{DOMAIN}/sensor_usage",
         vol.Required("statistic_id"): str,
-        vol.Required("from"): finite_float,
-        vol.Required("to"): finite_float,
+        vol.Required("level"): vol.In((*counter_usage.LEVELS, "span")),
+        vol.Required("at"): vol.All(finite_float, vol.Range(min=0, max=USAGE_LATEST)),
+        vol.Optional("mode", default="hold"): vol.In(counter_repair.RANGE_MODES),
+        vol.Optional("until"): vol.All(finite_float, vol.Range(min=0, max=USAGE_LATEST)),
+        vol.Exclusive("range", "repair"): {**PERIOD, vol.Optional("fixed"): finite_float},
+        vol.Exclusive("several", "repair"): vol.All(
+            [PERIOD], vol.Length(max=counter_repair.EFFECT_FINDINGS)
+        ),
+        vol.Optional("whole", default=False): bool,
+        vol.Optional("near"): PERIOD,
+        vol.Optional("facts", default=False): bool,
     }
 )
 @websocket_api.async_response
-async def websocket_range_series(
+async def websocket_sensor_usage(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """The readings of one counter or measurement in a window, for picking a range. Read-only."""
-    start, end = msg["from"], msg["to"]
+    """Consumption (or lowest and highest value) per month, day or hour, and what a repair makes of it.
+
+    With the points of the line, the hours around a finding and, if asked for, what is usual.
+
+    Read-only: the repair itself still runs through a plan.
+    """
     if not recorder_ready(hass):
-        connection.send_result(msg["id"], _versioned({"error": "no_recorder", "points": []}))
-        return
-    if not start < end <= start + counter_repair.SERIES_MAX_DAYS * 86400:
-        connection.send_error(msg["id"], "invalid_format", "invalid window")
+        connection.send_result(msg["id"], _versioned({"error": "no_recorder", "slots": []}))
         return
     try:
         async with asyncio.timeout(RELIABILITY_TIMEOUT):
-            found = await counter_repair.series(hass, msg["statistic_id"], start, end)
+            found = await counter_repair.usage(
+                hass,
+                msg["statistic_id"],
+                msg["level"],
+                msg["at"],
+                msg["mode"],
+                msg.get("range"),
+                msg["whole"],
+                until=msg.get("until"),
+                several=msg.get("several"),
+                near=msg.get("near"),
+                facts=msg["facts"],
+            )
     except Exception as err:
-        connection.send_error(msg["id"], "range_series_failed", f"{type(err).__name__}: {err}")
+        connection.send_error(msg["id"], "sensor_usage_failed", f"{type(err).__name__}: {err}")
         return
+    if msg["facts"]:
+        found["about"] = entity_about.about(hass, msg["statistic_id"])
     connection.send_result(msg["id"], _versioned(found))
 
 
@@ -325,10 +390,7 @@ async def websocket_range_series(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/counter_scan",
-        vol.Optional("statistic_id"): str,
-        vol.Optional("days", default=counter_repair.SCAN_DAYS): vol.All(
-            int, vol.Range(min=1, max=3650)
-        ),
+        vol.Required("statistic_id"): str,
         vol.Optional("refresh", default=False): bool,
     }
 )
@@ -340,22 +402,22 @@ async def websocket_counter_scan(
     msg: dict[str, Any],
     scanner: InventoryScanner,
 ) -> None:
-    """Counters whose readings broke the order and came back (a sensor glitch). Read-only."""
+    """Whether one sensor has wrong values or a sum that jumped, in all it recorded. Read-only."""
     if not recorder_ready(hass) or not counter_repair.schema_ok():
         connection.send_result(
             msg["id"], _versioned({"available": False, "busy": False, "items": [], "checked": 0})
         )
         return
-    wanted = [msg["statistic_id"]] if msg.get("statistic_id") else None
-    days = msg["days"]
-    name = f"counter_scan:{wanted[0] if wanted else '*'}:{days}"
+    wanted = msg["statistic_id"]
     try:
         async with asyncio.timeout(RELIABILITY_TIMEOUT):
             found = await cached_query(
                 hass,
-                name,
+                f"counter_scan:{wanted}",
                 counter_repair.CACHE_SECONDS,
-                lambda: counter_repair.scan_blocking(hass, wanted, days, counter_repair.MAX_SPAN),
+                lambda: counter_repair.scan_blocking(
+                    hass, [wanted], counter_repair.SCAN_DAYS, counter_repair.MAX_SPAN, True
+                ),
                 refresh=msg["refresh"],
             )
     except Exception as err:
@@ -364,19 +426,74 @@ async def websocket_counter_scan(
     if found.busy:
         result: dict[str, Any] = {"available": True, "busy": True, "items": [], "checked": 0}
     else:
-        items = []
-        for item in found.raw["items"]:
-            state = hass.states.get(item["statistic_id"])
-            items.append({**item, "name": (state.name if state else None) or item["statistic_id"]})
+        if not found.cached:
+            # The list is about the last year; what is older shows only on the page of the sensor.
+            recent = [
+                {**i, "findings": [f for f in i["findings"] if not f.get("old")]}
+                for i in found.raw["items"]
+            ]
+            scanner.sensor_watch.take_one(wanted, [i for i in recent if i["findings"]])
+            scanner.sensor_watch.mark_seen(wanted)  # the person has this sensor open
+        name = entity_about.full_name(hass, wanted) or wanted
+        items = [scanner.sensor_watch.without_ignored(item) for item in found.raw["items"]]
         result = {
             "available": True,
             "busy": False,
-            "items": items,
+            "items": [{**item, "name": name} for item in items if item["findings"]],
+            "hidden": sum(item["hidden"] for item in items),
             "checked": found.raw["checked"],
-            "cycles": found.raw.get("cycles", []),
-            "cached": found.cached,
+            "cycles": found.raw["cycles"],
         }
     connection.send_result(msg["id"], _versioned(result))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/sensor_watch"})
+@callback
+@with_scanner
+def websocket_sensor_watch(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    scanner: InventoryScanner,
+) -> None:
+    """The last check of all sensors, a running one, the weekly switch and what is new. Read-only."""
+    connection.send_result(msg["id"], _versioned(scanner.sensor_watch.public()))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/sensor_watch_do",
+        vol.Required("action"): vol.In(("run", "stop", "seen", "on", "off", "ignore", "unignore")),
+        vol.Optional("statistic_id", default=""): str,  # for ignore and unignore
+    }
+)
+@callback
+@with_scanner
+def websocket_sensor_watch_do(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    scanner: InventoryScanner,
+) -> None:
+    """Start or stop a check, note findings as seen or as no error, or flip the weekly switch."""
+    if panel_session_only(hass, connection, msg):
+        return
+    watch, action = scanner.sensor_watch, msg["action"]
+    if action == "run":
+        watch.start()
+    elif action == "stop":
+        watch.stop()
+    elif action == "seen":
+        watch.mark_seen()
+    elif action == "ignore":
+        watch.ignore(msg["statistic_id"])
+    elif action == "unignore":
+        watch.unignore(msg["statistic_id"])
+    else:
+        watch.set_enabled(action == "on")
+    connection.send_result(msg["id"], _versioned(watch.public()))
 
 
 @websocket_api.require_admin
@@ -434,6 +551,7 @@ def auto_purge(hass: HomeAssistant) -> bool | None:
 def async_register(hass: HomeAssistant) -> None:
     """Register the commands of this part."""
     websocket_api.async_register_command(hass, websocket_recorder_costs)
+    websocket_api.async_register_command(hass, websocket_finding_chart)
     websocket_api.async_register_command(hass, websocket_reliability)
     websocket_api.async_register_command(hass, websocket_storms)
     websocket_api.async_register_command(hass, websocket_db_health)
@@ -445,4 +563,6 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_entity_space)
     websocket_api.async_register_command(hass, websocket_entity_attributes)
     websocket_api.async_register_command(hass, websocket_counter_scan)
-    websocket_api.async_register_command(hass, websocket_range_series)
+    websocket_api.async_register_command(hass, websocket_sensor_watch)
+    websocket_api.async_register_command(hass, websocket_sensor_watch_do)
+    websocket_api.async_register_command(hass, websocket_sensor_usage)

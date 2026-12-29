@@ -4,7 +4,7 @@ A device that runs on a battery and goes quiet has, more often than not, run fla
 longer shows the battery then, so the last reading of each battery entity is kept (see
 ``ObservationStore.remember_batteries``): the level of a sensor in percent, and whether a binary sensor
 "battery low" was on or a sensor that reports a word said "low". An outage of the device or of one of its entities gets ``battery_hint`` while the
-lowest level was at or below the threshold of the batteries page (``{level, at}``), or else while a
+lowest level was at or below the threshold of the batteries page (``{level, at, entity_id}``), or else while a
 "battery low" flag was on (``{level: None, low: True, at}``).
 """
 
@@ -77,7 +77,7 @@ def apply_battery_hints(
             if finding["rule_id"].startswith("device.")
             else (entities.get(finding["object_id"]) or {}).get("device_id")
         )
-        levels: list[tuple[float, str]] = []
+        levels: list[tuple[float, str, str]] = []
         flags: list[str] = []
         for entity_id in sensors.get(device or "", []):
             now = reading(entities[entity_id])
@@ -89,10 +89,14 @@ def apply_battery_hints(
                 if value:
                     flags.append(at)
             else:
-                levels.append((value, at))
+                levels.append((value, at, entity_id))
         lowest = min(levels) if levels else None
         if lowest is not None and lowest[0] <= threshold:
-            finding["battery_hint"] = {"level": round(lowest[0]), "at": lowest[1] or None}
+            finding["battery_hint"] = {
+                "level": round(lowest[0]),
+                "at": lowest[1] or None,
+                "entity_id": lowest[2],
+            }
         elif flags:
             finding["battery_hint"] = {"level": None, "low": True, "at": flags[0] or None}
 

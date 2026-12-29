@@ -20,6 +20,7 @@ from typing import Any
 
 from .policy_rules import _entity_ids
 from .runs import RUNS
+from .service_check import CALLS
 
 WINDOW_DAYS = 7
 KEY_PREFIX = "conflict."  # keys of decisions about a conflict, next to those about findings
@@ -318,7 +319,7 @@ def follows(edges: list[dict[str, Any]]) -> dict[str, set[str]]:
     sources: dict[str, set[str]] = {}
     for edge in edges:
         src, dst, relation = str(edge.get("source")), str(edge.get("target")), edge.get("relation")
-        if not dst.startswith("entity:"):
+        if not dst.startswith("entity:") or relation == CALLS:
             continue
         if src.startswith("entity:") and relation == "INCLUDES":
             out.setdefault(dst[7:], set()).add(src[7:])

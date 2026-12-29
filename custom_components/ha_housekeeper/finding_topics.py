@@ -33,6 +33,8 @@ _RULES: Final[dict[str, str]] = {
     "intent.missing_target": BROKEN_REFERENCES,
     "config_entry.missing_attribute": BROKEN_REFERENCES,
     "automation.blocked": FAILING_AUTOMATIONS,
+    "automation.rejected": FAILING_AUTOMATIONS,
+    "script.rejected": FAILING_AUTOMATIONS,
     "automation.goal_missed": FAILING_AUTOMATIONS,
     "automation.option_gone": FAILING_AUTOMATIONS,
     "automation.option_never": FAILING_AUTOMATIONS,
@@ -61,7 +63,12 @@ def topic_of(rule_id: str) -> str:
     return UNNEEDED
 
 
+def topic_for(finding: dict[str, Any]) -> str:
+    """The topic of one finding: what is still needed is down, whatever its rule says (``urgency.py``)."""
+    return DOWN if finding.get("still_needed") else topic_of(finding["rule_id"])
+
+
 def apply_topics(findings: list[dict[str, Any]]) -> None:
     """Set ``topic`` on every finding."""
     for finding in findings:
-        finding["topic"] = topic_of(finding["rule_id"])
+        finding["topic"] = topic_for(finding)

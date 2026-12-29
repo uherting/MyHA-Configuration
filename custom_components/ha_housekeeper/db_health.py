@@ -17,6 +17,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .issues import async_sync_database_issue
@@ -40,6 +41,7 @@ WAL_BYTES = 1024**3
 GROWTH_FACTOR = 2.0
 GROWTH_MIN_BYTES = 100 * 1024**2
 GROWTH_RECENT_DAYS = 7
+SIZE_LIST_DAYS = 15  # the sizes sent to the page: 14 days of growth
 GROWTH_BASE_DAYS = 28
 GAP_WINDOW_DAYS = 30
 GAP_MIN_HOURS = 6  # missing hours in a statistics series before it is named
@@ -48,6 +50,9 @@ DUPLICATE_LIMIT = 5000
 STATE_GAP_MINUTES = 10
 STATE_GAP_WINDOW_DAYS = 7
 RESTART_GRACE = 60  # seconds a gap may reach beyond the downtime and still count as the restart
+PURGE_AT = (4, 12)  # local time the recorder deletes old states at; a missed night is not made up
+PURGE_LATE_DAYS = 2  # nights without a purge before it is named
+PURGE_GROWTH_DAYS = 14  # a longer backlog is no longer what made the database grow this week
 LIST_LIMIT = 5
 MISSING_SERIES_LIMIT = 60  # series with missing hours sent to the panel
 MISSING_GAPS_LIMIT = 8  # gaps shared by all series that are named
@@ -116,6 +121,11 @@ def table_sizes(hass: HomeAssistant, dialect: str) -> list[dict[str, Any]]:
     return sorted(found, key=lambda t: t["bytes"], reverse=True)
 
 
+def _dialect(instance: Any) -> str:
+    name = getattr(instance, "dialect_name", None)
+    return str(getattr(name, "value", None) or name or "")
+
+
 def database_files(hass: HomeAssistant, server: bool = True) -> dict[str, Any]:
     """Blocking: the size of the database and WAL file (SQLite) or the size the server reports.
 
@@ -125,16 +135,12 @@ def database_files(hass: HomeAssistant, server: bool = True) -> dict[str, Any]:
     from homeassistant.components.recorder import get_instance
 
     instance = get_instance(hass)
-    dialect = str(
-        getattr(getattr(instance, "dialect_name", None), "value", None)
-        or getattr(instance, "dialect_name", "")
-        or ""
-    )
+    dialect = _dialect(instance)
     result: dict[str, Any] = {
         "dialect": dialect,
         "db_bytes": None,
         "wal_bytes": None,
-        "corrupt": [],
+        "corrupt": None,
     }
     if dialect in SERVER_SIZE:
         result["db_bytes"] = server_size(hass, dialect) if server else None
@@ -165,8 +171,11 @@ def database_files(hass: HomeAssistant, server: bool = True) -> dict[str, Any]:
     return result
 
 
-def corrupt_copies(path: str) -> list[dict[str, Any]]:
-    """Blocking: the damaged files the recorder set aside (``<database>.corrupt.<date>``), largest first."""
+def corrupt_copies(path: str) -> list[dict[str, Any]] | None:
+    """Blocking: the damaged files the recorder set aside (``<database>.corrupt.<date>``), largest first.
+
+    None when the folder cannot be read: then nobody knows whether there are any.
+    """
     folder, name = os.path.split(path)
     found = []
     try:
@@ -175,7 +184,7 @@ def corrupt_copies(path: str) -> list[dict[str, Any]]:
                 if entry.name.startswith(name + ".corrupt") and entry.is_file():
                     found.append({"name": entry.name, "bytes": entry.stat().st_size})
     except OSError:
-        return []
+        return None
     return sorted(found, key=lambda f: f["bytes"], reverse=True)
 
 
@@ -199,14 +208,13 @@ def integrity_lines(hass: HomeAssistant, limit: int = INTEGRITY_LINES) -> list[s
     return [] if not lines or lines == ["ok"] else lines
 
 
-def integrity_problem(hass: HomeAssistant) -> str | None:
-    """Blocking: the first complaint of the full check, ``None`` when it is fine or not SQLite.
+def integrity_slow(events: Any, limit: float) -> bool:
+    """Whether the last full check needed longer than a plan waits, so waiting again is no use.
 
-    Run before rows are deleted: a damaged index shows up as "database disk image is malformed"
-    in the middle of a purge, long after the cause.
+    After a damaged result a plan always waits: it must not write on without a clean check.
     """
-    lines = integrity_lines(hass, 1)
-    return lines[0] if lines else None
+    found = getattr(events, "integrity", None) or {}
+    return found.get("state") != "damaged" and (found.get("seconds") or 0) > limit
 
 
 def is_corruption_error(err: BaseException) -> bool:
@@ -223,6 +231,19 @@ def integrity_fresh(events: Any, now: datetime) -> bool:
         return now - datetime.fromisoformat(found["at"]) <= timedelta(days=INTEGRITY_FRESH_DAYS)
     except (KeyError, ValueError):
         return False
+
+
+def check_possible(hass: HomeAssistant) -> bool:
+    """Whether the full check says anything here: it is one of SQLite, not of a database server.
+
+    Only a known server counts as impossible: the check guards a plan, so in doubt it runs.
+    """
+    from homeassistant.components.recorder import get_instance
+
+    try:
+        return _dialect(get_instance(hass)) not in SERVER_SIZE
+    except KeyError:
+        return True
 
 
 def check_running(hass: HomeAssistant) -> bool:
@@ -247,6 +268,7 @@ async def _check(hass: HomeAssistant, events: Any) -> None:
     from homeassistant.components.recorder import get_instance
 
     state, lines = "ok", []
+    began = time.monotonic()
     try:
         async with asyncio.timeout(INTEGRITY_TIMEOUT):
             lines = await get_instance(hass).async_add_executor_job(_run_check, hass)
@@ -257,14 +279,14 @@ async def _check(hass: HomeAssistant, events: Any) -> None:
         else:
             state = "failed"
             _LOGGER.warning("The database check did not finish", exc_info=True)
-    events.record_integrity(datetime.now(UTC), state, lines)
+    events.record_integrity(datetime.now(UTC), state, lines, time.monotonic() - began)
     async_sync_database_issue(hass, events.integrity)
     hass.data.get(DOMAIN, {}).pop("integrity_task", None)
 
 
 def start_check(hass: HomeAssistant, events: Any) -> bool:
     """Start the full check in the background; False when none can run or one already does."""
-    if not recorder_ready(hass) or check_running(hass):
+    if not recorder_ready(hass) or not check_possible(hass) or check_running(hass):
         return False
     hass.data.setdefault(DOMAIN, {})["integrity_task"] = hass.async_create_background_task(
         _check(hass, events), "ha_housekeeper_integrity_check"
@@ -276,6 +298,9 @@ def with_integrity(hass: HomeAssistant, reply: Any, events: Any) -> Any:
     """The state of the full check on every reply, also a kept one; a damaged result is a finding."""
     if not reply.get("available") or reply.get("busy"):
         return reply
+    if reply.get("dialect") in SERVER_SIZE:
+        # Never checked, whatever an earlier version or an earlier database left behind.
+        return {**reply, "integrity": {"running": False, "state": None}}
     found = getattr(events, "integrity", None)
     running = check_running(hass)
     out = {
@@ -330,7 +355,15 @@ def query_db(hass: HomeAssistant, now: float) -> dict[str, Any]:
 
     started = time.monotonic()
     result: dict[str, Any] = {"now": now, **database_files(hass)}
+    retention = recorder_retention(hass)
+    keep = retention["keep_days"] if retention["auto_purge"] else None
     with session_scope(hass=hass, read_only=True) as session:
+        oldest = session.execute(select(func.min(States.last_updated_ts))).scalar()
+        result["oldest_state"] = float(oldest) if oldest is not None else None
+        if keep and oldest is not None and oldest < now - (keep + PURGE_LATE_DAYS) * DAY:
+            result["overdue_rows"] = session.execute(
+                select(func.count()).where(States.last_updated_ts < now - keep * DAY)
+            ).scalar()
         names = {
             metadata_id: (statistic_id, source)
             for metadata_id, statistic_id, source in session.execute(
@@ -428,6 +461,7 @@ def growth(sizes: dict[str, int], today: date) -> dict[str, Any]:
         # The size over the weeks before, per recent period, by the days that really lie between.
         base = (week_ago[1] - base_start[1]) / ((base_start[0] - week_ago[0]) / span)
         result["base_bytes"] = round(base)
+        result["base_per_day"] = round(base / span)
     return result
 
 
@@ -507,6 +541,68 @@ def down_periods(events: list[dict[str, Any]]) -> list[tuple[float, float]]:
     return periods
 
 
+def purge_nights(now: float, count: int = PURGE_LATE_DAYS) -> list[float]:
+    """The last times the recorder was due to delete old states, oldest first."""
+    local = dt_util.as_local(dt_util.utc_from_timestamp(now))
+    due = local.replace(hour=PURGE_AT[0], minute=PURGE_AT[1], second=0, microsecond=0)
+    if due > local:
+        due -= timedelta(days=1)
+    return [(due - timedelta(days=n)).timestamp() for n in reversed(range(count))]
+
+
+def purge_known(raw: dict[str, Any]) -> bool:
+    """Whether the recorder deletes by itself and it can be told how far it got."""
+    return bool(raw.get("auto_purge") and raw.get("keep_days") and raw.get("oldest_state"))
+
+
+def purge_overdue(raw: dict[str, Any]) -> bool:
+    """One night deletes the whole backlog: states two days over mean two nights without a purge."""
+    return purge_known(raw) and raw["oldest_state"] < (
+        raw["now"] - (raw["keep_days"] + PURGE_LATE_DAYS) * DAY
+    )
+
+
+def purge_waits(raw: dict[str, Any], down: list[tuple[float, float]]) -> bool:
+    """Whether old states are there, but the recorder has not had its nights to delete them.
+
+    After a change of its settings, or when Home Assistant is back from one long absence. Off in each
+    night on its own is something else: that does not end by itself.
+    """
+    if not purge_overdue(raw):
+        return False
+    known_since, nights = raw.get("retention_since"), raw.get("purge_nights") or []
+    if known_since is None or known_since > raw["now"] - PURGE_LATE_DAYS * DAY:
+        return True
+    return bool(nights) and any(start <= nights[0] and nights[-1] <= end for start, end in down)
+
+
+def purge_stuck(
+    raw: dict[str, Any], down: list[tuple[float, float]], disk_low: bool
+) -> dict[str, Any] | None:
+    """States older than the recorder keeps them, and the likely reason."""
+    if not purge_overdue(raw) or purge_waits(raw, down):
+        return None
+    keep, oldest = raw["keep_days"], raw["oldest_state"]
+    nights = raw.get("purge_nights") or []
+    if nights and all(any(start <= at <= end for start, end in down) for at in nights):
+        cause = "offline"
+    elif raw.get("integrity") == "damaged":
+        cause = "damaged"
+    elif disk_low:
+        cause = "disk"
+    else:
+        cause = "unknown"
+    return {
+        "kind": "purge_stuck",
+        "level": "problem",
+        "keep_days": keep,
+        "oldest": oldest,
+        "since": max(oldest + keep * DAY, raw.get("purge_due_from") or 0),
+        "rows": raw.get("overdue_rows"),
+        "cause": cause,
+    }
+
+
 def evaluate(
     raw: dict[str, Any],
     names: dict[str, str],
@@ -541,7 +637,15 @@ def evaluate(
         findings.append(
             {"kind": "disk_low", "level": "problem", "free_bytes": free, "total_bytes": total}
         )
-    corrupt = raw.get("corrupt", [])
+    down = down_periods(events)
+    stuck = purge_stuck(raw, down, any(f["kind"] == "disk_low" for f in findings))
+    if stuck:
+        recent = raw["now"] - stuck["since"] <= PURGE_GROWTH_DAYS * DAY
+        for finding in findings:
+            if finding["kind"] == "growth" and recent:
+                finding["purge_since"] = stuck["since"]
+        findings.append(stuck)
+    corrupt = raw.get("corrupt")
     if corrupt:
         findings.append(
             {
@@ -647,6 +751,13 @@ def evaluate(
                 ],
             }
         )
+    looked = {
+        "disk_low": free is not None and bool(total),
+        "wal_large": bool(db) and wal is not None,
+        "corrupt_files": corrupt is not None,
+        "growth": grown.get("base_bytes") is not None and grown["base_bytes"] >= 0,
+        "purge_stuck": purge_known(raw) and not purge_waits(raw, down),
+    }
     order = {"problem": 0, "hint": 1}
     findings.sort(key=lambda f: order[f["level"]])
     return {
@@ -655,7 +766,15 @@ def evaluate(
         "estimated": bool(raw.get("estimated")),
         "db_bytes": db,
         "wal_bytes": wal,
+        "checked": [
+            "duplicates",
+            "missing_hours",
+            "recorder_gap",
+            "statistics_issues",
+            *(kind for kind, done in looked.items() if done),
+        ],
         "growth": grown,
+        "size_days": [{"day": day, "bytes": sizes[day]} for day in sorted(sizes)[-SIZE_LIST_DAYS:]],
         "restart_gaps": sum(1 for g in gaps if g["cause"] == "restart"),
         "findings": findings,
         "took_ms": raw.get("took_ms"),
@@ -771,9 +890,28 @@ async def _db_health(
             datetime.now(UTC).date().isoformat(),
             int(raw["db_bytes"]) + int(raw.get("wal_bytes") or 0),
         )
-    result = evaluate(raw, names, events.sizes, events.events, datetime.now(UTC).date())
+    retention = recorder_retention(hass)
+    if retention["keep_days"]:
+        seen = events.record_retention(
+            retention["keep_days"], bool(retention["auto_purge"]), datetime.now(UTC)
+        )
+        retention["retention_since"] = datetime.fromisoformat(seen["since"]).timestamp()
+        if seen["due_from"]:
+            retention["purge_due_from"] = datetime.fromisoformat(seen["due_from"]).timestamp()
+    # Not into raw itself: the cache keeps it.
+    judged = {
+        **raw,
+        **retention,
+        "purge_nights": purge_nights(raw["now"]),
+        "integrity": (getattr(events, "integrity", None) or {}).get("state")
+        if raw.get("dialect") not in SERVER_SIZE
+        else None,
+    }
+    result = evaluate(judged, names, events.sizes, events.events, datetime.now(UTC).date())
+    # What could not be judged is not fine: its last level stays.
+    unjudged = () if "purge_stuck" in result["checked"] else ("purge_stuck",)
     events.observe_findings(
-        "database", result.get("findings") or [], datetime.now(UTC), keep=("integrity",)
+        "database", result.get("findings") or [], datetime.now(UTC), keep=("integrity", *unjudged)
     )
     dialect = str(raw.get("dialect") or "")
     tables = await cached_query(

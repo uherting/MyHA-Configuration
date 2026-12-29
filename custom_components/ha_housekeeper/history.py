@@ -113,7 +113,7 @@ def health_percent(base: int | None, load: float | None) -> float | None:
     return max(0.0, math.floor(round(1000 * (1 - load / base), 6)) / 10)
 
 
-# The rules whose finding is a cause itself; any other finding with a cause_id is a follow-up.
+# The rules whose finding is a cause itself. A source that fails alone is one too, told by the cause (``_is_head``).
 CAUSE_OWN_RULES = {
     "config_entry.not_loaded",
     "config_entry.reauth",
@@ -122,8 +122,16 @@ CAUSE_OWN_RULES = {
 }
 
 
-def _is_follower(finding: dict[str, Any]) -> bool:
-    return bool(finding.get("cause_id")) and finding.get("rule_id") not in CAUSE_OWN_RULES
+def _is_head(finding: dict[str, Any], cause: dict[str, Any] | None) -> bool:
+    """Whether the finding is the one of its cause itself."""
+    return finding.get("rule_id") in CAUSE_OWN_RULES or bool(
+        cause and cause.get("finding_key") and cause["finding_key"] == finding.get("key")
+    )
+
+
+def _is_follower(finding: dict[str, Any], causes: dict[str, dict[str, Any]]) -> bool:
+    cause_id = finding.get("cause_id")
+    return bool(cause_id) and not _is_head(finding, causes.get(cause_id or ""))
 
 
 def _is_follow_up(finding: dict[str, Any], causes: dict[str, dict[str, Any]]) -> bool:
@@ -134,14 +142,16 @@ def _is_follow_up(finding: dict[str, Any], causes: dict[str, dict[str, Any]]) ->
     cause = causes.get(finding.get("cause_id") or "")
     if not finding.get("cause_id") or (cause and cause.get("virtual")):
         return False
-    return finding.get("rule_id") not in CAUSE_OWN_RULES or bool(cause and cause.get("parent_id"))
+    return not _is_head(finding, cause) or bool(cause and cause.get("parent_id"))
 
 
 def _owner(finding: dict[str, Any], devices: set[str], entity_device: dict[str, str]) -> str:
-    """The object a finding belongs to in the grouped list: an entity with a device belongs to the device."""
+    """The object a finding belongs to in the grouped list: an entity with a device belongs to the device,
+    unless it stands for itself through a source (``through_source``)."""
     kind = str(finding.get("rule_id") or "").split(".")[0]
     object_id = str(finding.get("object_id") or "")
-    device = entity_device.get(object_id) if kind == "entity" else None
+    alone = kind != "entity" or finding.get("through_source")
+    device = None if alone else entity_device.get(object_id)
     return f"device:{device}" if device and device in devices else f"{kind}:{object_id}"
 
 
@@ -151,6 +161,8 @@ def is_aside(finding: dict[str, Any]) -> bool:
         return False
     if finding.get("watching"):
         return True
+    if finding.get("still_needed"):
+        return False
     return finding.get("rule_id") == "entity.not_provided" and finding.get("impact") in (
         "info",
         "low",
@@ -203,6 +215,45 @@ def object_counts(
     return len(affected), lead_object_topics
 
 
+def _entries(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
+    """The points of the list "Open": a chain of outages once, at the finding of its cause.
+
+    The same rule as ``chainHead`` in the panel: a finding with a cause above it that has a finding of its own and
+    is not only watched counts with that cause.
+    """
+    causes = {c.get("id"): c for c in snapshot.get("causes", [])}
+
+    def follows(finding: dict[str, Any]) -> bool:
+        cause = causes.get(finding.get("cause_id") or "")
+        for _ in range(20):
+            if not cause:
+                return False
+            head = cause.get("finding_key")
+            if head and head != finding.get("key") and not cause.get("watching"):
+                return True
+            cause = causes.get(cause.get("parent_id") or "")
+        return False
+
+    return [
+        f
+        for f in snapshot["findings"]
+        if not f.get("ignored") and not f.get("waiting") and not is_aside(f) and not follows(f)
+    ]
+
+
+def _flow(before: dict[str, Any] | None, after: dict[str, Any]) -> dict[str, int] | None:
+    """How many points came and went between two scans; None when the two cannot be compared.
+
+    Another setting or a source that was not read changes the list without anything having happened in the house.
+    """
+    if before is None or "entries" not in before or "entries" not in after:
+        return None
+    if any((before.get(k) or None) != (after.get(k) or None) for k in ("rules", "unchecked")):
+        return None
+    old, new = set(before["entries"]), set(after["entries"])
+    return {"new": len(new - old), "done": len(old - new)}
+
+
 def make_checkpoint(snapshot: dict[str, Any]) -> dict[str, Any]:
     """Reduce a snapshot to what a later comparison needs."""
     objects: dict[str, dict[str, str]] = {}
@@ -229,9 +280,10 @@ def make_checkpoint(snapshot: dict[str, Any]) -> dict[str, Any]:
         )
         reasons[name] = reasons.get(name, 0) + 1
     # Without the follow-ups that hang on a cause: kept for the points stored before the reasons.
+    by_id = {str(c.get("id")): c for c in snapshot.get("causes", [])}
     lead_classes: dict[str, int] = {}
     for finding in open_findings:
-        if not _is_follower(finding):
+        if not _is_follower(finding, by_id):
             name = str(finding.get("classification") or "")
             lead_classes[name] = lead_classes.get(name, 0) + 1
     # The open findings of each topic, with and without the follow-ups, for the sparklines of the topic tiles.
@@ -240,7 +292,7 @@ def make_checkpoint(snapshot: dict[str, Any]) -> dict[str, Any]:
     for finding in open_findings:
         name = str(finding.get("topic") or topic_of(finding["rule_id"]))
         topics[name] = topics.get(name, 0) + 1
-        if not _is_follower(finding):
+        if not _is_follower(finding, by_id):
             lead_topics[name] = lead_topics.get(name, 0) + 1
     # The curves of the tiles count what the tiles count: what is still watched and what an integration no longer
     # provides stands in a place of its own and is not in them.
@@ -249,6 +301,11 @@ def make_checkpoint(snapshot: dict[str, Any]) -> dict[str, Any]:
         [f for f in open_findings if not is_aside(f)],
         [c for c in snapshot.get("causes", []) if not _quiet_cause(c)],
     )
+    entries = _entries(snapshot)
+    entry_topics: dict[str, int] = {}
+    for finding in entries:
+        name = str(finding.get("topic") or topic_of(finding["rule_id"]))
+        entry_topics[name] = entry_topics.get(name, 0) + 1
     health_base, health_load = _health(snapshot)
     return {
         "at": snapshot["meta"]["scanned_at"],
@@ -265,6 +322,9 @@ def make_checkpoint(snapshot: dict[str, Any]) -> dict[str, Any]:
         "lead_topics": lead_topics,
         "affected": affected,
         "lead_object_topics": lead_object_topics,
+        # The points of the list, for what came and went from day to day and the curve of each kind.
+        "entries": sorted(str(f.get("key") or _finding_key(f)) for f in entries),
+        "entry_topics": entry_topics,
         "health_base": health_base,
         "health_load": health_load,
         # The settings that decide whether some findings exist at all.
@@ -562,6 +622,8 @@ class ScanHistory:
                     "lead_topics": cp.get("lead_topics"),
                     "affected": cp.get("affected"),
                     "lead_object_topics": cp.get("lead_object_topics"),
+                    "entry_topics": cp.get("entry_topics"),
+                    "flow": _flow(before, cp),
                     "health": health_percent(cp.get("health_base"), cp.get("health_load")),
                     "rated": cp.get("health_base"),
                     "unavailable": sum(
@@ -571,7 +633,7 @@ class ScanHistory:
                         if status == "unavailable"
                     ),
                 }
-                for cp in checkpoints
+                for before, cp in zip([None, *checkpoints], checkpoints, strict=False)
             ],
         }
 

@@ -16,7 +16,7 @@ from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-CARD_VERSION = "0.8.2"
+CARD_VERSION = "0.8.3"
 CARD_URL_PATH = "/notification_history/notification-history-card.js"
 _REGISTERED = f"{DOMAIN}_frontend_registered"
 

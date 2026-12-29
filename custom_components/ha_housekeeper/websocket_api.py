@@ -17,6 +17,7 @@ from . import (
     card_resources,
     counter_repair,
     exposure_edit,
+    followup,
     rename,
     ws_automations,
     ws_care,
@@ -26,6 +27,7 @@ from . import (
 )
 from . import refactor as refactor_module
 from .activity import KINDS as ACTIVITY_KINDS
+from .activity import PAGE_LIMIT as ACTIVITY_PAGE_LIMIT
 from .audit_report import build_report
 from .automation_delete import preview as preview_automation_delete
 from .backup_cleanup import KEEP_DAYS, KEEP_LAST, MAX_DAYS, MAX_LAST, list_backups
@@ -637,6 +639,8 @@ def websocket_first_cleanup_set(
         vol.Optional("days", default=LATER_DAYS): vol.All(int, vol.Range(min=1, max=3650)),
         vol.Optional("reason", default=""): vol.All(str, vol.Length(max=IGNORE_REASON_LIMIT)),
         vol.Optional("stages", default=[5]): vol.All([vol.In(REST_STAGES)], vol.Length(min=1)),
+        # Only the findings of these rules; without it everything of the stages.
+        vol.Optional("rules"): vol.All([vol.All(str, vol.Length(max=100))], vol.Length(max=200)),
     }
 )
 @callback
@@ -659,12 +663,18 @@ def websocket_first_cleanup_later(
     snapshot = scanner.snapshot or {}
     stages = stage_keys(snapshot)
     keys = [key for stage in sorted(set(msg["stages"])) for key in stages[stage]]
+    if "rules" in msg:
+        rules = set(msg["rules"])
+        named = {f["key"] for f in snapshot.get("findings", []) if f.get("rule_id") in rules}
+        keys = [key for key in keys if key in named]
     # An outage put off takes its follow-ups along, else they would come up on their own.
     chosen, along = set(keys), {}
+    # What follows through a source keeps its own decision.
+    own = {f["key"] for f in snapshot.get("findings", []) if f.get("through_source")}
     by_id = {cause["id"]: cause for cause in snapshot.get("causes", []) if "id" in cause}
     for cause in snapshot.get("causes", []):
         if cause.get("finding_key") in chosen:
-            extra = [k for k in chain_keys(cause, by_id) if k not in chosen]
+            extra = [k for k in chain_keys(cause, by_id) if k not in chosen and k not in own]
             along.update(dict.fromkeys(extra, cause["finding_key"]))
             keys += extra
     keys = keys[:BULK_LIMIT]
@@ -738,7 +748,7 @@ def websocket_first_cleanup_follow(
         vol.Optional("kinds"): [vol.In(ACTIVITY_KINDS)],
         vol.Optional("query", default=""): vol.All(str, vol.Length(max=100)),
         vol.Optional("before"): str,
-        vol.Optional("limit", default=50): vol.All(int, vol.Range(min=1, max=100)),
+        vol.Optional("limit", default=50): vol.All(int, vol.Range(min=1, max=ACTIVITY_PAGE_LIMIT)),
     }
 )
 @websocket_api.async_response
@@ -1758,7 +1768,13 @@ def websocket_plan_status(
         return
     connection.send_result(
         msg["id"],
-        _versioned({"progress": scanner.cleanup.status, "plan": public_plan(plan)}),
+        _versioned(
+            {
+                # ``now``: how long a step runs is counted by one clock, not by that of the browser.
+                "progress": {**scanner.cleanup.status, "now": datetime.now(UTC).isoformat()},
+                "plan": public_plan(plan),
+            }
+        ),
     )
 
 
@@ -1789,6 +1805,38 @@ async def websocket_plan_undo(
         _cleanup_error(connection, msg, err)
         return
     connection.send_result(msg["id"], result)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/plan_followup_done", vol.Required("plan_id"): str}
+)
+@callback
+@with_scanner
+def websocket_plan_followup_done(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    scanner: InventoryScanner,
+) -> None:
+    """Mark the regression of a plan as done: it leaves the overview, the journal keeps it."""
+    if panel_session_only(hass, connection, msg):
+        return
+    plan = scanner.journal.get(msg["plan_id"])
+    if plan is None:
+        connection.send_error(msg["id"], "not_found", "Plan not found")
+        return
+    now = datetime.now(UTC)
+    # Done already (a second tab, or the plan was undone meanwhile): the answer says how it stands.
+    user = connection.user.id if connection.user else None
+    if followup.acknowledge(plan, now, user):
+        scanner.journal.save()
+        scanner.activity.record(
+            "plan", "followup_done", now, key=msg["plan_id"], by=user, source="plan"
+        )
+        if scanner.snapshot is not None:
+            scanner.snapshot["regressions"] = followup.regressions(scanner.journal.plans, now)
+    connection.send_result(msg["id"], {"followup": followup.public(plan.get("followup"))})
 
 
 async def _add_history(hass: HomeAssistant, snapshot: dict[str, Any], plan: dict[str, Any]) -> None:
@@ -2081,6 +2129,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_plan_cancel)
     websocket_api.async_register_command(hass, websocket_plan_status)
     websocket_api.async_register_command(hass, websocket_plan_undo)
+    websocket_api.async_register_command(hass, websocket_plan_followup_done)
     websocket_api.async_register_command(hass, websocket_backup_cleanup)
     websocket_api.async_register_command(hass, websocket_backup_auto_set)
     websocket_api.async_register_command(hass, websocket_events)

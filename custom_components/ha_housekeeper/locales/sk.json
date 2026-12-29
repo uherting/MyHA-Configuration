@@ -18,6 +18,7 @@
   "undo": "Vrátenie",
   "manual": "Treba urobiť ručne",
   "followup": "Nadväzujúce kroky",
+  "acknowledged": "Označené ako vybavené",
   "events": "Priebeh",
   "none": "žiadne",
   "anonymized": "ID a názvy v tejto správe sú nahradené zástupnými znakmi.",
@@ -67,11 +68,14 @@
   "automation.blocked": "automatizácia je zablokovaná",
   "automation.dead_actions": "akcia automatizácie má nefunkčný odkaz",
   "automation.dead_condition": "podmienka automatizácie má nefunkčný odkaz",
+  "automation.missing_service": "automatizácia volá akciu, ktorá neexistuje",
   "automation.never_ok": "automatizácia sa nikdy neskončí úspešne",
+  "automation.rejected": "automatizácia odmietnutá systémom Home Assistant",
   "automation.run_failing": "automatizácia často zlyháva",
   "script.dead_actions": "skript nič nemení: všetky jeho ciele sú mimo prevádzky",
   "script.dead_condition": "podmienka skriptu nemôže byť nikdy splnená",
   "script.never_ok": "skript sa nikdy neskončí úspešne",
+  "script.rejected": "skript odmietnutý systémom Home Assistant",
   "script.run_failing": "skript často zlyháva",
   "broken_reference": "nefunkčný odkaz",
   "stopped": "aplikácia je zastavená",
@@ -102,5 +106,22 @@
    "zabudnuté",
    "odstránené"
   ]
- ]
+ ],
+ "safety_notify.TEXTS": {
+  "title_down": "Výpadok bezpečnostného prvku",
+  "title_broken": "Automatizácia nefunguje",
+  "title_back": "Opäť dostupné",
+  "title_works": "Opäť funguje",
+  "title_test": "Testovacia správa od Housekeeper",
+  "test": "Takto vyzerá správa, keď vypadne niečo dôležité pre bezpečnosť.",
+  "down": "{names}: výpadok.",
+  "down_many": "Výpadok: {names}.",
+  "cause": "{cause}: výpadok. Dotknuté: {names}.",
+  "broken": "{names}: {reason}.",
+  "open": "Stále otvorené: {names}.",
+  "back": "Opäť dostupné: {names}.",
+  "works": "Opäť funguje: {names}.",
+  "more": "{names} a ďalšie ({n})",
+  "link": "Otvoriť v Housekeeper"
+ }
 }

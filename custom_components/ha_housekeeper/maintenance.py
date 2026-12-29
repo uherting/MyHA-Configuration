@@ -17,6 +17,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
+from .const import DOMAIN
 from .entry_name import entry_name
 from .hacs import blocked_repository_ids
 from .meter import recorder_ready
@@ -235,7 +236,10 @@ async def recorder_costs(
         return {"available": False, "entities": [], "statistics": []}
     now = time.time()
     kept = None if refresh else kept_reply(store, "costs", now, COST_CACHE_SECONDS)
-    if kept is not None:
+    # Rows of a query that outlived its caller are newer than an old reply.
+    rows = hass.data.get(DOMAIN, {}).get("query_cache", {}).get("costs")
+    newer = rows is not None and time.monotonic() - rows[0] < COST_CACHE_SECONDS
+    if kept is not None and not (kept["stale"] and newer):
         return kept
     found = await cached_query(
         hass,

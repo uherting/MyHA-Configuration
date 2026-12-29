@@ -18,6 +18,7 @@
   "undo": "撤销",
   "manual": "需手动处理",
   "followup": "后续检查",
+  "acknowledged": "标记为已处理",
   "events": "过程",
   "none": "无",
   "anonymized": "本报告中的 ID 和名称已替换为占位符。",
@@ -67,11 +68,14 @@
   "automation.blocked": "自动化被阻止",
   "automation.dead_actions": "自动化操作含失效引用",
   "automation.dead_condition": "自动化条件含失效引用",
+  "automation.missing_service": "自动化调用了不存在的动作",
   "automation.never_ok": "自动化从未成功结束",
+  "automation.rejected": "自动化被 Home Assistant 拒绝",
   "automation.run_failing": "自动化经常失败",
   "script.dead_actions": "脚本不会改变任何内容：所有目标均已失效",
   "script.dead_condition": "脚本中的某个条件永远无法成立",
   "script.never_ok": "脚本从未成功结束",
+  "script.rejected": "脚本被 Home Assistant 拒绝",
   "script.run_failing": "脚本经常失败",
   "broken_reference": "失效引用",
   "stopped": "应用已停止",
@@ -102,5 +106,22 @@
    "已遗忘",
    "已移除"
   ]
- ]
+ ],
+ "safety_notify.TEXTS": {
+  "title_down": "安全相关设备失效",
+  "title_broken": "自动化无法工作",
+  "title_back": "已恢复",
+  "title_works": "已恢复工作",
+  "title_test": "Housekeeper 测试消息",
+  "test": "当安全相关设备失效时，消息就是这个样子。",
+  "down": "{names} 已失效。",
+  "down_many": "已失效：{names}。",
+  "cause": "{cause} 已失效。受影响：{names}。",
+  "broken": "{names}：{reason}。",
+  "open": "仍未解决：{names}。",
+  "back": "已恢复：{names}。",
+  "works": "已恢复工作：{names}。",
+  "more": "{names} 等另外 {n} 个",
+  "link": "在 Housekeeper 中打开"
+ }
 }

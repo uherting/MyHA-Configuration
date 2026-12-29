@@ -15,6 +15,7 @@ from typing import Any
 from .dashboard_analysis import HELPER_DOMAINS
 from .exposure import SENSITIVE_COVERS, SENSITIVE_DOMAINS
 from .hygiene import low_battery_ids
+from .usage import Targets, _call_nodes, _ids
 
 # A counter has up to three digits; a longer number is one Home Assistant hands out.
 SUFFIX = re.compile(r"_(\d{1,3})$")
@@ -231,26 +232,6 @@ def helper_cycle(
             yield item
 
 
-def _nodes(value: Any) -> Iterable[dict[str, Any]]:
-    """Every dict of nested dicts and lists."""
-    if isinstance(value, dict):
-        yield value
-        for inner in value.values():
-            yield from _nodes(inner)
-    elif isinstance(value, list):
-        for inner in value:
-            yield from _nodes(inner)
-
-
-def _ids(value: Any) -> list[str]:
-    """Entity ids from a string or a list of strings."""
-    if isinstance(value, str):
-        return [part.strip() for part in value.split(",") if part.strip()]
-    if isinstance(value, list):
-        return [part for part in value if isinstance(part, str)]
-    return []
-
-
 STATISTIC_HELPERS = frozenset({"utility_meter", "integration", "derivative"})
 
 
@@ -399,77 +380,10 @@ def automation_literal_ids(automations: list[dict[str, Any]]):
             yield {**item, "also": ids[:3]}
 
 
-def _call_nodes(actions: Any) -> Iterable[tuple[str, dict[str, Any]]]:
-    """Every service call or device action anywhere in the actions, with its block.
-
-    Conditions and waits inside the actions only read, so they are no call.
-    """
-    for node in _nodes(actions):
-        service = node.get("action") or node.get("service")
-        if not isinstance(service, str):
-            if not (node.get("device_id") and node.get("type")) or node.get("condition"):
-                continue
-            if node.get("platform") or node.get("trigger"):
-                continue
-            service = f"device.{node['type']}"
-        yield service, node
-
-
 def _calls(actions: Any) -> Iterable[tuple[str, set[str]]]:
     """Like ``_call_nodes``, with the entities each call names."""
     for service, node in _call_nodes(actions):
         yield service, _entity_ids(node)
-
-
-def _named(node: dict[str, Any], key: str) -> set[str]:
-    """The ids a call names under ``key``: itself, in its target or in its data."""
-    blocks = [node, node.get("target"), node.get("data")]
-    return {i for block in blocks if isinstance(block, dict) for i in _ids(block.get(key))}
-
-
-class _Reach:
-    """The entities by device, area and label, collected once for all calls that turn something off."""
-
-    def __init__(
-        self,
-        entities: dict[str, dict[str, Any]],
-        devices: dict[str, dict[str, Any]],
-        areas: list[dict[str, Any]],
-    ) -> None:
-        self.entities, self.areas = entities, areas
-        self.by: dict[tuple[str, str], set[str]] = {}
-        for entity_id, item in entities.items():
-            device = devices.get(item.get("device_id") or "") or {}
-            places = [("device", item.get("device_id"))]
-            places.append(("area", item.get("area_id") or device.get("area_id")))
-            labels = {*(item.get("labels") or []), *(device.get("labels") or [])}
-            places += [("label", label) for label in labels]
-            for kind, place in places:
-                if place:
-                    self.by.setdefault((kind, place), set()).add(entity_id)
-
-    def of(self, service: str, node: dict[str, Any]) -> set[str]:
-        """The entities a call reaches through a device, an area, a floor, a label or ``all``."""
-        floors, labels = _named(node, "floor_id"), _named(node, "label_id")
-        area_ids = _named(node, "area_id") | {
-            a["object_id"]
-            for a in self.areas
-            if a.get("floor_id") in floors or labels & set(a.get("labels") or [])
-        }
-        found: set[str] = set()
-        if "all" in _named(node, "entity_id"):
-            found.update(self.entities)
-        for kind, places in (
-            ("device", _named(node, "device_id")),
-            ("area", area_ids),
-            ("label", labels),
-        ):
-            for place in places:
-                found |= self.by.get((kind, place), set())
-        domain = service.split(".", 1)[0]
-        if domain in ("homeassistant", "device"):
-            return found
-        return {entity_id for entity_id in found if entity_id.split(".", 1)[0] == domain}
 
 
 def turn_on_only(
@@ -485,7 +399,7 @@ def turn_on_only(
     Turning off counts however the entity is reached: by its id, its device, area, floor or label,
     as a member of a group or in a scene, which may switch it off.
     """
-    reach = _Reach(entities, devices or {}, areas or [])
+    reach = Targets(entities, devices or {}, areas or [])
     on: set[str] = set()
     off: set[str] = set()
     for item in [*_config_automations(automations), *scripts]:

@@ -3,8 +3,8 @@
 After each finished scan Housekeeper looks for a few situations and fires an event on the bus for
 each one that is new: ``ha_housekeeper_critical_finding``, ``ha_housekeeper_backup_overdue``,
 ``ha_housekeeper_quarantine_expired``, ``ha_housekeeper_followup_regression`` and
-``ha_housekeeper_integration_down`` and ``ha_housekeeper_reminder_due``. Nothing leaves Home Assistant and nothing is sent by
-Housekeeper itself. A situation is announced once; it can be announced again after it ended. The
+``ha_housekeeper_integration_down`` and ``ha_housekeeper_reminder_due``. The events stay in Home Assistant; the message
+to a phone is ``safety_notify.py``. A situation is announced once; it can be announced again after it ended. The
 first time, what exists already counts as announced, so switching this on starts quiet.
 The payloads hold ids, counts and ages only, never names or texts.
 """

@@ -1,0 +1,62 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Histórico de notificações",
+        "description": "Guarda as notificações enviadas pelo Home Assistant (telemóveis, tablets, colunas, e-mail…). As notificações anteriores que ainda estão no gravador são importadas uma vez.",
+        "data": {
+          "targets": "Destinos registados",
+          "max_days": "Guardar durante (dias)",
+          "max_count": "Guardar no máximo (notificações)",
+          "deleted_days": "Guardar as notificações eliminadas durante (dias)",
+          "logbook": "Escrever também uma linha no diário",
+          "persistent": "Registar também as notificações persistentes (o sino da barra lateral)",
+          "action_hours": "Os botões podem ser usados a partir do histórico durante (horas)"
+        },
+        "data_description": {
+          "targets": "Deixa vazio para registar todos os destinos de notificação, exceto os que escrevem num registo ou num ficheiro.",
+          "persistent": "As notificações que aparecem no sino da barra lateral, vindas de automatizações ou integrações, a partir de agora. Só os administradores as veem no cartão.",
+          "deleted_days": "Contado a partir da eliminação (✕ no cartão). Vazio: as notificações eliminadas são limpas como as outras. 0: removidas de vez cerca de 10 minutos depois da eliminação (tempo para anular ou restaurar). Até lá, “Mostrar eliminadas” recupera-as.",
+          "action_hours": "Os botões de uma notificação (ações enviadas de volta ao Home Assistant, como a app faria) podem ser usados a partir do cartão durante este tempo depois do envio. 0: nunca. As ligações não são afetadas."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "O Histórico de notificações já está configurado."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Histórico de notificações",
+        "data": {
+          "targets": "Destinos registados",
+          "max_days": "Guardar durante (dias)",
+          "max_count": "Guardar no máximo (notificações)",
+          "deleted_days": "Guardar as notificações eliminadas durante (dias)",
+          "logbook": "Escrever também uma linha no diário",
+          "persistent": "Registar também as notificações persistentes (o sino da barra lateral)",
+          "action_hours": "Os botões podem ser usados a partir do histórico durante (horas)"
+        },
+        "data_description": {
+          "targets": "Deixa vazio para registar todos os destinos de notificação, exceto os que escrevem num registo ou num ficheiro.",
+          "persistent": "As notificações que aparecem no sino da barra lateral, vindas de automatizações ou integrações, a partir de agora. Só os administradores as veem no cartão.",
+          "deleted_days": "Contado a partir da eliminação (✕ no cartão). Vazio: as notificações eliminadas são limpas como as outras. 0: removidas de vez cerca de 10 minutos depois da eliminação (tempo para anular ou restaurar). Até lá, “Mostrar eliminadas” recupera-as.",
+          "action_hours": "Os botões de uma notificação (ações enviadas de volta ao Home Assistant, como a app faria) podem ser usados a partir do cartão durante este tempo depois do envio. 0: nunca. As ligações não são afetadas."
+        }
+      }
+    }
+  },
+  "services": {
+    "clear": {
+      "name": "Limpar o histórico",
+      "description": "Elimina as notificações registadas.",
+      "fields": {
+        "target": {
+          "name": "Destino",
+          "description": "Só este destino (por exemplo notify.mobile_app_my_phone). Deixa vazio para limpar tudo."
+        }
+      }
+    }
+  }
+}

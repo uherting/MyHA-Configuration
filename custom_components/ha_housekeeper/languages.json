@@ -8,5 +8,6 @@
   {"code": "sk", "name": "Slovenčina", "patterns": ["sk"], "quotes": ["„", "“"], "lowerKind": false, "status": "community"},
   {"code": "ru", "name": "Русский", "patterns": ["ru"], "quotes": ["«", "»"], "lowerKind": false, "status": "community"},
   {"code": "zh-Hans", "name": "简体中文", "patterns": ["zh-hans", "zh-cn", "zh-sg"], "quotes": ["“", "”"], "lowerKind": false, "status": "community"},
-  {"code": "el", "name": "Ελληνικά", "patterns": ["el", "el-gr"], "quotes": ["«", "»"], "lowerKind": true, "status": "community"}
+  {"code": "el", "name": "Ελληνικά", "patterns": ["el", "el-gr"], "quotes": ["«", "»"], "lowerKind": true, "status": "community"},
+  {"code": "nl", "name": "Nederlands", "patterns": ["nl", "nl-nl", "nl-be"], "quotes": ["“", "”"], "lowerKind": true, "status": "community"}
 ]

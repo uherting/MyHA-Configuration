@@ -57,10 +57,12 @@ RUN_FAULTS = frozenset(
         "automation.dead_actions",
         "automation.dead_condition",
         "automation.never_ok",
+        "automation.rejected",
         "automation.run_failing",
         "script.dead_actions",
         "script.dead_condition",
         "script.never_ok",
+        "script.rejected",
         "script.run_failing",
     }
 )
@@ -81,11 +83,14 @@ REASONS_DE = {
     "automation.blocked": "Automation blockiert",
     "automation.dead_actions": "Automationsaktion mit defektem Verweis",
     "automation.dead_condition": "Automationsbedingung mit defektem Verweis",
+    "automation.missing_service": "Automation ruft eine Aktion auf, die es nicht gibt",
     "automation.never_ok": "Automation endet nie erfolgreich",
+    "automation.rejected": "Automation von Home Assistant abgelehnt",
     "automation.run_failing": "Automation schlägt häufig fehl",
     "script.dead_actions": "Skript ändert nichts: alle Ziele ausgefallen",
     "script.dead_condition": "Skriptbedingung kann nie wahr werden",
     "script.never_ok": "Skript endet nie erfolgreich",
+    "script.rejected": "Skript von Home Assistant abgelehnt",
     "script.run_failing": "Skript schlägt häufig fehl",
     "broken_reference": "Defekter Verweis",
     "stopped": "App gestoppt",
@@ -107,11 +112,14 @@ REASONS_EN = {
     "automation.blocked": "automation blocked",
     "automation.dead_actions": "automation action has a broken reference",
     "automation.dead_condition": "automation condition has a broken reference",
+    "automation.missing_service": "automation calls an action that does not exist",
     "automation.never_ok": "automation never ends well",
+    "automation.rejected": "automation rejected by Home Assistant",
     "automation.run_failing": "automation fails often",
     "script.dead_actions": "script changes nothing: all its targets are dead",
     "script.dead_condition": "a script condition can never be true",
     "script.never_ok": "script never ends well",
+    "script.rejected": "script rejected by Home Assistant",
     "script.run_failing": "script fails often",
     "broken_reference": "broken reference",
     "stopped": "app stopped",
@@ -522,6 +530,9 @@ class MonitorStore:
                         if value.get("state") in {STATE_OK, STATE_PROBLEM, STATE_UNVERIFIED}
                         else STATE_UNVERIFIED,
                         "open_incident": value.get("open_incident") is True,
+                        "problem_since": value.get("problem_since")
+                        if _time(value.get("problem_since"))
+                        else self.problem_since(item["id"]),
                         "notified": value.get("notified") is True,
                         "unknown_notified": value.get("unknown_notified") is True,
                         "unknown_count": max(0, min(2, value.get("unknown_count", 0)))
@@ -658,6 +669,22 @@ class MonitorStore:
             if state in ("problem", "flapping")
         ]
         return max(ends).isoformat() if ends else None
+
+    def problem_since(self, item_id: str, now: datetime | None = None) -> str | None:
+        """When the fault that is there now began; one that could not be checked in between is the same fault."""
+        runtime = self.runtime.get(item_id, {})
+        if runtime.get("open_incident") and (kept := runtime.get("problem_since")):
+            return str(kept)
+        # A state logged at this very moment is a stretch too, so look a moment later.
+        later = (now or datetime.now(UTC)) + timedelta(microseconds=1)
+        since, follows = None, later
+        for begin, end, state in reversed(_segments(self.history.get(item_id, []), later)):
+            if end != follows or state not in ("problem", "unverified"):
+                break
+            if state == "problem":
+                since = begin
+            follows = begin
+        return since.isoformat() if since else None
 
     def history_of(self, item_id: str) -> list[dict[str, Any]]:
         """The entries of one function, newest first."""
@@ -940,6 +967,7 @@ class MonitorStore:
                         primed=True,
                         state=state,
                         open_incident=state == STATE_PROBLEM,
+                        problem_since=now.isoformat() if state == STATE_PROBLEM else None,
                         notified=False,
                         unknown_notified=False,
                         unknown_count=1 if state == STATE_UNVERIFIED and new_scan else 0,
@@ -959,6 +987,7 @@ class MonitorStore:
                 changed = True
                 if state == STATE_PROBLEM and not runtime.get("open_incident"):
                     runtime["open_incident"] = True
+                    runtime["problem_since"] = now.isoformat()
                     runtime["last_problem_reason"] = result["reason"]
                     runtime["last_problem_key"] = result["reason_key"]
                     runtime["unknown_notified"] = False
@@ -981,6 +1010,7 @@ class MonitorStore:
                     runtime.update(open_incident=False, notified=False, unknown_notified=False)
                     runtime["last_problem_reason"] = None
                     runtime["last_problem_key"] = None
+                    runtime["problem_since"] = None
                 elif (
                     state == STATE_UNVERIFIED
                     and runtime.get("open_incident")
@@ -1056,6 +1086,7 @@ class MonitorStore:
             changed = self._prune(item["id"], now) or changed
         for result in results:
             result["last_problem_at"] = self.last_problem_at(result["id"], now)
+            result["problem_since"] = self.problem_since(result["id"], now)
         self.results = results
         if changed:
             self._save()

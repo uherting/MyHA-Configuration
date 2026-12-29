@@ -12,7 +12,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
-from .access import access_report, entry_reports
+from .access import access_automations, access_report, entry_reports
 from .access_state import REASON_LIMIT
 from .archived import mark as mark_archived
 from .card_resources import is_editable, mark, used_card_types
@@ -27,6 +27,7 @@ from .ws_common import _versioned, with_scanner
 SYSTEM_TIMEOUT = 90  # seconds; the Supervisor's disk walk and the size of www can take a while
 LIGHT_TIMEOUT = 20  # the Supervisor's host info and a short CPU sample
 ACCESS_TIMEOUT = 45  # the Supervisor answers for every app
+DB_SIZE_DAYS = 30  # daily sizes behind the chart of the overview
 
 
 @websocket_api.require_admin
@@ -70,10 +71,12 @@ async def websocket_system_light(
     msg: dict[str, Any],
     scanner: InventoryScanner,
 ) -> None:
-    """Disk, memory and CPU for the overview, without the slow folder walk. Read-only."""
+    """Disk, memory and CPU with their history and the daily database sizes for the overview. Read-only."""
     try:
         async with asyncio.timeout(LIGHT_TIMEOUT):
             result = await system_light(hass)
+        result["history"] = scanner.load.series()
+        result["db_sizes"] = sorted(scanner.events.sizes.items())[-DB_SIZE_DAYS:]
     except Exception as err:
         connection.send_error(msg["id"], "system_failed", f"{type(err).__name__}: {err}")
         return
@@ -108,18 +111,13 @@ async def websocket_access(
     try:
         async with asyncio.timeout(ACCESS_TIMEOUT):
             result = await access_report(
-                hass,
-                scanner.ignored,
-                [
-                    {**item, **(scanner.get_details("automation", item["object_id"]) or {})}
-                    for item in (scanner.snapshot or {}).get("objects", [])
-                    if item["object_type"] == "automation"
-                ],
+                hass, scanner.ignored, access_automations(scanner, scanner.snapshot)
             )
     except Exception as err:
         connection.send_error(msg["id"], "access_failed", f"{type(err).__name__}: {err}")
         return
     scanner.access_state.annotate(result.get("entries", []), datetime.now(UTC))
+    scanner.access_state.annotate_apps(result.get("apps", []), datetime.now(UTC))
     connection.send_result(msg["id"], _versioned(result))
 
 
@@ -130,6 +128,7 @@ async def websocket_access(
         vol.Required("entry_id"): str,
         vol.Required("known"): bool,
         vol.Optional("reason", default=""): vol.All(str, vol.Length(max=REASON_LIMIT)),
+        vol.Optional("kind", default="entry"): vol.In(("entry", "app")),
     }
 )
 @callback
@@ -140,9 +139,9 @@ def websocket_access_known(
     msg: dict[str, Any],
     scanner: InventoryScanner,
 ) -> None:
-    """Say that the access of an integration is meant to be so, or take that back. Housekeeper's own data only."""
+    """Say that the access of an integration or an app (``kind``, by its slug) is meant to be so, or take that back. Housekeeper's own data only."""
     if not scanner.access_state.set_known(
-        msg["entry_id"], msg["known"], msg["reason"], datetime.now(UTC)
+        msg["entry_id"], msg["known"], msg["reason"], datetime.now(UTC), msg["kind"]
     ):
         connection.send_error(msg["id"], "not_found", "Unknown integration entry")
         return

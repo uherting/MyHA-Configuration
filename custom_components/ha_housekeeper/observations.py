@@ -24,6 +24,7 @@ GROUP_PREFIXES = (
 BATTERY_KEY = (
     "battery:"  # per battery entity: its last level in percent or "low" flag, kept while it is gone
 )
+DOWN = ("unknown", "unavailable")  # the classifications without a value
 START_BACK_KEPT = 3  # how many returns after a restart are remembered per object
 ATTRS_KEY = (
     "attrs:"  # per entity a template helper reads an attribute of: the names it has shown so far
@@ -33,6 +34,23 @@ ENTRY_REFS_KEY = (
 )
 PERSON_REFS_KEY = "person_refs:"  # the same per person: its device trackers
 PERSON_GONE_KEY = "person_gone:"  # per person and tracker: since when the tracker is missing
+
+
+def _follow_outage(item: dict[str, Any], previous: dict[str, Any] | None) -> None:
+    """Keep the age of an outage that began as "unavailable" while it turns into "unknown" and back.
+
+    Only for an object that had a value: without one "unknown" is mostly its normal state. The time
+    as "unknown" before the outage does not count. Older stores have no mark: there "unavailable"
+    counts as begun.
+    """
+    if (
+        previous is not None
+        and item.get("had_value")  # only set while the classification is in DOWN
+        and previous.get("classification") in DOWN
+        and (previous.get("outage") or previous["classification"] == "unavailable")
+    ):
+        item["since"] = previous["since"]
+        item["outage"] = True
 
 
 class ObservationStore:
@@ -70,23 +88,24 @@ class ObservationStore:
                 # Without a value now, but with one before: that is what makes "unknown" a problem.
                 if (
                     previous is not None
-                    and classification in ("unknown", "unavailable")
+                    and classification in DOWN
                     and (previous.get("classification") == "active" or previous.get("had_value"))
                 ):
                     item["had_value"] = True
+                _follow_outage(item, previous)
                 # How often it came back with a value after it had none: an entity that follows its device does.
                 returns = (previous or {}).get("returns", 0)
                 if (
                     classification == "active"
                     and previous is not None
-                    and previous.get("classification") in ("unknown", "unavailable")
+                    and previous.get("classification") in DOWN
                 ):
                     returns += 1
                 if returns:
                     item["returns"] = returns
                 back = list((previous or {}).get("start_back") or [])
                 start = (previous or {}).get("start")
-                if classification in ("unknown", "unavailable"):
+                if classification in DOWN:
                     # "unknown" and "unavailable" in turns are one outage: its start stays.
                     if (
                         not start

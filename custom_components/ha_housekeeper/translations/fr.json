@@ -44,7 +44,7 @@
           "low_battery_percent": "Une pile à ce niveau ou en dessous est signalée comme faible.",
           "scan_interval_hours": "Housekeeper scanne de lui-même à cet intervalle ; les indisponibilités et les mises à jour ajoutent des scans supplémentaires.",
           "stale_hours": "Un capteur qui n'a envoyé aucune nouvelle valeur depuis cette durée est signalé comme ne remontant plus.",
-          "mqtt_silent_days": "Un appareil MQTT qui n’a envoyé aucun nouveau message depuis cette durée est signalé comme silencieux.",
+          "mqtt_silent_days": "Un appareil MQTT qui n’a envoyé aucun nouveau message depuis cette durée est signalé comme silencieux. Les appareils importants pour la sécurité ou utilisés par une automatisation activée sont signalés après 2 jours.",
           "history_days": "Durée de conservation de l'historique des scans et des fonctions de la maison.",
           "orphan_stat_days": "Une statistique sans entité compte comme orpheline après ce nombre de jours. Elle figure dans la liste dès le début, marquée « Encore en attente ».",
           "watch_hours": "Durée des scans supplémentaires après une mise à jour, pour montrer ce qui a cessé de fonctionner.",

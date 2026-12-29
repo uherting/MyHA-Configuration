@@ -14,6 +14,7 @@ from .cleanup import USAGE_RELATIONS
 from .const import IGNORE_LABEL
 from .criteria import MISSED_MIN, MISSED_RATE, CriteriaStore
 from .inventory import marked_keys
+from .service_check import CALLS
 
 DIMENSIONS = (
     "integrity",
@@ -144,7 +145,7 @@ def build(
     stale: dict[str, set[str]] = {}
     marked = marked_keys(snapshot["objects"])
     for edge in snapshot["edges"]:
-        if edge["relation"] in USAGE_RELATIONS and edge["target"].startswith("entity:"):
+        if edge["relation"] in USAGE_RELATIONS - {CALLS} and edge["target"].startswith("entity:"):
             target = objects.get(edge["target"][7:])
             if (
                 target

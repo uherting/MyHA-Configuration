@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant, callback
 from .auto_pause import AutoPauseError
 from .backup_health import ATTEST_KINDS, backup_health
 from .battery_care import BatteryError, merged_types
-from .battery_forecast import battery_forecast
+from .battery_forecast import battery_forecast, battery_series
 from .const import DOMAIN
 from .events import DISMISS_REASONS
 from .exceptions import ACTIONS as EXCEPTION_ACTIONS
@@ -39,11 +39,14 @@ from .marks import GRACE_DEFAULT, GRACE_MAX, NOT_SEEN_MAX
 from .marks import KINDS as MARK_KINDS
 from .marks import OBJECT_TYPES as MARK_TYPES
 from .notes import NoteError
+from .payloads import ExposureResult
 from .policies import RULES as POLICY_RULES
 from .policies import evaluated
 from .policies import preview as policy_preview
 from .protection import MODES as PROTECTION_MODES
 from .reminders import ReminderError
+from .safety_notify import Change, async_test
+from .safety_notify import phones as safety_phones
 from .ws_common import (
     BACKUP_HEALTH_TIMEOUT,
     EXPOSURE_TIMEOUT,
@@ -254,11 +257,43 @@ async def websocket_exposure(
     try:
         snapshot = await scanner.async_get_snapshot()
         async with asyncio.timeout(EXPOSURE_TIMEOUT):
-            result = exposure(hass, snapshot)
+            found = exposure(hass, snapshot)
+        scanner.exposure_known.annotate(found, datetime.now(UTC))
     except Exception as err:
         connection.send_error(msg["id"], "exposure_failed", f"{type(err).__name__}: {err}")
         return
-    connection.send_result(msg["id"], _versioned(result))
+    connection.send_result(msg["id"], _versioned(cast(ExposureResult, found)))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/exposure_known",
+        vol.Required("finding"): str,
+        vol.Required("known"): bool,
+        vol.Optional("entity_id", default=""): str,
+    }
+)
+@websocket_api.async_response
+@with_scanner
+async def websocket_exposure_known(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    scanner: InventoryScanner,
+) -> None:
+    """Say that an exposure is meant to be so, or take that back. Housekeeper's own data only."""
+    try:
+        found = exposure(hass, await scanner.async_get_snapshot())
+    except Exception as err:
+        connection.send_error(msg["id"], "exposure_failed", f"{type(err).__name__}: {err}")
+        return
+    if not scanner.exposure_known.set_known(
+        found, msg["finding"], msg["known"], datetime.now(UTC), msg["entity_id"]
+    ):
+        connection.send_error(msg["id"], "not_found", "Nothing to decide about here")
+        return
+    connection.send_result(msg["id"], {"finding": msg["finding"], "known": msg["known"]})
 
 
 @websocket_api.require_admin
@@ -352,6 +387,30 @@ async def websocket_battery_trend(
         connection.send_error(msg["id"], "battery_trend_failed", f"{type(err).__name__}: {err}")
         return
     scanner.adopt_battery_forecast(result)  # the card shows what the panel shows
+    connection.send_result(msg["id"], _versioned(result))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/battery_series", vol.Required("entity_id"): str}
+)
+@websocket_api.async_response
+@with_scanner
+async def websocket_battery_series(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    scanner: InventoryScanner,
+) -> None:
+    """The daily levels of one battery with its limit, for a chart. Read-only."""
+    snapshot = await scanner.async_get_snapshot()
+    try:
+        result = await battery_series(
+            hass, scanner, snapshot, msg["entity_id"], timeout=RELIABILITY_TIMEOUT
+        )
+    except Exception as err:
+        connection.send_error(msg["id"], "battery_series_failed", f"{type(err).__name__}: {err}")
+        return
     connection.send_result(msg["id"], _versioned(result))
 
 
@@ -1089,6 +1148,82 @@ def websocket_notify_set(
     connection.send_result(msg["id"], {"enabled": scanner.notify.enabled})
 
 
+def _safety_notify(hass: HomeAssistant, scanner: InventoryScanner) -> dict[str, Any]:
+    store = scanner.safety_notify
+    return {
+        "enabled": store.enabled,
+        "phones": safety_phones(hass, store.phones),
+        "open": store.existing,
+    }
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/safety_notify_get"})
+@callback
+@with_scanner
+def websocket_safety_notify_get(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    scanner: InventoryScanner,
+) -> None:
+    """The switch of the message about safety outages and the phones it can go to."""
+    connection.send_result(msg["id"], _safety_notify(hass, scanner))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/safety_notify_set",
+        vol.Required("enabled"): bool,
+        vol.Required("phones"): vol.All([str], vol.Length(max=50)),
+    }
+)
+@callback
+@with_scanner
+def websocket_safety_notify_set(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    scanner: InventoryScanner,
+) -> None:
+    """Switch the message and choose its phones: only those of the companion app, no other action."""
+    store = scanner.safety_notify
+    known = {phone["id"] for phone in safety_phones(hass, store.phones)}
+    if not known.issuperset(msg["phones"]):
+        connection.send_error(msg["id"], "invalid_format", "Not a phone with the companion app")
+        return
+    if store.enabled and not msg["enabled"] and store.open:
+        # What still stands there would never be taken back once it is off.
+        hass.async_create_background_task(
+            store.async_tell(hass, Change(), {}), "HA Housekeeper safety message"
+        )
+    elif store.enabled and store.open and (left := set(store.phones) - set(msg["phones"])):
+        hass.async_create_background_task(
+            store.async_clear(hass, sorted(left)), "HA Housekeeper safety message"
+        )
+    store.set(msg["enabled"], msg["phones"], scanner.snapshot)
+    if scanner.snapshot:
+        scanner.snapshot["meta"]["notify_safety"] = store.enabled
+    connection.send_result(msg["id"], _safety_notify(hass, scanner))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/safety_notify_test"})
+@websocket_api.async_response
+@with_scanner
+async def websocket_safety_notify_test(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    scanner: InventoryScanner,
+) -> None:
+    """Send a test message to the chosen phones; ``failed`` are those that could not be asked."""
+    phones = safety_phones(hass, scanner.safety_notify.phones)
+    there = [p["id"] for p in phones if p["chosen"] and p["available"]]
+    connection.send_result(msg["id"], {"failed": await async_test(hass, there)})
+
+
 @websocket_api.require_admin
 @websocket_api.websocket_command(
     {
@@ -1201,8 +1336,12 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_set_policies)
     websocket_api.async_register_command(hass, websocket_set_policy_limit)
     websocket_api.async_register_command(hass, websocket_exposure)
+    websocket_api.async_register_command(hass, websocket_exposure_known)
     websocket_api.async_register_command(hass, websocket_backup_attest)
     websocket_api.async_register_command(hass, websocket_notify_set)
+    websocket_api.async_register_command(hass, websocket_safety_notify_get)
+    websocket_api.async_register_command(hass, websocket_safety_notify_set)
+    websocket_api.async_register_command(hass, websocket_safety_notify_test)
     websocket_api.async_register_command(hass, websocket_battery_type_set)
     websocket_api.async_register_command(hass, websocket_battery_custom_type)
     websocket_api.async_register_command(hass, websocket_battery_class_set)
@@ -1221,5 +1360,6 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_goal_remove)
     websocket_api.async_register_command(hass, websocket_protection_set)
     websocket_api.async_register_command(hass, websocket_battery_trend)
+    websocket_api.async_register_command(hass, websocket_battery_series)
     websocket_api.async_register_command(hass, websocket_reminder_set)
     websocket_api.async_register_command(hass, websocket_note_set)

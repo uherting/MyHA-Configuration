@@ -70,7 +70,7 @@ async def cached_query(
         del inflight[name]
         task = None
     if task is None:
-        if lock.locked():
+        if lock.locked() and not store.get("query_lock_short"):
             if kept:
                 # Whatever age it has, also past the ttl: the caller must not call it fresh.
                 return QueryResult(kept[1], cached=True, busy=False, age=time.monotonic() - kept[0])

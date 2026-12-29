@@ -40,6 +40,10 @@ PATTERN_SHARE = 0.6
 PATTERN_MIN_DAYS = 3
 PATTERN_MIN_WINDOW_DAYS = 6
 UNSTABLE_LIMIT = 30
+JOINT_WITHIN = 60  # seconds between the first and the last beginning of a joint outage
+JOINT_MIN_ENTRIES = 3
+JOINT_LIMIT = 5
+RESTART_MARGIN = 600  # seconds around a start of Home Assistant in which everything may be away
 PERIOD_LIMIT = 15  # outage periods listed per config entry, the latest first
 STABILITY_LIMIT = 500  # entities whose stability the detail pages can name
 THRESHOLDS = {
@@ -54,7 +58,11 @@ THRESHOLDS = {
 
 
 def query_runs(
-    hass: HomeAssistant, start: float, end: float, days: DayCache | None = None
+    hass: HomeAssistant,
+    start: float,
+    end: float,
+    days: DayCache | None = None,
+    only: list[str] | None = None,
 ) -> dict[str, Any]:
     """Blocking: the unavailable intervals per entity in [start, end], and those without a value.
 
@@ -63,9 +71,12 @@ def query_runs(
 
     With ``days`` the finished days are taken from it (or read once and put there) and only the
     rest is read; the pieces are joined so that an outage running over midnight stays one.
+    ``only`` narrows the query to these entities; the day cache holds every entity, so it is left out then.
     """
     from homeassistant.components.recorder.util import session_scope
 
+    if only is not None:
+        days = None
     started = time.monotonic()
     parts: list[tuple[float, float, dict[str, Any]]] = []
     with session_scope(hass=hass, read_only=True) as session:
@@ -74,7 +85,7 @@ def query_runs(
         ):
             part = days.get(begin) if keep and days else None
             if part is None or "blank" not in part:  # a day kept before ``blank`` existed
-                part = _query_piece(session, begin, finish, last=finish >= end)
+                part = _query_piece(session, begin, finish, last=finish >= end, only=only)
                 if keep and days:
                     days.put(begin, part)
             parts.append((begin, finish, part))
@@ -90,7 +101,9 @@ def query_runs(
     }
 
 
-def _query_piece(session: Any, start: float, end: float, *, last: bool) -> dict[str, Any]:
+def _query_piece(
+    session: Any, start: float, end: float, *, last: bool, only: list[str] | None = None
+) -> dict[str, Any]:
     """Blocking: first row, unavailable intervals and an outage still open at the end of a piece.
 
     A piece is [start, end) so a row at midnight belongs to one day only; the last piece of a
@@ -108,6 +121,7 @@ def _query_piece(session: Any, start: float, end: float, *, last: bool) -> dict[
     still: dict[str, set[str]] = {"unavailable": set(), "unknown": set()}
     down = func.sum(case((States.state.in_(("unavailable", "unknown")), 1), else_=0))
     upto = States.last_updated_ts <= end if last else States.last_updated_ts < end
+    named = [] if only is None else [StatesMeta.entity_id.in_(only)]
     rows = session.execute(
         select(
             States.metadata_id,
@@ -116,7 +130,7 @@ def _query_piece(session: Any, start: float, end: float, *, last: bool) -> dict[
             down,
         )
         .join(StatesMeta, States.metadata_id == StatesMeta.metadata_id)
-        .where(States.last_updated_ts >= start, upto)
+        .where(States.last_updated_ts >= start, upto, *named)
         .group_by(States.metadata_id, StatesMeta.entity_id)
     ).all()
     affected: dict[int, str] = {}
@@ -402,6 +416,61 @@ def compute(
     }
 
 
+def restart_spans(starts: list[dict[str, Any]]) -> list[tuple[float, float]]:
+    """The time around each start of Home Assistant; ``at`` is noted only after it is up."""
+    spans = []
+    for item in starts:
+        at = dt_util.parse_datetime(str(item.get("at")))
+        if at is None:
+            continue
+        before = sum(float(item.get(key) or 0) for key in ("down_s", "boot_s", "loaded_s"))
+        moment = at.timestamp()
+        spans.append((moment - RESTART_MARGIN - before, moment + RESTART_MARGIN))
+    return spans
+
+
+def joint_outages(
+    periods: dict[str, list[tuple[float, float]]],
+    start: float,
+    restarts: list[tuple[float, float]],
+) -> list[dict[str, Any]]:
+    """Outages of several integrations that began within the same minute, the latest first.
+
+    What was away when the window began has no known beginning, and around a restart of Home
+    Assistant everything is away; neither says that something went down together.
+    """
+    began = sorted(
+        (a, b, entry_id)
+        for entry_id, spans in periods.items()
+        for a, b in spans
+        if a > start and not any(lo <= a <= hi for lo, hi in restarts)
+    )
+    result = []
+    i = 0
+    while i < len(began):
+        group: dict[str, tuple[float, float]] = {}
+        after = i
+        while after < len(began) and began[after][0] - began[i][0] <= JOINT_WITHIN:
+            a, b, entry_id = began[after]
+            group.setdefault(entry_id, (a, b))
+            after += 1
+        if len(group) < JOINT_MIN_ENTRIES:
+            i += 1
+            continue
+        result.append(
+            {
+                "start": began[i][0],
+                "end": max(b for _, b in group.values()),
+                "entries": [
+                    {"entry_id": entry_id, "seconds": round(b - a)}
+                    for entry_id, (a, b) in group.items()
+                ],
+            }
+        )
+        i = after
+    return result[::-1][:JOINT_LIMIT]
+
+
 def _pattern_hour(starts: list[float], zone: tzinfo) -> int | None:
     """The first hour of the two-hour band that holds most episode starts, if they cluster."""
     if len(starts) < PATTERN_MIN_EPISODES:
@@ -539,6 +608,7 @@ async def reliability(
     compare: bool = False,
     store: ReplyStore | None = None,
     cached_only: bool = False,
+    starts: list[dict[str, Any]] | None = None,
 ) -> ReliabilityResult | dict[str, Any]:
     """Availability and shared outages per config entry for the last day or week.
 
@@ -591,6 +661,7 @@ async def reliability(
     entries = await entry_info(hass)
     result = compute(found.raw, entities, entries)
     periods = result.pop("outage_periods")
+    joint = joint_outages(periods, result["start"], restart_spans(starts or []))
     used: dict[str, int] = {}
     for edge in snapshot.get("edges", []):
         target = edge["target"]
@@ -639,6 +710,7 @@ async def reliability(
         "age_seconds": 0,
         "computed_at": now,
         "unstable": unstable,
+        "joint": joint,
         "thresholds": THRESHOLDS,
         "comparison": comparison,
         **result,

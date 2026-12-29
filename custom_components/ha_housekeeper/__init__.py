@@ -307,6 +307,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: HousekeeperConfigEntry) 
         if event.data["action"] == "update" and (old := event.data.get("old_entity_id")):
             scanner.ignored.renamed(old, event.data["entity_id"])
             scanner.policy_watch.renamed(old, event.data["entity_id"])
+            scanner.sensor_watch.renamed(old, event.data["entity_id"])
+            scanner.safety_notify.renamed(old, event.data["entity_id"])
 
     entry.async_on_unload(hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, _entity_renamed))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -344,6 +346,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: HousekeeperConfigEntry) 
             await async_auto_clean(scanner, datetime.now(UTC))
 
     entry.async_on_unload(async_track_time_interval(hass, _backup_auto_tick, timedelta(hours=1)))
+
+    async def _sensor_watch_tick(_: Any) -> None:
+        if hass.is_running and not scanner.warming_up:
+            await scanner.sensor_watch.async_tick(datetime.now(UTC))
+
+    entry.async_on_unload(async_track_time_interval(hass, _sensor_watch_tick, timedelta(hours=1)))
 
     async def _check_reauth(_: Any) -> None:
         await scanner.async_check_reauth()
@@ -515,6 +523,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HousekeeperConfigEntry) 
                     refresh=True,
                     compare=rest[1] == "1",
                     store=scanner.replies,
+                    starts=scanner.starts.starts,
                 )
             elif kind == "storms":
                 await storms_module.storms(
@@ -596,6 +605,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: HousekeeperConfigEntry)
             if cards_url := hass.data[DOMAIN].pop("cards_url", None):
                 frontend.remove_extra_js_url(hass, cards_url)
         await scanner.cleanup.flush_journal()
+        await scanner.sensor_watch.async_stop()
         await scanner.async_shutdown()
         async_clear_issues(hass)
     return unloaded

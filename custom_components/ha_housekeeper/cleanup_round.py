@@ -30,6 +30,7 @@ def removal_requests(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
             finding.get("topic") != UNNEEDED
             or finding.get("ignored")
             or finding.get("watching")  # may come back by itself
+            or finding.get("guards")  # switched off, but it watches over safety: never in a batch
             or finding["rule_id"] == DUPLICATE_RULE
         ):
             continue

@@ -50,6 +50,8 @@ _RULES: Final[dict[str, str]] = {
     "entity.device_missing": DERIVED,
     "entity.state_missing": DERIVED,
     "automation.blocked": DERIVED,
+    "automation.rejected": REPORTED,
+    "script.rejected": REPORTED,
     "automation.goal_missed": DERIVED,
     "automation.run_failing": DERIVED,
     "script.run_failing": DERIVED,

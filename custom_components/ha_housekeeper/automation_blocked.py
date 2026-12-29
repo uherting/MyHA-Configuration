@@ -4,7 +4,8 @@ An automation with a time trigger next to a dead sensor still runs, so it counts
 trigger refers to entities and all of them are out of order. A trigger without an entity (time,
 sun, webhook, template, device) counts as working: it is not known to be dead. "Dead" is what the
 entity findings already say (not available for longer than the grace, or orphaned), so what the
-person has marked or hidden stays out here as well.
+person has marked or hidden stays out here as well. A rejected automation or script is just as dead:
+its finding stands in place of the outage one (or a gone blueprint names why it could not load).
 """
 
 from __future__ import annotations
@@ -22,14 +23,21 @@ DEAD = ("unavailable", "orphaned")
 LIST_LIMIT = 10  # entities named in the evidence
 
 
-def dead_entities(findings: list[dict[str, Any]]) -> set[str]:
-    """The entities with an open "not available" or "orphaned" finding."""
+def dead_entities(findings: list[dict[str, Any]], items: list[dict[str, Any]]) -> set[str]:
+    """The entities with an open "not available", "orphaned" or "rejected" finding.
+
+    A gone blueprint counts only where the object could not load: with the old one it still runs.
+    """
+    unloaded = {item["object_id"] for item in items if item["status"] == "unavailable"}
     return {
         f["object_id"]
         for f in findings
-        if f["rule_id"].startswith("entity.")
-        and f["classification"] in DEAD
-        and not f.get("ignored")
+        if not f.get("ignored")
+        and (
+            (f["rule_id"].startswith("entity.") and f["classification"] in DEAD)
+            or f["rule_id"].endswith(".rejected")
+            or (f["rule_id"].endswith(".missing_blueprint") and f["object_id"] in unloaded)
+        )
     }
 
 
@@ -50,7 +58,7 @@ def blocked_automation_findings(
     automations: list[dict[str, Any]], findings: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     """One finding for each active automation whose triggers are all dead."""
-    dead = dead_entities(findings)
+    dead = dead_entities(findings, automations)
     if not dead:
         return []
     result = []
@@ -125,7 +133,7 @@ def dead_effect_findings(
     never hold (unless it asks for ``unavailable`` or ``unknown``). Inside ``or`` and ``not`` a
     dead entity may well help, so only the top level is looked at.
     """
-    dead = dead_entities(findings)
+    dead = dead_entities(findings, items)
     if not dead:
         return []
     result = []

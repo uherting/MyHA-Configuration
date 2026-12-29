@@ -44,7 +44,7 @@
           "low_battery_percent": "Eine Batterie mit diesem Stand oder weniger wird als schwach gemeldet.",
           "scan_interval_hours": "Housekeeper scannt in diesem Abstand von selbst; Ausfälle und Updates bringen zusätzliche Scans.",
           "stale_hours": "Ein Sensor, der so lange keinen neuen Wert geschickt hat, wird als nicht mehr meldend gemeldet.",
-          "mqtt_silent_days": "Ein MQTT-Gerät, das so lange keine neue Nachricht geschickt hat, wird als still gemeldet.",
+          "mqtt_silent_days": "Ein MQTT-Gerät, das so lange keine neue Nachricht geschickt hat, wird als still gemeldet. Geräte, an denen Sicherheit oder eine eingeschaltete Automation hängt, meldet Housekeeper schon nach 2 Tagen.",
           "history_days": "Wie lange der Verlauf der Scans und der Hausfunktionen aufbewahrt wird.",
           "orphan_stat_days": "Eine Statistik ohne Entität zählt nach dieser Anzahl Tage als verwaist. In der Liste steht sie von Anfang an, mit „Wartet noch“ markiert.",
           "watch_hours": "Wie lange nach einem Update zusätzliche Scans laufen, um zu zeigen, was danach nicht mehr geht.",

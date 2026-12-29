@@ -23,7 +23,7 @@ from .helper_backup import check_note
 from .simulation import simulate
 
 USAGE_RELATIONS = frozenset(
-    {"TRIGGERS_ON", "USES_AS_CONDITION", "TARGETS", "REFERENCES", "SHOWS", "INCLUDES"}
+    {"TRIGGERS_ON", "USES_AS_CONDITION", "TARGETS", "REFERENCES", "SHOWS", "INCLUDES", "CALLS"}
 )
 ENTITY_KINDS = frozenset({"disable_entity", "remove_entity"})
 DEVICE_KINDS = frozenset({"disable_device", "remove_device", "forget_device"})
@@ -72,6 +72,8 @@ RELOAD_KINDS = frozenset({"reload_integration"})
 HELPER_KINDS = frozenset({"remove_helper"})
 # Creates a helper from an export file; undo deletes it again.
 HELPER_IMPORT_KINDS = frozenset({"import_helper"})
+# Nothing of these steps can be put back by Housekeeper.
+FINAL_KINDS = PURGE_KINDS | TRIM_KINDS | DELETE_BACKUP_KINDS | RELOAD_KINDS
 ACTION_KINDS = (
     ENTITY_KINDS
     | DEVICE_KINDS
@@ -2046,6 +2048,7 @@ INTERNAL_RESULT_KEYS = frozenset({"restore", "counter"})
 INTERNAL_SOURCE_KEYS = frozenset({"before", "file_before", "file_after_hash"})
 
 
+NAME_LIST_LIMIT = 5
 OBJECT_LIST_LIMIT = (
     300  # objects per plan in the journal list; the panel only marks findings with them
 )
@@ -2053,6 +2056,31 @@ OBJECT_LIST_LIMIT = (
 
 def _done(action: dict[str, Any]) -> bool:
     return (action.get("result") or {}).get("state") == "done"
+
+
+def _undoable(action: dict[str, Any]) -> bool:
+    """Whether an undo can put anything of this step back (``undoWorks`` in the panel)."""
+    if not _done(action) or action.get("kind") in FINAL_KINDS:
+        return False
+    if action.get("kind") not in METER_KINDS:
+        return True
+    result = action["result"]  # merged statistics return only from a backup
+    return bool(result.get("sources" if result.get("mode") == METER_REFERENCE_MODE else "take_id"))
+
+
+def _kind_counts(plan: dict[str, Any]) -> dict[str, int]:
+    """How many objects each kind is about: all of a preview or a running plan, else what was done.
+
+    What was undone since counts as well, so the list can say what was taken back.
+    """
+    ran = (plan.get("executed") or plan.get("run")) and plan.get("status") not in RUN_STATES
+    objects: dict[str, set[str]] = {}
+    for action in plan.get("actions", []):
+        if ran and (action.get("result") or {}).get("state") not in ("done", "undone"):
+            continue
+        if action.get("kind") and action.get("object_id"):
+            objects.setdefault(action["kind"], set()).add(action["object_id"])
+    return {kind: len(ids) for kind, ids in sorted(objects.items())}
 
 
 def plan_summary(plan: dict[str, Any]) -> dict[str, Any]:
@@ -2067,8 +2095,7 @@ def plan_summary(plan: dict[str, Any]) -> dict[str, Any]:
         "run": bool(plan.get("run")),
         "via": "mcp" if plan.get("via") == "mcp" else None,
         "finished_at": (plan.get("run") or {}).get("finished_at"),
-        "undoable": not plan.get("file_snapshot_dropped")
-        and any((a.get("result") or {}).get("state") == "done" for a in plan.get("actions", [])),
+        "undoable": not plan.get("file_snapshot_dropped") and any(_undoable(a) for a in actions),
         "summary": plan.get("summary"),
         "file_snapshot_dropped": bool(plan.get("file_snapshot_dropped")),
         "followup": (plan.get("followup") or {}).get("state"),
@@ -2080,6 +2107,19 @@ def plan_summary(plan: dict[str, Any]) -> dict[str, Any]:
         # The full number and the kinds of what was done, for the "Done" list of the findings page.
         "done_count": len(done_objects),
         "kinds": sorted({a["kind"] for a in actions if a.get("kind") and _done(a)}),
+        "kind_counts": _kind_counts(plan),
+        # The first five in the order of the plan; what was removed has no name anywhere else.
+        "names": list(
+            {
+                a["object_id"]: a.get("name") or a["object_id"]
+                for a in actions
+                if a.get("object_id")
+            }.values()
+        )[:NAME_LIST_LIMIT],
+        # Apart from the rest, so a sensor the plan only disabled does not pass for a repaired one.
+        "repaired": sorted(
+            {a["object_id"] for a in actions if a.get("kind") in REPAIR_KINDS and _done(a)}
+        ),
     }
 
 
@@ -2104,6 +2144,8 @@ def public_plan(plan: dict[str, Any]) -> dict[str, Any]:
     shown = {**plan, "actions": [action_view(action) for action in plan.get("actions", [])]}
     if "followup" in shown:
         shown["followup"] = followup.public(shown["followup"])
+    # Its row of the journal list, so a plan just made or run stands there like the ones read from the list.
+    shown["journal"] = plan_summary(plan)
     return shown
 
 
@@ -2128,6 +2170,15 @@ def keep_partial(plan: dict[str, Any], action: dict[str, Any], at: str, stopped:
     return True
 
 
+def end_step(run: dict[str, Any], state: str, at: str, **note: Any) -> None:
+    """The step a run is in ends as ``state``; without one there is nothing to do."""
+    for step in run.get("steps") or []:
+        if step["state"] == "current":
+            began = datetime.fromisoformat(step["at"])
+            seconds = max(0.0, (datetime.fromisoformat(at) - began).total_seconds())
+            step.update(state=state, seconds=round(seconds, 1), **note)
+
+
 def end_interrupted(plan: dict[str, Any], at: str) -> None:
     """End a run that was stopped from outside (restart, crash): partial or aborted, never running.
 
@@ -2139,6 +2190,7 @@ def end_interrupted(plan: dict[str, Any], at: str) -> None:
     in_step = None
     if isinstance(run, dict):
         in_step = run.pop("in_step", None)
+        end_step(run, "failed", at)
         if not run.get("finished_at"):
             run["finished_at"] = at
     plan.setdefault("events", []).append({"at": at, "type": "interrupted"})

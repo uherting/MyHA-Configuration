@@ -38,11 +38,14 @@ FLAT_SHARE = 0.000375  # share of the usable range per day below which the curve
 NAME_HINTS = ("batter", "akku", "accu")
 
 
-def is_voltage_battery(item: dict[str, Any]) -> bool:
-    """A working sensor in volts that is a battery: by device class, or a voltage named like one."""
+def is_voltage_battery(item: dict[str, Any], statuses: tuple[str, ...] = ("active",)) -> bool:
+    """A working sensor in volts that is a battery: by device class, or a voltage named like one.
+
+    ``statuses`` lets a silent one in as well.
+    """
     if (
         not item["object_id"].startswith("sensor.")
-        or item.get("status") != "active"
+        or item.get("status") not in statuses
         or item.get("unit") not in UNITS
     ):
         return False
@@ -85,6 +88,16 @@ def guess_type(full_volts: float) -> tuple[str, float] | None:
     return None
 
 
+def kind_and_limit(
+    full: float, named: str | None, volt_class: str | None, limit_percent: float
+) -> tuple[str, float] | None:
+    """The type of a battery and its limit in volts: a named coin cell, your class or the guess."""
+    if (curve := curve_for(named)) is not None:
+        return "coin3", volts_at(curve[1], limit_percent)
+    chosen = next(((t[2], t[3]) for t in TYPES if t[2] == volt_class), None)
+    return chosen or guess_type(full)
+
+
 def build(
     series: dict[str, list[tuple[float, float]]],
     names: dict[str, str],
@@ -106,11 +119,9 @@ def build(
         if not points:
             continue
         full = max(v for _, v in points)
-        named = curve_for((types or {}).get(entity_id))
-        chosen = next((t for t in TYPES if t[2] == (classes or {}).get(entity_id)), None)
-        kind = (chosen[2], chosen[3]) if chosen else guess_type(full)
-        if named is not None:
-            kind = ("coin3", volts_at(named[1], limit_percent))
+        cell, own = (types or {}).get(entity_id), (classes or {}).get(entity_id)
+        named = curve_for(cell)
+        kind = kind_and_limit(full, cell, own, limit_percent)
         if kind is None:
             continue
         key, limit = kind
@@ -128,7 +139,7 @@ def build(
                 **found,
             }
         )
-        if chosen is not None and named is None:
+        if named is None and any(t[2] == own for t in TYPES):
             rows[-1]["manual"] = True
         if named is not None:
             rows[-1]["percent"] = round(percent_at(named[1], found["level"]))

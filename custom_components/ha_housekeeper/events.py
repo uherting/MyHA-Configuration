@@ -132,6 +132,7 @@ class EventLog:
         self.versions: dict[str, Any] = {}
         self.heartbeat: str | None = None
         self.sizes: dict[str, int] = {}
+        self.retention: dict[str, Any] | None = None  # days the recorder keeps, and since when
         self.integrity: dict[str, Any] | None = None  # the last full database check
         # False while Home Assistant runs, True once it announced its stop; None before the first start.
         self.clean_stop: bool | None = None
@@ -169,6 +170,20 @@ class EventLog:
                 if isinstance(size, int) and not isinstance(size, bool) and size >= 0
             }
             self._trim_sizes()
+        retention = data.get("retention")
+        if (
+            isinstance(retention, dict)
+            and isinstance(retention.get("days"), int)
+            and isinstance(retention.get("auto"), bool)
+            and _parse(retention.get("since"))
+        ):
+            due_from = retention.get("due_from")
+            self.retention = {
+                "days": retention["days"],
+                "auto": retention["auto"],
+                "since": retention["since"],
+                "due_from": due_from if _parse(due_from) else None,
+            }
         if isinstance(data.get("clean_stop"), bool):
             self.clean_stop = data["clean_stop"]
         levels = data.get("levels")
@@ -198,6 +213,8 @@ class EventLog:
                 "state": integrity["state"],
                 "lines": [str(x) for x in integrity.get("lines", [])][:10],
             }
+            if isinstance(integrity.get("seconds"), int | float):
+                self.integrity["seconds"] = integrity["seconds"]
 
     def _save(self) -> None:
         self._store.async_delay_save(self._data, SAVE_DELAY)
@@ -208,6 +225,7 @@ class EventLog:
             "versions": self.versions,
             "heartbeat": self.heartbeat,
             "sizes": self.sizes,
+            "retention": self.retention,
             "integrity": self.integrity,
             "clean_stop": self.clean_stop,
             "levels": self.levels,
@@ -228,9 +246,36 @@ class EventLog:
         self._trim_sizes()
         self._save()
 
-    def record_integrity(self, now: datetime, state: str, lines: list[str]) -> None:
-        """The result of the last full database check; only the last one is kept."""
+    def record_retention(self, days: int, auto: bool, now: datetime) -> dict[str, Any]:
+        """Remember how many days the recorder keeps and whether it deletes by itself.
+
+        ``since`` is when these settings were first seen. ``due_from`` is set only when a change was
+        seen that makes more states due (switched on, or fewer days): none was late before it.
+        """
+        old = self.retention
+        if old is None or (old["days"], old["auto"]) != (days, auto):
+            more = old is not None and auto and (not old["auto"] or days < old["days"])
+            self.retention = old = {
+                "days": days,
+                "auto": auto,
+                "since": now.isoformat(),
+                "due_from": now.isoformat() if more else None,
+            }
+            self._save()
+        return dict(old)
+
+    def record_integrity(
+        self, now: datetime, state: str, lines: list[str], seconds: float | None = None
+    ) -> None:
+        """The result of the last full database check; only the last one is kept.
+
+        ``seconds`` is how long it took; without it (damage a plan ran into) the last known stays.
+        """
+        if seconds is None:
+            seconds = (self.integrity or {}).get("seconds")
         self.integrity = {"at": now.isoformat(), "state": state, "lines": lines[:10]}
+        if seconds is not None:
+            self.integrity["seconds"] = round(seconds, 1)
         self.observe_checks(
             "database", [{"id": "integrity", "level": "ok" if state == "ok" else "problem"}], now
         )

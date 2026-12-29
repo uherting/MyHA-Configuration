@@ -18,6 +18,7 @@
   "undo": "Annuler",
   "manual": "À faire à la main",
   "followup": "Suivi",
+  "acknowledged": "Marquée comme traitée",
   "events": "Déroulement",
   "none": "aucun",
   "anonymized": "Les ID et les noms de ce rapport sont remplacés par des espaces réservés.",
@@ -67,11 +68,14 @@
   "automation.blocked": "automatisation bloquée",
   "automation.dead_actions": "une action de l’automatisation a une référence rompue",
   "automation.dead_condition": "une condition de l’automatisation a une référence rompue",
+  "automation.missing_service": "l’automatisation appelle une action qui n’existe pas",
   "automation.never_ok": "l’automatisation ne se termine jamais correctement",
+  "automation.rejected": "automatisation rejetée par Home Assistant",
   "automation.run_failing": "l’automatisation échoue souvent",
   "script.dead_actions": "le script ne change rien : toutes ses cibles sont hors service",
   "script.dead_condition": "une condition du script ne peut jamais être vraie",
   "script.never_ok": "le script ne se termine jamais correctement",
+  "script.rejected": "script rejeté par Home Assistant",
   "script.run_failing": "le script échoue souvent",
   "broken_reference": "référence rompue",
   "stopped": "application arrêtée",
@@ -102,5 +106,22 @@
    "oublié",
    "supprimé"
   ]
- ]
+ ],
+ "safety_notify.TEXTS": {
+  "title_down": "Panne d'un élément de sécurité",
+  "title_broken": "Une automatisation ne fonctionne pas",
+  "title_back": "De retour",
+  "title_works": "Fonctionne à nouveau",
+  "title_test": "Message de test de Housekeeper",
+  "test": "Voici à quoi ressemble un message quand un élément de sécurité tombe en panne.",
+  "down": "{names} est en panne.",
+  "down_many": "En panne : {names}.",
+  "cause": "{cause} est en panne. Concernés : {names}.",
+  "broken": "{names} : {reason}.",
+  "open": "Toujours ouvert : {names}.",
+  "back": "De retour : {names}.",
+  "works": "Fonctionne à nouveau : {names}.",
+  "more": "{names} et {n} autres",
+  "link": "Ouvrir dans Housekeeper"
+ }
 }

@@ -126,12 +126,26 @@ def clean_entry(value: Any) -> dict[str, Any] | None:
     count = value.get("n")
     if isinstance(count, int) and 0 <= count <= BULK_LIMIT * 10:
         entry["n"] = count
+    cards = value.get("cards")  # how many cards one answer stood for
+    if type(cards) is int and 1 <= cards <= BULK_LIMIT:
+        entry["cards"] = cards
+    hours_set = value.get("hours")  # the limit an answer set
+    if type(hours_set) is int and 0 <= hours_set <= 8760:
+        entry["hours"] = hours_set
+    # What the limits of silent sensors were before the answer (None = the default), to take it back.
+    if isinstance(limits := value.get("limits"), dict):
+        entry["limits"] = {
+            entity_id[:400]: hours
+            for entity_id, hours in list(limits.items())[:200]
+            if isinstance(entity_id, str)
+            and (hours is None or (type(hours) is int and 0 <= hours <= 8760))
+        }
     return entry
 
 
 def _weight(entry: dict[str, Any]) -> int:
     """What an entry weighs in the store: the keys and the objects it names."""
-    return len(entry.get("keys", [])) + len(entry.get("targets", []))
+    return sum(len(entry.get(field, ())) for field in ("keys", "targets", "limits"))
 
 
 def _trim(log: list[dict[str, Any]]) -> list[dict[str, Any]]:

@@ -32,6 +32,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "undo": "Rückgängig",
         "manual": "Von Hand zu erledigen",
         "followup": "Nachkontrolle",
+        "acknowledged": "Als erledigt markiert",
         "events": "Ablauf",
         "none": "keine",
         "anonymized": "Die IDs und Namen in diesem Bericht sind durch Platzhalter ersetzt.",
@@ -71,6 +72,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "undo": "Undo",
         "manual": "To do by hand",
         "followup": "Follow-up",
+        "acknowledged": "Marked as done",
         "events": "Sequence",
         "none": "none",
         "anonymized": "IDs and names in this report are replaced by placeholders.",
@@ -218,6 +220,11 @@ def build_report(plan: dict[str, Any], *, anonymize: bool = True, lang: str = "e
             lines.append(f"- {followup['at']}")
         for item in followup.get("new") or []:
             lines.append(f"- {item['classification']}: {ref('entity', item['object_id'])}")
+        if followup.get("acknowledged_at"):
+            lines.append(
+                f"- {t['acknowledged']}: {followup['acknowledged_at']}"
+                f" {t['by']} {ref('user', followup.get('acknowledged_by'))}"
+            )
     lines += ["", f"## {t['events']}", ""]
     for event in plan.get("events", []):
         extra = event.get("object_id")

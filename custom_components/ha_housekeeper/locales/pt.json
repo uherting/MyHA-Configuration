@@ -18,6 +18,7 @@
   "undo": "Anular",
   "manual": "A fazer manualmente",
   "followup": "Acompanhamento",
+  "acknowledged": "Marcada como resolvida",
   "events": "Sequência",
   "none": "nenhum",
   "anonymized": "Os IDs e nomes neste relatório foram substituídos por marcadores.",
@@ -67,11 +68,14 @@
   "automation.blocked": "automatização bloqueada",
   "automation.dead_actions": "ação da automatização com referência quebrada",
   "automation.dead_condition": "condição da automatização com referência quebrada",
+  "automation.missing_service": "a automatização chama uma ação que não existe",
   "automation.never_ok": "a automação nunca termina bem",
+  "automation.rejected": "automatização rejeitada pelo Home Assistant",
   "automation.run_failing": "a automação falha muitas vezes",
   "script.dead_actions": "o script não altera nada: todos os alvos estão em baixo",
   "script.dead_condition": "uma condição do script nunca pode ser verdadeira",
   "script.never_ok": "o script nunca termina bem",
+  "script.rejected": "script rejeitado pelo Home Assistant",
   "script.run_failing": "o script falha muitas vezes",
   "broken_reference": "referência quebrada",
   "stopped": "aplicação parada",
@@ -102,5 +106,22 @@
    "esquecido",
    "removido"
   ]
- ]
+ ],
+ "safety_notify.TEXTS": {
+  "title_down": "Falha em algo ligado à segurança",
+  "title_broken": "Uma automatização não funciona",
+  "title_back": "De volta",
+  "title_works": "Funciona novamente",
+  "title_test": "Mensagem de teste do Housekeeper",
+  "test": "É assim que uma mensagem aparece quando falha algo ligado à segurança.",
+  "down": "{names} falhou.",
+  "down_many": "Falharam: {names}.",
+  "cause": "{cause} falhou. Afetados: {names}.",
+  "broken": "{names}: {reason}.",
+  "open": "Ainda em aberto: {names}.",
+  "back": "De volta: {names}.",
+  "works": "Funciona novamente: {names}.",
+  "more": "{names} e mais {n}",
+  "link": "Abrir no Housekeeper"
+ }
 }

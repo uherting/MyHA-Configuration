@@ -1,5 +1,5 @@
 // Built by tools/build.mjs from the files of src/: edit those, not this file.
-const CARD_VERSION = "5.45.0";
+const CARD_VERSION = "5.48.0";
 
 console.info(
   "%c HA-APPLIANCE-CARD %c v" + CARD_VERSION + " ",
@@ -81,7 +81,7 @@ const T = {
     light: "Light", filter_reset: "Reset filter",
     zone: "Zone",
     section_target_temperature: "Target temperature", section_current_temperature: "Current temperature",
-    section_light: "Light", section_heating: "Heating indicator",
+    section_satellite: "Voice assistant", section_mic_mute: "Mute microphone", section_timer_ringing: "Timer ringing", layout_spk_voice_pe: "Home Assistant Voice PE", section_light: "Light", section_heating: "Heating indicator",
     section_power_level: "Power level", section_fan: "Fan",
     section_filter_life: "Filter life", section_filter_reset: "Reset filter button", section_filter2_life: "Second filter life", section_alarms: "Alarms", section_timers: "Timers", section_alarm_volume: "Alarm volume", spk_every_day: "Every day", spk_ringing: "Ringing", spk_snoozed: "Snoozed", spk_tap_delete: "Tap again to delete", filter_hepa: "HEPA filter", filter_carbon: "Carbon filter", filter_2: "Filter 2",
     section_boost: "Boost mode", section_child_lock: "Child lock",
@@ -153,7 +153,7 @@ const T = {
     compact_lines: "Information", lines_below: "Under the card", lines_beside: "Beside the drawing", lines_toggle: "Hidden, a chevron shows them", lines_show: "Show the information", lines_hide: "Hide the information",
     type_mobility: "Electric ride", layout_mob_scooter: "Scooter", layout_mob_offroad: "Off-road scooter", layout_mob_ebike: "E-bike", layout_mob_gyropode: "Gyropode", layout_mob_motorcycle: "Electric motorcycle", mob_charging: "Charging", mob_charged: "Charged", mob_unplugged: "Unplugged", mob_plugged: "Plugged in", layout_mob_charger: "Battery charger", mob_care: "Maintaining", charger_target: "What it charges", chg_target_battery: "Battery", chg_target_motorcycle: "Motorcycle", chg_target_car: "Car", chg_target_van: "Van", charger_modes: "Mode lights", chg_mode_moto: "Motorcycle", chg_mode_car: "Car", chg_mode_agm: "AGM", chg_mode_lithium: "Lithium", chg_mode_cold: "Winter", light_color: "Colour of the light", type_hair_dryer: "Hair dryer", layout_hd_pistol: "Classic", layout_hd_ring: "Ring", hd_cool: "Cool air", hd_hot: "Hot air", hd_heat_threshold: "Hot air above this power (W)", fill_height: "Fill the height of its slot", done_alert: "Flash at the end of the cycle", done_seen: "Seen", no_power_threshold: "No power draw below (W)", group_appearance: "Appearance", show_name: "Show the name", show_state: "Show the state", show_lines: "Show the information lines", show_controls: "Show the buttons", values_right: "Values on the right", lines_layout: "Lines", lines_list: "One under the other", lines_columns: "Two columns", lines_tiles: "Tiles", bbq_controls: "Set the targets from the card", show_state_duration: "Time in the current state", transparent: "Transparent background", font_scale: "Text size", illustration_size: "Drawing size", compact_mode: "Compact mode", compact_off: "Off", compact_hide: "No drawing", compact_side: "Drawing on the side", group_laundry: "Laundry", group_kitchen: "Kitchen", group_heating: "Heating and hot water", group_air: "Air and climate", group_media: "Multimedia", group_security: "Security and access", group_care: "Cleaning and care", group_outdoor: "Garden, pool and spa", group_lighting: "Lighting and decor", group_workshop: "Workshop", type_workshop_tool: "Workshop tool", type_steamer: "Food steamer", type_canister_vacuum: "Canister vacuum", layout_tool_compressor: "Air compressor", layout_tool_drill_press: "Drill press", layout_tool_table_saw: "Table saw", layout_tool_miter_saw: "Miter saw", layout_tool_cnc: "CNC router", layout_tool_lathe: "Wood lathe", layout_tool_router_table: "Router table", layout_tool_dust_extractor: "Cyclone dust extractor", layout_tool_sandblaster: "Sandblasting cabinet", tool_running: "Running", tool_compressing: "Filling the tank", tool_extracting: "Extracting", tool_carving: "Carving", tool_blasting: "Blasting", tool_progress: "Progress", steamer_steaming: "Steaming", vac_vacuuming: "Vacuuming", group_pets: "Pets", illustration_frame: "Same drawing height as the cards beside it", illustration_backdrop: "Background behind the drawing", backdrop_none: "None", backdrop_neutral: "Neutral", backdrop_state: "State colour", winter_snowfall: "Falling snow", det_model: "Model", det_offline_alert: "Highlight when offline", det_door_style: "Door", door_style_wood: "Wooden door", door_style_glass_top: "Wooden door, glass top", door_style_glass: "Glass door", door_style_external: "Entrance door", door_style_external_glass: "Entrance door with glass", door_style_sliding_glass: "Sliding glass door", door_style_sliding_wood: "Sliding barn door", det_window_style: "Window", window_style_casement: "Single casement", window_style_double: "Double casement", window_style_sliding: "Sliding window", window_style_small: "Small window", window_style_tilt: "Tilt-in window", door_style_garage: "Sectional garage door", door_style_pocket: "Pocket door", det_frame_color: "Frame", frame_white: "White", frame_anthracite: "Anthracite", layout_cam_trackmix: "Dual lens, tracking", layout_det_door: "Door or window contact", layout_det_vibration: "Vibration", layout_det_glass: "Glass break", det_open: "Open", det_closed: "Closed", det_vibrating: "Vibration detected", det_still: "Still", det_glass_break: "Glass break", section_screen_source: "Input source", screen_source: "Input",
     type_network: "Network device (switch, NAS, server)", group_network: "Network and servers", layout_net_switch: "Switch", layout_net_server: "Server", layout_net_nas: "NAS", layout_net_rack: "Rack", net_ports_count: "Ports drawn", net_bays: "NAS bays", net_online: "Online", net_update: "Update", net_update_available: "Update available", net_guest_wifi: "Guest Wi-Fi", net_on: "On", net_off: "Off", router_style: "Model", router_style_generic: "Router with antennas", router_style_fritz: "FRITZ!Box (upright)", router_style_fritz_flat: "FRITZ!Box (flat)", net_busy: "Busy", net_alert: "Alert", net_warn: "Disk to watch", section_net_cpu: "CPU usage (%)", section_net_memory: "Memory usage (%)", section_net_volume: "Volume used (%)", section_net_download: "Download rate", section_net_upload: "Upload rate", section_net_ports: "Active ports", net_ports_total: "Port count", section_net_poe: "PoE power", section_net_problem: "Problem alert", section_net_temperature: "Temperature", net_temp_alert: "Alert above this temperature (\u00b0C)", net_busy_threshold: "Busy above this rate (Mbit/s)", net_line_rate: "Throughput", net_line_load: "Load", net_line_volume: "Volume", section_net_disk1: "Disk 1", section_net_disk2: "Disk 2", section_net_disk3: "Disk 3", section_net_disk4: "Disk 4", section_net_disk5: "Disk 5", section_net_disk6: "Disk 6", section_net_disk7: "Disk 7", section_net_disk8: "Disk 8",
-    type_robot: "Robot (vacuum, mop, mower)", layout_robot_vacuum: "Robot vacuum", layout_robot_mop: "Mopping robot", layout_robot_combo: "Vacuum and mop robot", layout_robot_mower: "Robot mower", section_robot_station: "Base", robot_station_station: "Emptying or washing station", robot_station_base: "Charging base only", robot_shelter: "Shelter over the base", robot_shelter_style: "Shelter style", mower_style: "Mower style", mower_classic: "Classic", mower_navimow: "Navimow, orange wheels", shelter_lean_to: "Wooden lean-to", shelter_shell: "Shell", shelter_garage: "Garage", robot_shelter_color: "Shell colour", delay_starts_in: "Starts in", section_delay: "Delayed start countdown", state_entity_optional: "State entity (optional)", color_green: "Green", color_orange: "Orange", robot_charging: "Charging", robot_docked: "Docked", robot_cleaning: "Cleaning", robot_mopping: "Mopping", robot_mowing: "Mowing", robot_edgecut: "Edge cutting", robot_returning: "Returning to base", robot_emptying: "Emptying the bin", robot_bin_full: "Bin full", robot_low_battery: "Low battery", robot_bag_full: "Bag full", robot_washing: "Washing the pads", robot_drying: "Drying the pads", robot_water_empty: "Water tank empty", robot_rain: "Rain delay", robot_idle: "Stopped", section_robot_status: "Detailed status", section_battery: "Battery", section_robot_bin: "Bin full alert", section_robot_water: "Water tank", section_robot_rain: "Rain", section_robot_error: "Error", section_robot_detergent: "Detergent", section_robot_lds: "Laser sensor (LDS)", section_robot_drying_progress: "Mop drying progress", section_robot_drying_left: "Drying time left", robot_station_tower: "Tall station (Mova style)", robot_station_roborock: "Roborock Ultra station", section_robot_room: "Current room", section_robot_tanks: "Water tanks", robot_tanks_station: "On the station", robot_tanks_side: "Vials on the left", section_robot_style: "Robot's look", robot_style_classic: "Standard", robot_style_turret: "White, raised laser turret (Xiaomi, Roborock)", color_stone: "Stone", robot_station_box: "Rectangular station", robot_station_color: "Station colour", color_gold: "Gold", robot_camera: "Camera module on the robot", section_robot_clean_tank: "Clean water", section_robot_dirty_tank: "Dirty water",
+    type_robot: "Robot (vacuum, mop, mower)", layout_robot_vacuum: "Robot vacuum", layout_robot_mop: "Mopping robot", layout_robot_combo: "Vacuum and mop robot", layout_robot_mower: "Robot mower", section_robot_station: "Base", robot_station_station: "Emptying or washing station", robot_station_base: "Charging base only", robot_shelter: "Shelter over the base", robot_shelter_style: "Shelter style", mower_style: "Mower style", mower_classic: "Classic", mower_navimow: "Navimow, orange wheels", shelter_lean_to: "Wooden lean-to", shelter_shell: "Shell", shelter_garage: "Garage", robot_shelter_color: "Shell colour", delay_starts_in: "Starts in", section_delay: "Delayed start countdown", state_entity_optional: "State entity (optional)", color_green: "Green", color_orange: "Orange", robot_charging: "Charging", robot_docked: "Docked", robot_cleaning: "Cleaning", robot_mopping: "Mopping", robot_mowing: "Mowing", robot_edgecut: "Edge cutting", robot_returning: "Returning to base", robot_emptying: "Emptying the bin", robot_bin_full: "Bin full", robot_low_battery: "Low battery", robot_bag_full: "Bag full", robot_washing: "Washing the mop", robot_drying: "Drying the mop", robot_water_empty: "Water tank empty", robot_rain: "Rain delay", robot_idle: "Stopped", section_robot_status: "Detailed status", section_battery: "Battery", section_robot_bin: "Bin full alert", section_robot_water: "Water tank", section_robot_rain: "Rain", section_robot_error: "Error", section_robot_detergent: "Detergent", section_robot_lds: "Laser sensor (LDS)", section_robot_drying_progress: "Mop drying progress", section_robot_drying_left: "Drying time left", robot_station_tower: "Tall station (Mova style)", robot_station_roborock: "Roborock Ultra station", section_robot_task: "Current task", section_robot_room: "Current room", section_robot_tanks: "Water tanks", robot_tanks_station: "On the station", robot_tanks_side: "Vials on the left", section_robot_style: "Robot's look", robot_style_classic: "Standard", robot_style_turret: "White, raised laser turret (Xiaomi, Roborock)", color_stone: "Stone", robot_station_box: "Rectangular station", robot_station_color: "Station colour", color_gold: "Gold", robot_camera: "Camera module on the robot", section_robot_clean_tank: "Clean water", section_robot_dirty_tank: "Dirty water",
     type_pool_pump: "Pool pump", pool_filtering: "Filtering", pool_chlorinating: "Chlorine injection", pool_backwash: "Backwash", pool_frost: "Frost protection", pool_light_on: "light on", section_water_temperature: "Water temperature", section_air_temperature: "Air temperature", section_ph: "pH", section_redox: "RedOx (ORP)", section_filtration_time: "Filtration time today", section_filter_pressure: "Filter pressure", pool_pressure_alert: "Alert above this pressure (bar)", section_pool_mode: "Pump mode", section_chlorine_pump: "Chlorine pump", section_chlorine_level: "Chlorine tank level", section_backwash: "Backwash", section_frost: "Frost protection", section_pool_alert: "Alert", pool_line_water: "Water", pool_line_air: "Air", pool_line_filtered: "Filtered today", pool_line_pressure: "Pressure", pool_line_chlorine: "Chlorine tank", pool_line_mode: "Mode",
     history_last: "Last {h} h", show_history: "Show the history", section_history: "History sensor", history_hours: "Hours of history", history_empty: "No history yet", history_last_days: "Last {d} days", history_chip_h: "{h} h", history_chip_d: "{d} d", history_periods: "History periods", history_total: "Total", delay_set: "Delayed start", delay_none: "None", section_delay_set: "Delayed start setting", hide_when_off: "Show only the state when off", robot_winter: "Winter storage", section_robot_winter: "Winter storage switch",
     type_scale: "Bathroom scale", scale_weighed: "Weighed", scale_goal_reached: "Goal reached", section_weight_goal: "Weight goal", scale_goal_value: "Weight goal, without a sensor", section_fat_ratio: "Body fat (%)", section_fat_mass: "Fat mass", section_muscle_mass: "Muscle mass", section_bone_mass: "Bone mass", scale_line_goal: "Goal", scale_line_fat: "Fat", scale_line_muscle: "Muscle", scale_line_bone: "Bone", scale_to_lose: "to lose", scale_to_gain: "to gain",
@@ -200,6 +200,7 @@ const T = {
     type_drying_rack: "Wall drying rack", layout_rack_box: "Fold-down box", layout_rack_accordion: "Accordion under a shelf", layout_rack_frame: "Tilting wooden frame", rack_open: "Unfolded", rack_closed: "Folded",
     type_power_strip: "Power strip", layout_strip_shelly: "Shelly Power Strip", layout_strip_classic: "Classic power strip", layout_strip_plug: "Smart plug", mower_color: "Mower colour", tank_color: "Tank colour", layout_tool_planer: "Planer thicknesser", layout_tool_band_saw: "Band saw", layout_tool_scroll_saw: "Scroll saw", layout_tool_bench_grinder: "Bench grinder", layout_tool_belt_grinder: "Belt grinder", layout_tool_press: "Workshop press", layout_tool_welder: "Welder", layout_tool_plasma_cutter: "Plasma cutter", chg_target_tool: "Power tool battery", tool_welding: "Welding", tool_cutting: "Cutting", tool_grinding: "Grinding", tool_pressing: "Pressing", battery_color: "Battery colour", color_teal: "Teal", vacuum_color: "Vacuum cleaner colour", thermomix_color: "Thermomix colour", shade_color: "Shade colour", color_fir_green: "Fir green", color_lime: "Lime green", strip_on: "On", strip_off: "Off", strip_running: "In use", strip_usb: "USB ports", strip_orientation: "Orientation", strip_or_horizontal: "Horizontal", strip_or_vertical: "Vertical, names beside the sockets", section_outlets: "Sockets", outlets_count: "Number of sockets", outlet: "Socket", outlet_power: "Socket power", outlet_name: "Socket name",
     layout_hd_straightener: "Hair straightener", st_heating: "Heating", st_ready: "Ready", st_on_for: "On for", straightener_ready_temperature: "Ready from (\u00b0C)",
+    layout_lamp_mirror_cabinet: "Mirror cabinet", cabinet_doors: "Doors", cabinet_light: "Cabinet light", cabinet_light_top: "Top and underneath", cabinet_light_frame: "Around the mirror and underneath", cabinet_color: "Cabinet colour",
     layout_spk_subwoofer: "Subwoofer", layout_spk_sonos_sub: "Sonos Sub", layout_spk_yamaha_sub: "Yamaha NS-SW700", layout_spk_focal_cub: "Focal Cub", layout_spk_turntable: "Turntable", layout_spk_hifi: "Hi-fi system", layout_spk_dab_radio: "DAB+ radio", layout_spk_clock_radio: "Clock radio", layout_spk_cd_player: "CD player", layout_spk_cassette_deck: "Cassette deck", layout_str_bluray: "Blu-ray player", layout_str_dvd: "DVD player", layout_str_vhs: "VHS video recorder", proj_screen: "Motorised projector screen", tv_lift: "Motorised TV lift", layout_cov_bed: "Adjustable bed", layout_cov_recliner: "Power recliner", layout_cov_desk: "Sit-stand desk", cov_raising: "Raising", cov_lowering: "Lowering", cov_raised: "Raised", cov_flat: "Flat", cov_raised_at: "Raised {pct} %", cov_reclining: "Reclining", cov_sitting_up: "Sitting up", cov_reclined: "Reclined", cov_upright: "Upright", cov_reclined_at: "Reclined {pct} %", cov_standing: "Standing", cov_sitting: "Sitting", cov_height: "Height", cov_foot: "Foot section", cov_massage: "Massage", layout_pump_pond: "Pond pump", layout_mirror: "Smart mirror", mirror_weather: "Weather", type_smart_toilet: "Shower toilet", wc_washing: "Washing", wc_drying: "Drying", wc_lid_open: "Lid open", wc_seat_heat: "Heated seat", wc_lid: "Lid", wc_presence: "Presence", wc_night_light: "Night light", layout_con_racing_sim: "Racing simulator", layout_spk_jukebox: "Jukebox", layout_lamp_barrel_bar: "Barrel bar", bar_open: "Open", bar_closed: "Closed", curtain_color: "Curtain colour", color_beige: "Beige",
     type_water_dispenser: "Water dispenser", layout_wd_under_sink: "Under the sink", layout_wd_column: "Standing column", wd_standby: "Standby", wd_cooling: "Cooling", wd_carbonating: "Carbonating", wd_dispensing_still: "Still water", wd_dispensing_cold: "Cold water", wd_dispensing_sparkling: "Sparkling water", wd_refilling: "Refilling", wd_dispensed: "Water dispensed", wd_co2: "CO\u2082", wd_maintenance: "Maintenance", wd_low: "Low", wd_due: "Due", wd_ok: "OK", wd_dispensing_entity: "Dispensing", wd_mode_entity: "Water selection", wd_refill_entity: "Tank refilling", cooling_threshold: "Cooling from (W)", carbonation_threshold: "Carbonating from (W)",
     layout_con_arcade_bartop: "Arcade bartop", layout_con_arcade_upright: "Arcade cabinet", layout_con_pincab: "Pinball cabinet (pincab)", arcade_color: "Frame colour", arcade_p1_color: "Player 1 colour", arcade_p2_color: "Player 2 colour", con_system: "System", con_game_image: "Game picture", color_purple: "Purple",
@@ -3216,13 +3217,15 @@ const TYPE_AUTO_PATTERNS = {
     robot_clean_mode_entity: /clean\w*.?mode|work.?mode|mode.?(de.?)?(nettoy|travail)|reinigungs.?modus|betriebsmodus/i,
     robot_error_entity: /error|erreur|fault|fehler/i,
     robot_rain_entity: /rain|pluie|regen/i,
-    // Dreame and Mova (#175): the cleaning's progress, the pads' drying,
+    // Dreame and Mova (#175): the cleaning's progress, the mop's drying,
     // the station's detergent and the laser turret.
     progress_entity: /^(?!.*(dry|sechage|trockn)).*(cleaning_?progress|progression_du_nettoyage|reinigungsfortschritt)/i,
     robot_drying_progress_entity: /drying_?progress|progression_du_sechage|trocknungsfortschritt/i,
     robot_drying_left_entity: /drying_?(left|remaining|time_?left)|temps_restant_de_sechage|sechage_restant|restliche_trocknungszeit/i,
     robot_detergent_entity: /^(sensor|binary_sensor)\.(?!.*(auto_?add|dosing|switch)).*(detergent|detergente|reinigungsmittel|nettoyant)/i,
     robot_lds_entity: /(^|[._])lds([._]|$)/i,
+    // Dreame's task type (#175).
+    robot_task_entity: /^sensor\..*(task_?type|type_de_tache)$/i,
     // Dreame and Roborock name the room being cleaned.
     robot_room_entity: /^sensor\..*(current_?room|piece_actuelle|aktueller_raum)$/i,
   },
@@ -3899,6 +3902,15 @@ function autoSuggest(hass, cfg, sectionsFor) {
     const base = String(cfg.state_entity).split(".")[1] || "";
     const own = (dom, attr, suffix) => Object.keys(hass.states).find((id) => id.startsWith(`${dom}.${base}`) && (attr ? (hass.states[id].attributes || {})[attr] !== undefined : id.endsWith(suffix)));
     const found = { alarms_entity: own("sensor", "next_alarm_status"), timers_entity: own("sensor", "next_timer_status"), alarm_volume_entity: own("number", "", "_alarm_volume") };
+    // A Voice PE's own entities: on its device, or by its exact name when the
+    // player is Music Assistant's, on a device apart. A second Voice PE only
+    // adds to that name.
+    if (isVoicePe(cfg, stateObj(hass, cfg.state_entity))) {
+      const name = base.replace(/_media_player$/, "");
+      const pick = (dom, end) => siblings.find((id) => id.startsWith(`${dom}.`) && id.endsWith(`_${end}`)) || [`${dom}.${name}_${end}`].find((id) => hass.states[id]);
+      Object.assign(found, { satellite_entity: pick("assist_satellite", "assist_satellite"), mic_mute_entity: pick("switch", "mute"), light_entity: pick("light", "led_ring"),
+        timer_ringing_entity: pick("switch", "timer_ringing"), timers_entity: pick("timer_list", "timers") });
+    }
     for (const [f, id] of Object.entries(found)) if (id && !cfg[f] && allowed.has(f)) patch[f] = id;
   }
   if (type === "network") Object.assign(patch, netSuggest(hass, cfg));
@@ -5052,7 +5064,7 @@ const ROBOT_STYLES = ["classic", "turret"];
 const ROBOT_TANKS = ["station", "side"];
 const ROBOT_ONLY_FIELDS = ["robot_style", "robot_tanks", "robot_layout", "robot_station", "robot_station_color", "robot_camera", "robot_shelter", "robot_shelter_style", "mower_style", "mower_color", "robot_shelter_color", "robot_floor", "robot_floor_color", "robot_controls", "away_threshold", "robot_status_entity", "robot_bin_entity",
   "shortcut_entities", "robot_water_entity", "robot_clean_mode_entity", "robot_clean_tank_entity", "robot_dirty_tank_entity", "robot_rain_entity", "robot_error_entity", "robot_winter", "robot_winter_entity",
-  "robot_detergent_entity", "robot_lds_entity", "robot_drying_progress_entity", "robot_drying_left_entity", "robot_room_entity"];
+  "robot_detergent_entity", "robot_lds_entity", "robot_drying_progress_entity", "robot_drying_left_entity", "robot_room_entity", "robot_task_entity"];
 // A robot by its name, its maker's or its integration's. A robot cook is a
 // cooker, so the word robot needs what it does.
 const ROBOT_NAME_RE = /winbot|dolphin|sileno|tapo.?rv\d+|proscenic|hombot|ambrogio|tineco|aspirateur.?balai|floor.?one|ifloor|laveur.?de.?sol|floor.?washer|nass.?trocken|lavapavimenti|stick.?vac|cordless.?vac|akkusauger|stielsauger|roomba|braava|roborock|ecovacs|deebot|dreame|neato|eufy.?clean|robovac|xiaomi.?vacuum|conga|robot.?(vacuum|aspir|mop|laveur|mower|tondeuse)|robot.?(clean|sweep)|vacuum|aspirateur|saugroboter|staubsauger|wischroboter|aspiradora|aspirapolvere|robotstofzuiger|stofzuiger|dammsugare|st(o|\u00f8)vsuger|odkurzacz|vysavac|landroid|automower|mammotion|navimow|(^|[^a-z])luba([^a-z]|$)|lawn.?mower|(^|[^a-z])mower|tondeuse|m(a|ae|\u00e4)hroboter|robotmaaier|grasmaaier|cortac(e|\u00e9)sped|tosaerba|corta.?relva|robotgr(a|\u00e4)sklipp|robotgressklipp|robotpl(a|\u00e6)neklipp|kosiarka|sekacka|\u626b\u5730|\u5438\u5c18|\u62d6\u5730|\u5272\u8349|\u043f\u044b\u043b\u0435\u0441\u043e\u0441|\u0433\u0430\u0437\u043e\u043d\u043e\u043a\u043e\u0441/;
@@ -5425,7 +5437,19 @@ function robotTank(hass, id) {
   if (n) return { pct: Math.max(0, Math.min(100, Number(n.state))), raised: null };
   const s = stateObj(hass, id);
   if (!s || ["unknown", "unavailable"].includes(String(s.state))) return null;
-  return { pct: null, raised: robotRaised(hass, id, /empty|low|short|lack|vide|leer|full|plein|voll/) };
+  // Taken out, or "not installed or full" (Dreame, #175): worth a look, in the
+  // sensor's own words.
+  const out = /(^|_)not_?(installed|available|present|attached)|missing|removed|absent/.test(stripAccents(String(s.state)).trim().toLowerCase().replace(/[\s-]+/g, "_"));
+  return { pct: null, raised: out || robotRaised(hass, id, /empty|low|short|lack|vide|leer|full|plein|voll/), out };
+}
+
+// The job in hand, in the integration's words (#175): Dreame's task type.
+const ROBOT_NO_TASK = ["unknown", "unavailable", "none", "idle", ""];
+// The harder ones, that light the two ends of the robot's strip.
+const ROBOT_BOOST_RE = /boost|intensi|pressuri[sz]ed|increased_drum|turbo/;
+function robotTask(hass, cfg) {
+  const s = cfg.robot_task_entity ? stateObj(hass, cfg.robot_task_entity) : null;
+  return s && !ROBOT_NO_TASK.includes(String(s.state).trim().toLowerCase()) ? s : null;
 }
 
 function robotBattery(hass, cfg, st) {
@@ -6587,7 +6611,7 @@ const MAILBOX_COLORS_3D = Object.keys(MB3_PAL);
 // A lamp, read from its light entity: on or off, how bright, in what colour,
 // and whether an effect runs. A switch or a helper only says on or off, and
 // the lamp is drawn in the warm white of a bulb.
-const LAMP_ONLY_FIELDS = ["lamp_layout", "candle_color", "curtain_color", "shade_color", "stair_material", "stair_wall", "sofa_color", "spots", "timer_entity", "motion_entity", "light_color", "scene_entity", "diy_scene_entity", "music_entity", "laser_entity", "rotation_entity", "sound_entity", "sound_volume_entity"];
+const LAMP_ONLY_FIELDS = ["lamp_layout", "candle_color", "curtain_color", "shade_color", "stair_material", "stair_wall", "sofa_color", "cabinet_doors", "cabinet_light", "cabinet_color", "spots", "timer_entity", "motion_entity", "light_color", "scene_entity", "diy_scene_entity", "music_entity", "laser_entity", "rotation_entity", "sound_entity", "sound_volume_entity"];
 // The sofa a strip lights from under (#146): its frame and its cushions.
 const SOFA_COLORS = {
   grey: ["#8a94a0", "#66707b", "#9aa4b0", "#7a8490", "#66707b"],
@@ -6602,7 +6626,20 @@ const SHADE_COLORS = {
   green: ["#2f6b5a", "#5fa98f", "#245446"], black: ["#1f2327", "#4f565d", "#15181b"], white: ["#cfd5da", "#ffffff", "#b5bdc4"],
   grey: ["#6f777e", "#aeb5bb", "#555c63"], blue: ["#1d4c8f", "#4f8fd9", "#163b70"], yellow: ["#c99a00", "#ffd84d", "#9a7600"], red: ["#8e1f1f", "#d84343", "#6d1616"],
 };
-const LAMP_LAYOUTS = ["barrel_bar", "bulb", "bedside", "floor", "floor_tree", "light_bar", "light_bar_table", "torch", "pendant", "ceiling", "ceiling_panel", "ceiling_ring", "strip", "strip_cove", "strip_plinth", "strip_baseboard", "strip_slats", "strip_sofa", "strip_tv", "spot", "spot_track", "spot_surface", "spot_updown", "panels", "desk", "wall", "wall_lantern", "wall_porch", "wall_globe", "candle", "tealight", "star_projector", "star_ball", "star_drum", "star_astronaut", "stair", "stair_under", "garden_spot", "garden_tree", "flood", "flood_pir", "bollard", "string", "curtain", "icicle", "festoon", "squares", "hue_bulb", "hue_go", "hue_go_table", "hue_bloom", "hue_iris", "hue_play", "hue_twilight", "hue_calla", "hue_lily", "hue_welcome", "hue_being"];
+// A bathroom mirror cabinet: its body, [light, dark, edge], its doors, and
+// where its light sits.
+const CABINET_COLORS = {
+  grey: ["#a9b1ba", "#868f99", "#747d87"], oak: ["#dcb98a", "#c39a66", "#a9824f"], brown: ["#8f6543", "#6d4a2f", "#573a24"],
+  white: ["#fbfcfd", "#e3e7eb", "#b9c1c9"], black: ["#3a3f45", "#23272b", "#15181b"],
+};
+const CABINET_COLOR_NAMES = Object.keys(CABINET_COLORS);
+const CABINET_LIGHTS = ["top", "frame"];
+const CABINET_DOORS = [1, 2, 3];
+const cabinetLightOf = (cfg) => (CABINET_LIGHTS.includes(cfg.cabinet_light) ? cfg.cabinet_light : "top");
+const cabinetDoorsOf = (cfg) => (CABINET_DOORS.includes(Number(cfg.cabinet_doors)) ? Number(cfg.cabinet_doors) : 2);
+// Left out, a framed cabinet is oak and the others are grey.
+const cabinetColorOf = (cfg) => (CABINET_COLOR_NAMES.includes(cfg.cabinet_color) ? cfg.cabinet_color : cabinetLightOf(cfg) === "frame" ? "oak" : "grey");
+const LAMP_LAYOUTS = ["barrel_bar", "bulb", "bedside", "floor", "floor_tree", "light_bar", "light_bar_table", "torch", "pendant", "ceiling", "ceiling_panel", "ceiling_ring", "strip", "strip_cove", "strip_plinth", "strip_baseboard", "strip_slats", "strip_sofa", "strip_tv", "spot", "spot_track", "spot_surface", "spot_updown", "panels", "desk", "wall", "wall_lantern", "wall_porch", "wall_globe", "mirror_cabinet", "candle", "tealight", "star_projector", "star_ball", "star_drum", "star_astronaut", "stair", "stair_under", "garden_spot", "garden_tree", "flood", "flood_pir", "bollard", "string", "curtain", "icicle", "festoon", "squares", "hue_bulb", "hue_go", "hue_go_table", "hue_bloom", "hue_iris", "hue_play", "hue_twilight", "hue_calla", "hue_lily", "hue_welcome", "hue_being"];
 // The classic Philips Hue lamps, drawn after the real ones. Their finish:
 // white or black, a gold Iris, an aluminium Being. [side, light, side, edge].
 const HUE_LAYOUTS = ["hue_bulb", "hue_go", "hue_go_table", "hue_bloom", "hue_iris", "hue_play", "hue_twilight", "hue_calla", "hue_lily", "hue_welcome", "hue_being"];
@@ -6717,6 +6754,8 @@ function lampLayoutOf(cfg, st) {
   if (/barrique|barrel|tonneau|tonneaux|(^|[^a-z])fass(bar)?([^a-z]|$)|barril|botte.?bar|(^|[^a-z])vat([^a-z]|$)|wijnvat|beczk/.test(hay)) return "barrel_bar";
   const hue = hueLayoutOf(hay);
   if (hue) return hue;
+  // A bathroom mirror cabinet with its own light, whatever that light is.
+  if (/(mirror|medicine).?cabinet|spiegel.?(schrank|kast)|(armoire|placard).{0,14}miroir|armoire.?de.?toilette|(armario|armadi(o|etto)).{0,8}(espejo|espelho|specchio)|spegelskap|speilskap|spejlskab|szafka.{0,4}lustr|zrcadlov.{0,3}skrin|tukros.?szekreny|aynali.?dolap/.test(hay)) return "mirror_cabinet";
   // A star projector (#181), not a planetarium's lamp nor a floodlight.
   if (/(^|[^a-z])(star(ry|s)?|galax(y|ie|ia)|nebula|nebuleuse|aurora|night.?sky|stern(en|enhimmel)?|sterren(hemel)?|gwiazd)([^a-z]|.?light.?|.?licht.?)?(projector|projecteur|projektor|proyector|proiettore|projetor|beamer)/.test(hay)
     || /(projecteur|proyector|proiettore|projetor|projektor|lampe|lampara|lampada).{0,4}([^a-z])(etoiles?|ciel.?etoile|galaxies?|galaxias?|galassia|estrellas|estrelas|stelle|gwiazd|nebuleuse|aurore)([^a-z]|$)/.test(hay)
@@ -7171,7 +7210,7 @@ const SUB_NAME_RE = /sub.?woofer|(^|[^a-z])woofer|caisson.?(de.?)?(basses?|grave
 // The models drawn as a subwoofer on its own: on a plug, on is in operation.
 const SUB_LAYOUTS = ["subwoofer", "sonos_sub", "yamaha_sub", "focal_cub"];
 const isSubName = (hay) => SUB_NAME_RE.test(hay) && !/sound.?bar|barre.?de.?son|klangleiste/.test(hay);
-const SPEAKER_LAYOUTS = ["turntable", "hifi", "dab_radio", "clock_radio", "cd_player", "cassette_deck", "jukebox", "smart", "homepod_mini", "sonos_one", "sonos_era100", "sonos_era300", "sonos_move", "soundbar", "bose_wave", "bose_500", "bose_soundlink", "bose_soundbar", "bookshelf", "subwoofer", "sonos_sub", "yamaha_sub", "focal_cub", "echo_dot", "nest_mini", "sonos_five", "sonos_play", "sonos_roam", "sonos_ray", "sonos_amp", "sonos_port", "bose_ultra", "bose_portable", "bose_amp", "echo_dot_max", "focal_bird", "focal_od6", "denon_avr", "avr", "wiim_amp", "smart_clock"];
+const SPEAKER_LAYOUTS = ["turntable", "hifi", "dab_radio", "clock_radio", "cd_player", "cassette_deck", "jukebox", "smart", "homepod_mini", "sonos_one", "sonos_era100", "sonos_era300", "sonos_move", "soundbar", "bose_wave", "bose_500", "bose_soundlink", "bose_soundbar", "bookshelf", "subwoofer", "sonos_sub", "yamaha_sub", "focal_cub", "echo_dot", "nest_mini", "voice_pe", "sonos_five", "sonos_play", "sonos_roam", "sonos_ray", "sonos_amp", "sonos_port", "bose_ultra", "bose_portable", "bose_amp", "echo_dot_max", "focal_bird", "focal_od6", "denon_avr", "avr", "wiim_amp", "smart_clock"];
 // Streaming boxes (#97). The app a box is in: its colour and its mark, read
 // from the app's name or its package. A launcher is the home screen.
 const STR_APPS = [
@@ -7325,7 +7364,7 @@ const NT_ONLY_FIELDS = {
   water_dispenser: ["water_dispenser_layout", "dispensing_entity", "dispense_mode_entity", "refill_entity", "water_total_entity", "co2_cylinder_entity", "maintenance_entity", "cooling_threshold", "carbonation_threshold"],
   gas_fireplace: ["flame_entity", "flame_height_entity", "thermostat_entity", "pilot_entity"],
   fingerbot: ["fingerbot_layout", "fingerbot_color", "bot_mode_entity", "lower_entity", "upper_entity", "sustain_entity", "reverse_entity", "touch_entity"],
-  speaker: ["speaker_layout", "speaker_color", "soundbar_tv", "soundbar_sub", "alarms_entity", "timers_entity", "alarm_volume_entity"],
+  speaker: ["speaker_layout", "speaker_color", "soundbar_tv", "soundbar_sub", "alarms_entity", "timers_entity", "alarm_volume_entity", "satellite_entity", "mic_mute_entity", "timer_ringing_entity"],
   console: ["console_layout", "game_entity", "playtime_entity", "playtime_left_entity", "system_entity", "image_entity", "arcade_color", "arcade_p1_color", "arcade_p2_color"],
   streamer: ["streamer_layout", "app_entity"],
   climate_sensor: ["climate_sensor_layout", "co2_entity", "co2_warning", "co2_alert", "netatmo_color"],
@@ -7643,9 +7682,12 @@ function detectorModelOf(cfg, st, layout) {
     : /sonoff|snzb|ewelink/.test(hay) ? "sonoff" : "";
   return list.includes(brand) ? brand : list[0];
 }
+const VOICE_PE_RE = /(^|[^a-z])(home.?assistant.?voice([^a-z]|$)|voice.?(pe([^a-z]|$)|preview))/;
 function speakerLayoutOf(cfg, st) {
   if (SPEAKER_LAYOUTS.includes(cfg.speaker_layout)) return cfg.speaker_layout;
   const hay = stripAccents(`${cfg.state_entity || ""} ${cfg.name || ""} ${stHay(st)}`).toLowerCase();
+  // A Voice PE first: the room in its name may be a radio's or an arc's.
+  if (VOICE_PE_RE.test(hay)) return "voice_pe";
   // The Wi-Fi ones the device registry names (#95): Bose before its soundbar,
   // whose name also says Ultra.
   // Focal and Denon (HACF #172): the Bird on its tripod, the 100 OD6 on its
@@ -7699,6 +7741,7 @@ function speakerLayoutOf(cfg, st) {
   if (/bookshelf|sonos.?play.?3|(^|[^a-z])(kef|denon|yamaha|marantz|monitor)([^a-z]|$)|bibliotheque|regallautsprecher/.test(hay)) return "bookshelf";
   return "smart";
 }
+const isVoicePe = (cfg, st) => speakerLayoutOf(cfg, st) === "voice_pe";
 // A console's model, by its name: the generation of a PlayStation, which
 // Xbox, which Switch, the retro ones; a brand alone draws its latest.
 function consoleLayoutOf(cfg, st) {
@@ -9623,8 +9666,22 @@ function ntReadOf(type, hass, cfg, st, watts, threshold) {
     const ls = cfg.light_entity ? stateObj(hass, cfg.light_entity) : null;
     const lightOn = !!ls && ["on", "true"].includes(String(ls.state).toLowerCase());
     const lrgb = ls && Array.isArray(ls.attributes.rgb_color) ? ls.attributes.rgb_color : null;
-    if (ls && !HA_OFFLINE_STATES.includes(String(ls.state).toLowerCase())) lines.push({ key: "spk_light", icon: lightOn ? "mdi:led-strip-variant" : "mdi:led-strip-variant-off", label: t(hass, "section_light"), value: t(hass, lightOn ? "lamp_on" : "lamp_off"), entity: cfg.light_entity });
-    const draw = { kind, on: playing, st: playing ? "playing" : paused ? "paused" : offish ? "off" : "idle", muted: !!a.is_volume_muted && !offish, color: speakerColorOf(cfg, st),
+    if (ls && !HA_OFFLINE_STATES.includes(String(ls.state).toLowerCase())) lines.push({ key: "spk_light", icon: isVoicePe(cfg, st) ? "mdi:circle-double" : lightOn ? "mdi:led-strip-variant" : "mdi:led-strip-variant-off", label: t(hass, "section_light"), value: t(hass, lightOn ? "lamp_on" : "lamp_off"), entity: cfg.light_entity });
+    // A voice satellite's assistant and its microphone switch: its light ring
+    // shows both, whatever its player says: that may be Music Assistant's.
+    const sat = cfg.satellite_entity ? stateObj(hass, cfg.satellite_entity) : null;
+    const voice = sat ? String(sat.state).toLowerCase() : "";
+    const mic = cfg.mic_mute_entity ? stateObj(hass, cfg.mic_mute_entity) : null;
+    const micMuted = !!mic && ["on", "true"].includes(String(mic.state).toLowerCase());
+    const satLine = ntLine(hass, cfg, "spk_satellite", "mdi:account-voice", "section_satellite", cfg.satellite_entity);
+    if (satLine) lines.push(satLine);
+    // Its timers: Home Assistant's timer_list only says how many run, the
+    // satellite's own switch that one rings.
+    const ringing = !!cfg.timer_ringing_entity && ntOnOff(hass, cfg.timer_ringing_entity);
+    const running = domainOf(cfg.timers_entity || "") === "timer_list" ? numberOrNull((stateObj(hass, cfg.timers_entity) || {}).state) : null;
+    if (ringing || running > 0) lines.push({ key: "spk_timers", icon: ringing ? "mdi:timer-alert-outline" : "mdi:timer-outline", label: t(hass, "section_timers"),
+      value: ringing ? t(hass, "spk_ringing") : String(running), entity: ringing ? cfg.timer_ringing_entity : cfg.timers_entity, warn: ringing });
+    const draw = { kind, on: playing, ringing, voice, micMuted, silent: !offish && (!!a.is_volume_muted || numberOrNull(a.volume_level) === 0), st: playing ? "playing" : paused ? "paused" : offish ? "off" : "idle", muted: !!a.is_volume_muted && !offish, color: speakerColorOf(cfg, st),
       tv: cfg.soundbar_tv !== false, sub: cfg.soundbar_sub === true,
       cabinet: !!ls, light: lightOn, lightColor: ttLightColor(cfg.light_entity, lrgb), lightAgo: ttAgo(ls), armAgo: ttAgo(st),
       src: a.source || a.app_name || "", sound: a.sound_mode || "", vol: numberOrNull(a.volume_level),
@@ -10081,7 +10138,15 @@ function ntControls(hass, cfg, type) {
     if (domainOf(target) === "media_player") out.push({ key: "play_pause", entity: target, icon: playing ? "mdi:pause" : "mdi:play", label: t(hass, "play_pause"), on: playing, service: "media_play_pause" });
   }
   // The LED strip over a record player (HACF #263).
-  if (type === "speaker" && cfg.light_entity && stateObj(hass, cfg.light_entity) && ["light", "switch", "input_boolean"].includes(domainOf(cfg.light_entity))) out.push({ key: "spk_light", entity: cfg.light_entity, icon: "mdi:led-strip-variant", label: t(hass, "section_light"), on: ntOnOff(hass, cfg.light_entity) });
+  if (type === "speaker" && cfg.light_entity && stateObj(hass, cfg.light_entity) && ["light", "switch", "input_boolean"].includes(domainOf(cfg.light_entity))) out.push({ key: "spk_light", entity: cfg.light_entity, icon: isVoicePe(cfg, st) ? "mdi:circle-double" : "mdi:led-strip-variant", label: t(hass, "section_light"), on: ntOnOff(hass, cfg.light_entity) });
+  if (type === "speaker" && cfg.mic_mute_entity && stateObj(hass, cfg.mic_mute_entity)) {
+    const muted = ntOnOff(hass, cfg.mic_mute_entity);
+    out.push({ key: "spk_mic", entity: cfg.mic_mute_entity, icon: muted ? "mdi:microphone-off" : "mdi:microphone", label: t(hass, "section_mic_mute"), on: muted });
+  }
+  // A timer that rings: a tap stops it.
+  if (type === "speaker" && cfg.timer_ringing_entity && ntOnOff(hass, cfg.timer_ringing_entity)) {
+    out.push({ key: "spk_ring_stop", entity: cfg.timer_ringing_entity, icon: "mdi:alarm-off", label: t(hass, "spk_ringing"), on: true, service: "turn_off" });
+  }
   // A finger bot's press (HACF #163): a press on a button, on in click mode
   // (it lifts its arm by itself), on and off in switch mode. And the plug
   // that charges it, when it has one.
@@ -11369,7 +11434,7 @@ function requestDrawing(key) {
   drawState[key] = "loading";
   import(assetUrl(`ha-appliance-card-draw-${key}.js`))
     .then((m) => {
-      if (!drawDeps) drawDeps = { __v: CARD_VERSION, ARC_BUTTONS, ARC_COLORS, BATTERY_LAYOUTS, BBQ_LAYOUTS, BLANKET_COLORS, CAMERA_LAYOUTS, CANDLE_COLORS, CHARGER_MODES, CO2_ALERT, CO2_COLORS, CO2_WARN, CONVECTOR_LAYOUTS, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FT_FLAVORS, GAS_COLORS, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MOWER_COLORS, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_FLOOR_COLORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHADE_COLORS, SHELTER_COLORS, SOFA_COLORS, SOLAR_LAYOUTS, STAIR_MATERIALS, STAR_LAYOUTS, T, TANK_COLORS, TOASTER_LAYOUTS, TOOL_PACK_COLORS, TREE_PALETTES, TV_LIFT_LAYOUTS, VACUUM_COLORS, VEHICLE_COLORS, co2LevelOf, cvF, esc, hueFinishOf, lampColorOf, ntPhotoArea, ntTint, numberOrNull, photoH, t, thsColor, zoneColumns };
+      if (!drawDeps) drawDeps = { __v: CARD_VERSION, ARC_BUTTONS, ARC_COLORS, BATTERY_LAYOUTS, BBQ_LAYOUTS, BLANKET_COLORS, CABINET_COLORS, CAMERA_LAYOUTS, CANDLE_COLORS, CHARGER_MODES, CO2_ALERT, CO2_COLORS, CO2_WARN, CONVECTOR_LAYOUTS, DIFFUSER_LAYOUTS, DOOR_TRANS_S, EV_FLOW_DEFAULT, FT_FLAVORS, GAS_COLORS, HRV_LAYOUTS, LAMP_LAYOUTS, LAMP_SPOTS, LAMP_WARM, LAPTOP_COLORS, MAILBOX_LAYOUTS, MAILBOX_MAX_LETTERS, MB3_PAL, MOWER_COLORS, MW_DISHES, NETATMO_COLORS, NET_LAYOUTS, OVEN_DISHES, RACK_TRANS_S, ROBOT_FLOORS, ROBOT_FLOOR_COLORS, ROBOT_LAYOUTS, SCREEN_LAYOUTS, SCREEN_LIT, SCREEN_TABLETS, SHADE_COLORS, SHELTER_COLORS, SOFA_COLORS, SOLAR_LAYOUTS, STAIR_MATERIALS, STAR_LAYOUTS, T, TANK_COLORS, TOASTER_LAYOUTS, TOOL_PACK_COLORS, TREE_PALETTES, TV_LIFT_LAYOUTS, VACUUM_COLORS, VEHICLE_COLORS, co2LevelOf, cvF, esc, hueFinishOf, lampColorOf, ntPhotoArea, ntTint, numberOrNull, photoH, t, thsColor, zoneColumns };
       drawn[key] = m.default(drawDeps);
       drawState[key] = "ready";
       for (const fn of Array.from(langListeners)) {
@@ -15641,7 +15706,8 @@ class ApplianceCard extends HTMLElement {
       if (mst) extraLines.push({ key: "lamp_motion", icon: motion ? "mdi:motion-sensor" : "mdi:motion-sensor-off", label: t(hass, "section_motion"), value: t(hass, motion ? "det_line_detected" : "det_line_clear"), entity: cfg.motion_entity, caution: motion });
       lampDraw = { mode: l.mode, rgb: l.rgb, pct: l.pct, fx: !!l.effect, layout: lpLayout, spots: lampSpotsOf(cfg, st), motion, pace: lampPaceOf(hass, cfg),
         music: lampSwitchOn(hass, cfg.music_entity) === true, laser: lampSwitchOn(hass, cfg.laser_entity), candle: cfg.candle_color, curtain: cfg.curtain_color, shade: cfg.shade_color,
-        stairMaterial: STAIR_MATERIAL_NAMES.includes(cfg.stair_material) ? cfg.stair_material : "oak", stairWall: cfg.stair_wall !== false, sofaColor: SOFA_COLOR_NAMES.includes(cfg.sofa_color) ? cfg.sofa_color : "grey" };
+        stairMaterial: STAIR_MATERIAL_NAMES.includes(cfg.stair_material) ? cfg.stair_material : "oak", stairWall: cfg.stair_wall !== false, sofaColor: SOFA_COLOR_NAMES.includes(cfg.sofa_color) ? cfg.sofa_color : "grey",
+        cabinetDoors: cabinetDoorsOf(cfg), cabinetLight: cabinetLightOf(cfg), cabinetColor: cabinetColorOf(cfg) };
     }
 
     // The HACF drawings: a pump, underfloor heating, a spa, a sauna, an
@@ -15838,7 +15904,7 @@ class ApplianceCard extends HTMLElement {
     }
 
     // A robot, from its own state and its status: the work, the way home, a
-    // pause, the station busy with the bin or the pads, rain on a mower's
+    // pause, the station busy with the bin or the mop, rain on a mower's
     // lawn. On the base it is charging until its battery is full, docked
     // after that.
     let robot = null;
@@ -15897,6 +15963,10 @@ class ApplianceCard extends HTMLElement {
           const cm = stateObj(hass, cfg.robot_clean_mode_entity);
           extraLines.push({ key: "robot_clean_mode", icon: "mdi:broom", label: t(hass, "section_robot_clean_mode"), value: formatInfoValue(cm, hass, null, cfg, cfg.robot_clean_mode_entity), entity: cfg.robot_clean_mode_entity });
         }
+        // The job in hand (#175), when there is one.
+        const task = robotTask(hass, cfg);
+        if (task) extraLines.push({ key: "robot_task", icon: "mdi:clipboard-text-outline", label: t(hass, "section_robot_task"),
+          value: translatedOrClean(hass, task, task.state, cfg), entity: cfg.robot_task_entity });
         // The room it is in (#175), while it is off its base.
         const room = ROBOT_AT_BASE.includes(mode) ? null : stateObj(hass, cfg.robot_room_entity);
         if (room && !["unknown", "unavailable", "none", ""].includes(String(room.state).toLowerCase())) {
@@ -15924,7 +15994,7 @@ class ApplianceCard extends HTMLElement {
           // Low on clean water, or the dirty one nearly full: worth a look.
           const warn = tk.pct !== null ? (clean ? tk.pct <= 15 : tk.pct >= 85) : tk.raised;
           extraLines.push({ key, icon: clean ? "mdi:water" : "mdi:water-opacity", label: t(hass, `section_${key}`),
-            value: tk.pct !== null ? keepTogether(`${Math.round(tk.pct)} %`) : t(hass, tk.raised ? (clean ? "mb_empty" : "bat_full") : "fridge_ok"),
+            value: tk.pct !== null ? keepTogether(`${Math.round(tk.pct)} %`) : tk.out ? translatedOrClean(hass, stateObj(hass, id), stateObj(hass, id).state, cfg) : t(hass, tk.raised ? (clean ? "mb_empty" : "bat_full") : "fridge_ok"),
             entity: id, ...(warn ? { warn: true } : {}) });
         }
       }
@@ -15957,11 +16027,11 @@ class ApplianceCard extends HTMLElement {
       }
       robot = { layout, mode, water: notice === "water" && ["mop", "combo"].includes(layout) ? 0 : water, cleanMode, battery, poolTime, floor: cfg.robot_floor, floorColor: cfg.robot_floor_color, base: cfg.robot_station === "base", shelter: cfg.robot_shelter ? (SHELTER_STYLES.includes(cfg.robot_shelter_style) ? cfg.robot_shelter_style : "lean_to") : "",
         shelterColor: cfg.robot_shelter_color, mowerStyle: mowerStyleOf(cfg, st), mowerColor: cfg.mower_color,
-        box: cfg.robot_station === "box", tower: cfg.robot_station === "tower", roborock: cfg.robot_station === "roborock", boxColor: cfg.robot_station_color, camera: !!cfg.robot_camera, turret: cfg.robot_style === "turret", vials: cfg.robot_tanks === "side", cleanTank: drawClean, dirtyTank: drawDirty, bag, notice,
+        box: cfg.robot_station === "box", tower: cfg.robot_station === "tower", roborock: cfg.robot_station === "roborock", boxColor: cfg.robot_station_color, camera: !!cfg.robot_camera, turret: cfg.robot_style === "turret", vials: cfg.robot_tanks === "side", cleanTank: drawClean, dirtyTank: drawDirty, bag, notice, boost: ROBOT_BOOST_RE.test(String((robotTask(hass, cfg) || {}).state || "").toLowerCase()),
         // The laser turret some robots lower into their body (#175): off is down.
         ldsIn: !!cfg.robot_lds_entity && String((stateObj(hass, cfg.robot_lds_entity) || {}).state).toLowerCase() === "off" };
       // The cleaning's progress comes from progress_entity like a cycle's;
-      // while the pads dry, the bar shows the drying instead (#175).
+      // while the mop dries, the bar shows the drying instead (#175).
       if (mode === "drying" && cfg.robot_drying_progress_entity) {
         const dp = numericState(hass, cfg.robot_drying_progress_entity);
         if (dp !== null) progressPct = Math.max(0, Math.min(100, dp));
@@ -16549,6 +16619,7 @@ class ApplianceCard extends HTMLElement {
         .up-ring .arc { stroke: var(--up); stroke-linecap: round; }
         .up-ring ha-icon { --mdc-icon-size: 18px; }
         .up-pill .up-ring ha-icon { --mdc-icon-size: 14px; }
+        .up-badge { display: grid; place-items: center; width: 26px; height: 26px; margin: 0 3px; border-radius: 50%; cursor: pointer; color: var(--error-color, #f44336); background: color-mix(in srgb, var(--error-color, #f44336) 15%, transparent); --mdc-icon-size: 16px; }
         .upkeep .alerts-menu { padding: 0; overflow: hidden; }
         .up-row { gap: 10px; padding: 7px 5px 7px 11px; cursor: pointer; text-align: left; }
         .up-row + .up-row { border-top: 1px solid var(--divider-color, rgba(127, 127, 127, .25)); }
@@ -16957,7 +17028,14 @@ class ApplianceCard extends HTMLElement {
     // The parts to look after (#180), behind one button that shows the most
     // worn; open, each with its ring, what is left and its reset.
     const upkeep = offHidden || cfg.show_lines === false ? [] : upkeepItems(hass, cfg);
-    if (upkeep.length) {
+    // Folded with the lines of a compact card, it takes no height: a part to
+    // see to leaves a red badge beside the name, that opens the list.
+    if (this._linesOpen === undefined) this._linesOpen = linesOpenStored(cfg);
+    const upkeepFolds = compact === "side" && cfg.compact_lines === "toggle" && upkeep.length > 0;
+    const upkeepFolded = upkeepFolds && !this._linesOpen;
+    const upkeepBadge = upkeepFolded && upkeep[0].level === "low"
+      ? `<div class="up-badge${this._upkeepOpen ? " open" : ""}" data-upkeep-toggle="1" role="button" tabindex="0" aria-expanded="${!!this._upkeepOpen}" title="${esc(t(hass, "upkeep"))}" aria-label="${esc(t(hass, "upkeep"))}"><ha-icon icon="mdi:wrench"></ha-icon></div>` : "";
+    if (upkeep.length && (!upkeepFolded || (upkeepBadge && this._upkeepOpen))) {
       const open = !!this._upkeepOpen, worst = upkeep[0], lows = upkeep.filter((x) => x.level === "low").length;
       const ring = (x, inside) => `<span class="up-ring ${x.level}"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5"/>${x.pct === null ? "" : `<circle class="arc" cx="18" cy="18" r="15.5" stroke-dasharray="${(x.pct * .9739).toFixed(1)} 97.4" transform="rotate(-90 18 18)"/>`}</svg>${inside}</span>`;
       const resets = activationOf(cfg.controls_activation) !== "off";
@@ -17135,10 +17213,9 @@ class ApplianceCard extends HTMLElement {
     // drawing under the name, or hidden behind a chevron that shows them
     // beside it, a choice each browser keeps for itself.
     const linesMode = ["beside", "toggle"].includes(cfg.compact_lines) ? cfg.compact_lines : "below";
-    if (this._linesOpen === undefined) this._linesOpen = linesOpenStored(cfg);
     const linesBeside = !!linesHtml && (linesMode === "beside" || (linesMode === "toggle" && this._linesOpen));
     const linesBelow = linesMode === "below" ? linesHtml : "";
-    const chevron = compact === "side" && linesMode === "toggle" && linesHtml
+    const chevron = compact === "side" && linesMode === "toggle" && (linesHtml || upkeepFolds)
       ? `<div class="cmp-more${this._linesOpen ? " open" : ""}" data-lines-toggle role="button" tabindex="0" aria-expanded="${!!this._linesOpen}" title="${esc(t(hass, this._linesOpen ? "lines_hide" : "lines_show"))}"><ha-icon icon="mdi:chevron-down"></ha-icon></div>` : "";
     const cardHtml = compact === "side" ? `
         <div class="cmp-wrap">
@@ -17146,7 +17223,7 @@ class ApplianceCard extends HTMLElement {
           <div class="cmp-col">
             <div class="cmp-head">
               <div class="top" id="header">${titleHtml}</div>
-              <div class="cmp-icons">${leftIcons}${rightIcons}${chevron}</div>
+              <div class="cmp-icons">${leftIcons}${rightIcons}${upkeepBadge}${chevron}</div>
             </div>
             ${linesBeside ? linesHtml.replace('class="info-lines', 'class="info-lines beside') : ""}
           </div>
@@ -17219,6 +17296,7 @@ class ApplianceCard extends HTMLElement {
       const flip = (ev) => {
         ev.stopPropagation();
         this._linesOpen = !this._linesOpen;
+        if (!this._linesOpen) this._upkeepOpen = false;
         linesOpenStore(cfg, this._linesOpen);
         this._render();
       };
@@ -17491,7 +17569,7 @@ function loadEditor() {
   if (customElements.get("ha-appliance-card-editor")) return Promise.resolve();
   if (!editorLoading) {
     editorLoading = import(assetUrl("ha-appliance-card-editor.js"))
-      .then((m) => m.default({ __v: CARD_VERSION, t, onLanguageLoaded, LANGUAGE_NAMES, localizedHass, activationOf, TH_LAYOUTS, thermostatLayoutOf, EV_POWER_THRESHOLD, stateObj, numberOrNull, parseValueMap, stringifyValueMap, alertsArray, entityEntries, coverButtonsOf, LIST_OTHER, LIST_ALL, ENTITY_LISTS, listCandidates, defaultCardName, stripDeviceName, domainOf, INFO_MAX, autoSuggest, APPLIANCE_TYPES, STATE_DOMAINS, SCREEN_ONLY_FIELDS, PRINT_PARTS, illustrationSizeOf, illustrationBackdropOf, fontScaleOf, compactModeOf, TYPE_GROUPS, caps, detectApplianceType, SCREEN_STANDBY_W, SCREEN_LAYOUTS, TV_LIFT_LAYOUTS, SCREEN_IMAGES, screenLayoutOf, screenIsTablet, HD_HEAT_W, PLUG_THRESHOLDS, ZONE_POWER_W, PLUG_SOURCE_TYPES, plugSourceOf, DW_DRY_MIN, WASH_HEAT_W, WASH_SPIN_W, DRYER_HEAT_W, ST_READY_C, NET_LAYOUTS, SWITCH_PORTS, NET_BAYS, NET_BUSY_MBIT, NET_TEMP_ALERT, ROUTER_STYLES, RASPBERRY_STYLES, netLayoutOf, ROBOT_LAYOUTS, ROBOT_STATIONS, ROBOT_BOX_COLORS, ROBOT_TOWER_COLORS, ROBOT_ROBOROCK_COLORS, ROBOT_STYLES, ROBOT_TANKS, ROBOT_FLOORS, ROBOT_FLOOR_COLORS, ROBOT_SERVICES, STICK_AWAY_W, robotLayoutOf, PRINTER_STYLES, printerStyleOf, POOL_PRESSURE_ALERT, WINTER_TYPES, SOLAR_LAYOUTS, BATTERY_LAYOUTS, BATTERY_MODEL_NAMES, BATTERY_IDLE_W, DIFFUSER_LAYOUTS, illustrationTapOf, UNIT_FILTERS, fieldUnits, unitFilterAccepts, HRV_LAYOUTS, hrvLayoutOf, CAMERA_LAYOUTS, cameraLayoutOf, MAILBOX_LAYOUTS, MAILBOX_SIDES, mailboxLayoutOf, MAILBOX_COLORS_3D, SOFA_COLOR_NAMES, SHADE_COLORS, LAMP_LAYOUTS, HUE_NAMES, HUE_FINISHES, STAR_LAYOUTS, hueFinishOf, LAMP_SPOTS, LAMP_SPOT_ROWS, CANDLE_COLORS, CURTAIN_COLORS, lampColorOf, lampLayoutOf, STAIR_MATERIAL_NAMES, FD_COUNTS, CONSOLE_LAYOUTS, IRRIGATION_LAYOUTS, TAP_MODELS, TAP_WALLS, LITTER_LAYOUTS, DETECTOR_LAYOUTS, SAFETY_DETECTORS, DETECTOR_MODELS, DOOR_STYLES, gateLeavesOf, gateSideOf, PHOTO_CONTACT_SIDES, PHOTO_CORNERS, photoContactOf, photoVibrationOf, WINDOW_STYLES, FRAME_COLORS, FINGERBOT_LAYOUTS, VALVE_LAYOUTS, RACK_LAYOUTS, STRIP_LAYOUTS, STRIP_ORIENTATIONS, STRIP_MAX, FP_LAYOUTS, FP_COOK_W, GAS_LAYOUTS, GAS_COLORS, GAS_LOW, GAS_CRITICAL, gasLayoutOf, BBQ_LAYOUTS, bbqLayoutOf, BLANKET_LAYOUTS, BLANKET_COLORS, blanketLayoutOf, blanketDual, WIND_LAYOUTS, BP_LAYOUTS, BP_USERS_MAX, BP_USER_FIELDS, bpPair, TOOL_LAYOUTS, toolLayoutOf, WD_LAYOUTS, WD_COOL_W, WD_CARB_W, VALVE_HANDLE_COLORS, VALVE_FLUIDS, FINGERBOT_COLORS, GRILL_LAYOUTS, SPEAKER_BARS, SPEAKER_LAYOUTS, STREAMER_LAYOUTS, THS_LAYOUTS, thsLayoutOf, MOBILITY_LAYOUTS, PUMP_LAYOUTS, CIRC_MODELS, FLOOR_LAYOUTS, NT_ONLY_FIELDS, OPT_LINES, METER_LAYOUTS, meterLayoutOf, irrigationLayoutOf, fpLayoutOf, stripLayoutOf, detectorLayoutOf, doorStyleOf, speakerLayoutOf, consoleLayoutOf, mobilityLayoutOf, TREE_PALETTES, TREE_PRESENTS, pumpLayoutOf, CHARGER_TARGETS, chargerTargetOf, VEHICLE_COLOR_NAMES, CHARGER_MODES, SPK_COLORS, CO2_WARN, CO2_ALERT, NETATMO_COLORS, COVER_LAYOUTS, CURTAIN_OPENINGS, curtainOpeningOf, COVER_COLORS, FABRIC_COLORS, coverLayoutOf, PHOTO_TYPES, PHOTO_RATIOS, photoRatioOf, photoRatioValue, photoSize, photoAreaFor, photoUrlOf, photoBoxOf, PHOTO_AREAS_MAX, photoAreasOf, photoAreasValue, photoCoverCrop, photoShrink, ARC_COLORS, ARC_BUTTONS, FT_LAYOUTS, FT_LAYOUT_NAMES, FT_FLAVORS, TANK_COLORS, TOOL_PACK_COLORS, VACUUM_COLORS, COLLECTOR_STYLES, UPS_BATTERY_LOW, HISTORY_HOURS, BODY_COLORS, esc, MOWER_STYLES, MOWER_COLORS, mowerStyleOf, HOOD_LAYOUTS, SHELTER_STYLES, SHELTER_COLORS, LAPTOP_COLORS, LAPTOP_STYLES, drawn, LINES_LAYOUTS, stateFreeSource }))
+      .then((m) => m.default({ __v: CARD_VERSION, t, onLanguageLoaded, LANGUAGE_NAMES, localizedHass, activationOf, TH_LAYOUTS, thermostatLayoutOf, EV_POWER_THRESHOLD, stateObj, numberOrNull, parseValueMap, stringifyValueMap, alertsArray, entityEntries, coverButtonsOf, LIST_OTHER, LIST_ALL, ENTITY_LISTS, listCandidates, defaultCardName, stripDeviceName, domainOf, INFO_MAX, autoSuggest, APPLIANCE_TYPES, STATE_DOMAINS, SCREEN_ONLY_FIELDS, PRINT_PARTS, illustrationSizeOf, illustrationBackdropOf, fontScaleOf, compactModeOf, TYPE_GROUPS, caps, detectApplianceType, SCREEN_STANDBY_W, SCREEN_LAYOUTS, TV_LIFT_LAYOUTS, SCREEN_IMAGES, screenLayoutOf, screenIsTablet, HD_HEAT_W, PLUG_THRESHOLDS, ZONE_POWER_W, PLUG_SOURCE_TYPES, plugSourceOf, DW_DRY_MIN, WASH_HEAT_W, WASH_SPIN_W, DRYER_HEAT_W, ST_READY_C, NET_LAYOUTS, SWITCH_PORTS, NET_BAYS, NET_BUSY_MBIT, NET_TEMP_ALERT, ROUTER_STYLES, RASPBERRY_STYLES, netLayoutOf, ROBOT_LAYOUTS, ROBOT_STATIONS, ROBOT_BOX_COLORS, ROBOT_TOWER_COLORS, ROBOT_ROBOROCK_COLORS, ROBOT_STYLES, ROBOT_TANKS, ROBOT_FLOORS, ROBOT_FLOOR_COLORS, ROBOT_SERVICES, STICK_AWAY_W, robotLayoutOf, PRINTER_STYLES, printerStyleOf, POOL_PRESSURE_ALERT, WINTER_TYPES, SOLAR_LAYOUTS, BATTERY_LAYOUTS, BATTERY_MODEL_NAMES, BATTERY_IDLE_W, DIFFUSER_LAYOUTS, illustrationTapOf, UNIT_FILTERS, fieldUnits, unitFilterAccepts, HRV_LAYOUTS, hrvLayoutOf, CAMERA_LAYOUTS, cameraLayoutOf, MAILBOX_LAYOUTS, MAILBOX_SIDES, mailboxLayoutOf, MAILBOX_COLORS_3D, SOFA_COLOR_NAMES, SHADE_COLORS, CABINET_COLOR_NAMES, CABINET_LIGHTS, CABINET_DOORS, cabinetLightOf, cabinetDoorsOf, cabinetColorOf, LAMP_LAYOUTS, HUE_NAMES, HUE_FINISHES, STAR_LAYOUTS, hueFinishOf, LAMP_SPOTS, LAMP_SPOT_ROWS, CANDLE_COLORS, CURTAIN_COLORS, lampColorOf, lampLayoutOf, STAIR_MATERIAL_NAMES, FD_COUNTS, CONSOLE_LAYOUTS, IRRIGATION_LAYOUTS, TAP_MODELS, TAP_WALLS, LITTER_LAYOUTS, DETECTOR_LAYOUTS, SAFETY_DETECTORS, DETECTOR_MODELS, DOOR_STYLES, gateLeavesOf, gateSideOf, PHOTO_CONTACT_SIDES, PHOTO_CORNERS, photoContactOf, photoVibrationOf, WINDOW_STYLES, FRAME_COLORS, FINGERBOT_LAYOUTS, VALVE_LAYOUTS, RACK_LAYOUTS, STRIP_LAYOUTS, STRIP_ORIENTATIONS, STRIP_MAX, FP_LAYOUTS, FP_COOK_W, GAS_LAYOUTS, GAS_COLORS, GAS_LOW, GAS_CRITICAL, gasLayoutOf, BBQ_LAYOUTS, bbqLayoutOf, BLANKET_LAYOUTS, BLANKET_COLORS, blanketLayoutOf, blanketDual, WIND_LAYOUTS, BP_LAYOUTS, BP_USERS_MAX, BP_USER_FIELDS, bpPair, TOOL_LAYOUTS, toolLayoutOf, WD_LAYOUTS, WD_COOL_W, WD_CARB_W, VALVE_HANDLE_COLORS, VALVE_FLUIDS, FINGERBOT_COLORS, GRILL_LAYOUTS, SPEAKER_BARS, SPEAKER_LAYOUTS, STREAMER_LAYOUTS, THS_LAYOUTS, thsLayoutOf, MOBILITY_LAYOUTS, PUMP_LAYOUTS, CIRC_MODELS, FLOOR_LAYOUTS, NT_ONLY_FIELDS, OPT_LINES, METER_LAYOUTS, meterLayoutOf, irrigationLayoutOf, fpLayoutOf, stripLayoutOf, detectorLayoutOf, doorStyleOf, speakerLayoutOf, isVoicePe, consoleLayoutOf, mobilityLayoutOf, TREE_PALETTES, TREE_PRESENTS, pumpLayoutOf, CHARGER_TARGETS, chargerTargetOf, VEHICLE_COLOR_NAMES, CHARGER_MODES, SPK_COLORS, CO2_WARN, CO2_ALERT, NETATMO_COLORS, COVER_LAYOUTS, CURTAIN_OPENINGS, curtainOpeningOf, COVER_COLORS, FABRIC_COLORS, coverLayoutOf, PHOTO_TYPES, PHOTO_RATIOS, photoRatioOf, photoRatioValue, photoSize, photoAreaFor, photoUrlOf, photoBoxOf, PHOTO_AREAS_MAX, photoAreasOf, photoAreasValue, photoCoverCrop, photoShrink, ARC_COLORS, ARC_BUTTONS, FT_LAYOUTS, FT_LAYOUT_NAMES, FT_FLAVORS, TANK_COLORS, TOOL_PACK_COLORS, VACUUM_COLORS, COLLECTOR_STYLES, UPS_BATTERY_LOW, HISTORY_HOURS, BODY_COLORS, esc, MOWER_STYLES, MOWER_COLORS, mowerStyleOf, HOOD_LAYOUTS, SHELTER_STYLES, SHELTER_COLORS, LAPTOP_COLORS, LAPTOP_STYLES, drawn, LINES_LAYOUTS, stateFreeSource }))
       .catch((err) => {
         editorLoading = null;
         throw err;

@@ -2,7 +2,7 @@
 // integration, with their image, link and buttons. Data comes from the integration's
 // WebSocket commands (notification_history/list and /subscribe), not from an entity.
 
-const CARD_VERSION = "0.8.2";
+const CARD_VERSION = "0.8.3";
 
 const I18N = {
   en: {
@@ -127,6 +127,47 @@ const I18N = {
     f_frigate: "Schaltfläche „Clip ansehen“ für Frigate-Schnappschüsse",
     f_delete: "Schaltfläche „Löschen“ (die Benachrichtigung bleibt im Verlauf, siehe „Gelöschte anzeigen“)",
     f_show_deleted: "Gelöschte Benachrichtigungen standardmäßig anzeigen",
+  },
+  pt: {
+    empty: "Sem notificações.",
+    not_loaded: "A integração “Notification History” não está configurada.",
+    more: "Mostrar mais",
+    open: "Abrir",
+    clip: "Ver vídeo",
+    play: "Reproduzir",
+    camera: "Câmara agora",
+    run_confirm: (t) => `Executar “${t}”?`,
+    run_ok: (t) => `“${t}” enviado`,
+    run_ko: (e) => `Falhou: ${e}`,
+    now: "agora mesmo",
+    min: (n) => `há ${n} min`,
+    hour: (n) => `há ${n} h`,
+    day: (n) => `há ${n} ${n === 1 ? "dia" : "dias"}`,
+    status: { replaced: "Substituída", removed: "Removida pelo HA", cleared: "Descartada", action: (t) => `Botão: ${t}` },
+    persistent: "Notificação persistente",
+    delete: "Eliminar",
+    restore: "Restaurar",
+    deleted: "Eliminada",
+    deleted_ok: "Notificação eliminada",
+    undo: "Anular",
+    show_deleted: "Mostrar eliminadas",
+    hide_deleted: "Ocultar eliminadas",
+    f_title: "Título",
+    f_limit: "Notificações mostradas antes de “Mostrar mais”",
+    f_max_height: "Altura máxima (px, vazio: sem limite; acima disso, a lista desloca-se)",
+    f_targets: "Destinos (vazio: todos)",
+    f_show_target: "Mostrar o nome do destino",
+    f_channels: "Canais Android (vazio: todos)",
+    f_channels_mode: "Canais Android: mostrar",
+    f_show_channel: "Mostrar o canal Android",
+    f_groups: "Grupos (data.group, vazio: todos)",
+    f_groups_mode: "Grupos: mostrar",
+    mode_include: "Só estes",
+    mode_exclude: "Todos exceto estes",
+    f_show_group: "Mostrar o grupo",
+    f_frigate: "Botão “Ver vídeo” para as capturas do Frigate",
+    f_delete: "Botão Eliminar (a notificação fica no histórico, ver “Mostrar eliminadas”)",
+    f_show_deleted: "Mostrar as notificações eliminadas por predefinição",
   },
 };
 

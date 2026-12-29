@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Collection, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
+from .automation_analysis import extract_references
 from .battery_kind import excluded
+from .dashboard_analysis import extract_entity_references
+from .usage import GUARD_TRIGGERS, Targets, _enabled, _ids, _named, _nodes, trigger_takes
 
 SUFFIXED_NAME = re.compile(r"^(?P<base>.+?)_(?P<number>\d+)$")
 LEFTOVER_STATUSES = frozenset({"unavailable", "orphaned", "unknown"})
@@ -135,6 +139,79 @@ def automation_hygiene_findings(
                 if age is not None and age >= limit:
                     add(item, "never_triggered", age, 0.6)
     return findings
+
+
+def guarding(
+    automations: list[dict[str, Any]],
+    critical: Collection[str],
+    targets: Targets,
+    feeds: Mapping[str, str],
+) -> set[str]:
+    """Automations a critical entity triggers: an alarm that never had to ring is not unused.
+
+    ``feeds``: entity to the critical one behind it (``critical_around``).
+    """
+    watched = set(critical) | feeds.keys()
+    return {item["object_id"] for item in automations if _watches(item, watched, targets)}
+
+
+def _watches(item: dict[str, Any], watched: set[str], targets: Targets) -> bool:
+    """Whether a trigger that is switched on hears one of ``watched``: by its ID, its device, a
+    place of the matching kind or a template. A wait inside the actions is no trigger."""
+    references = item.get("references") or []
+    triggers = _enabled(item.get("triggers") or [])
+    if "triggers" in item:  # read again: without the triggers that are switched off
+        references = extract_references({"triggers": triggers})
+    # Templates are read here: the scan names an entity once, a condition would hide the trigger.
+    read = extract_entity_references({"triggers": triggers}, watched, frozenset(), "REFERENCES")
+    if read or any(
+        ref.get("relation") == "TRIGGERS_ON"
+        and ref["kind"] == "entity"
+        and targets.registry_ids.get(ref["object_id"], ref["object_id"]) in watched
+        for ref in references
+    ):
+        return True
+    for node in _nodes(triggers):
+        if "device" in (node.get("trigger"), node.get("platform")):
+            # One that names its entity counts for that one only, which is checked above.
+            named = any("." in i for i in _ids(node.get("entity_id")))
+            if (
+                not named
+                and targets.resolve(node) is None
+                and any(watched & targets.on_device(d) for d in _named(node, "device_id"))
+            ):
+                return True
+        elif (taken := trigger_takes(node)) and taken[0] in GUARD_TRIGGERS:
+            for kind, place in targets.places(node):
+                if watched & targets.matching(kind, place, taken[1], classes=True):
+                    return True
+    return False
+
+
+def rejected_findings(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Automations and scripts Home Assistant could not load: they exist, but nothing in them runs.
+
+    Home Assistant's error text is not kept, it can quote parts of the configuration.
+    """
+    rules = {
+        "automation": {"rule_id": "automation.rejected"},
+        "script": {"rule_id": "script.rejected"},
+    }
+    return [
+        {
+            **rules[item["object_type"]],
+            "object_id": item["object_id"],
+            "classification": "problem",
+            "confidence": 0.9,
+            "first_detected_at": item.get("status_since"),
+            "evidence": [{"kind": "invalid_config", "source": "automation_state"}],
+        }
+        for item in items
+        if item["object_type"] in rules
+        and item.get("source") != "state_fallback"
+        and item["status"] == "unavailable"
+        and item.get("state") == "unavailable"
+    ]
 
 
 ENTITY_ID_SHAPE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")

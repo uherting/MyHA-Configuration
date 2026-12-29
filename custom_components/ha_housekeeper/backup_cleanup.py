@@ -122,7 +122,13 @@ def build_rows(
             )
             if summary["followup"] == "watching":
                 protected = "watching"
-            elif not undo_taken and summary["undoable"] and plan.get("status") != "undone":
+            # What Housekeeper cannot undo itself needs its backup all the more: every done step counts.
+            elif (
+                not undo_taken
+                and done_kinds
+                and not summary["file_snapshot_dropped"]
+                and plan.get("status") != "undone"
+            ):
                 protected = "undo"
                 undo_taken = True
         only_return = bool(BACKUP_ONLY_KINDS & set(done_kinds))

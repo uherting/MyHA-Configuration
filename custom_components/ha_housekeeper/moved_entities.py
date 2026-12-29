@@ -64,13 +64,19 @@ def _read(text: str, domain: str, platform: str) -> _Id | None:
     return _Id(address, frozenset(via), telling(text[: found[0].start()]), after - numbers, numbers)
 
 
+def address_of(entry: Any) -> str | None:
+    """The address of the device in the unique ID of an entity, if there is one."""
+    read = _read(str(entry.unique_id), entry.entity_id.partition(".")[0], entry.platform)
+    return read.address if read else None
+
+
 class MovedEntities:
     """The registered entities by the address of their device."""
 
     def __init__(self, entries: Iterable[Any], existing: set[str]) -> None:
         self._by_address: dict[str, list[tuple[Any, _Id]]] = defaultdict(list)
-        devices: dict[str, set[str]] = defaultdict(set)
-        self._shared: set[str] = set()
+        self._devices: dict[str, set[str]] = defaultdict(set)
+        self._gateways: set[str] = set()
         for entry in entries:
             if not entry.device_id:
                 continue
@@ -78,24 +84,32 @@ class MovedEntities:
             read = _read(str(entry.unique_id), domain, entry.platform)
             if read is None:
                 continue
-            self._shared |= read.via
-            devices[read.address].add(entry.device_id)
+            self._gateways |= read.via
+            self._devices[read.address].add(entry.device_id)
             if entry.disabled_by is None and entry.entity_id in existing:
                 self._by_address[read.address].append((entry, read))
-        self._shared |= {address for address, ids in devices.items() if len(ids) > 1}
+
+    def _shared(self, address: str, own: str | None) -> bool:
+        """Whether the address says nothing: that of a gateway, or of several devices besides ``own``."""
+        return address in self._gateways or len(self._devices.get(address, set()) - {own}) > 1
 
     def successor(
-        self, missing: str, unique_id: str | None = None, platform: str | None = None
+        self,
+        missing: str,
+        unique_id: str | None = None,
+        platform: str | None = None,
+        device_id: str | None = None,
     ) -> str | None:
         """The one entity that does now what ``missing`` did, or None.
 
         ``unique_id`` and ``platform`` are what the registry remembers of it, if it still does.
+        ``device_id`` is the device it belongs to, if that is still there: it does not count as another one.
         """
         domain, _, name = missing.partition(".")
         found = set()
         for text in (name, unique_id or ""):
             old = _read(str(text), domain, platform or "")
-            if old is None or old.address in self._shared:
+            if old is None or self._shared(old.address, device_id):
                 continue
             same = [
                 (entry, new)

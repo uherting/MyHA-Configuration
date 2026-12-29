@@ -44,7 +44,7 @@
           "low_battery_percent": "Uma bateria com este nível ou inferior é comunicada como fraca.",
           "scan_interval_hours": "O Housekeeper analisa por si próprio neste intervalo; falhas e atualizações acrescentam análises adicionais.",
           "stale_hours": "Um sensor que não envia um novo valor há este tempo é comunicado como já sem reportar.",
-          "mqtt_silent_days": "Um dispositivo MQTT que não envia uma mensagem nova há este tempo é comunicado como em silêncio.",
+          "mqtt_silent_days": "Um dispositivo MQTT que não envia uma mensagem nova há este tempo é comunicado como em silêncio. Os dispositivos importantes para a segurança ou usados por uma automatização ativa são comunicados ao fim de 2 dias.",
           "history_days": "Durante quanto tempo é mantido o histórico das análises e das funções da casa.",
           "orphan_stat_days": "Uma estatística sem entidade conta como órfã após este número de dias. Aparece na lista desde o início, marcada «Ainda em espera».",
           "watch_hours": "Durante quanto tempo são feitas análises adicionais após uma atualização, para mostrar o que deixou de funcionar com ela.",

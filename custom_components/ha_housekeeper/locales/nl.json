@@ -1,0 +1,127 @@
+{
+ "audit_report.TEXTS": {
+  "title": "Auditrapport voor het opschoonplan",
+  "overview": "Overzicht",
+  "plan": "Plan",
+  "created": "Aangemaakt",
+  "scan": "Gebaseerd op scan",
+  "status": "Status",
+  "confirmed": "Bevestigd",
+  "by": "door",
+  "run": "Uitgevoerd",
+  "backup": "Back-up",
+  "no_backup": "geen back-up nodig of gemaakt",
+  "backup_skipped": "bewust overgeslagen",
+  "simulation": "Verwachte eindtoestand",
+  "actions": "Acties",
+  "verification": "Verificatie",
+  "undo": "Ongedaan maken",
+  "manual": "Met de hand te doen",
+  "followup": "Vervolg",
+  "acknowledged": "Als afgehandeld gemarkeerd",
+  "events": "Verloop",
+  "none": "geen",
+  "anonymized": "ID's en namen in dit rapport zijn vervangen door plaatshouders.",
+  "removed": "Verwijderde entiteiten",
+  "disabled": "Uitgeschakelde entiteiten",
+  "replaced": "Vervangen verwijzingen",
+  "remaining_certain": "Resterend zeker gebruik",
+  "remaining_uncertain": "Resterend onzeker gebruik",
+  "orphaned": "Statistieken die waarschijnlijk verweesd raken",
+  "blocked": "Acties die niet kunnen worden uitgevoerd",
+  "purge_rows": "Recorder-rijen die de opschoning verwijdert",
+  "history_rows_kept": "Geschiedenisrijen die in de database blijven (statussen tot de recorder ze opschoont, langetermijnstatistieken voorgoed)",
+  "limits": "Beperkingen: verwijzingen binnen templates en buiten Home Assistant kunnen niet met zekerheid worden gecontroleerd; bespaarde opslag wordt niet geschat.",
+  "state": "Status",
+  "result": "Resultaat",
+  "ok": "ok",
+  "failed": "mislukt"
+ },
+ "auto_pause.TEXTS": {
+  "paused": [
+   "HA Housekeeper: {title} gepauzeerd",
+   "{title} ({domain}) is gepauzeerd: {why}. Housekeeper probeert het nog {n} keer opnieuw, tot {days} dagen lang. [Open autopauze](/{url}?view=reliability&tab=autopause)"
+  ],
+  "why_auto": "{n} mislukte pogingen in {hours} u",
+  "why_manual": "door jou gepauzeerd",
+  "back": [
+   "HA Housekeeper: {title} is terug",
+   "{title} ({domain}) heeft zichzelf na {span} opnieuw ingesteld en is niet meer gepauzeerd."
+  ],
+  "ended": [
+   "HA Housekeeper: pauze van {title} beëindigd",
+   "{title} ({domain}) is niet meer gepauzeerd."
+  ],
+  "exhausted": [
+   "HA Housekeeper: {title} {days} dagen gepauzeerd",
+   "{title} ({domain}) kon in {days} dagen niet worden ingesteld. Kijk er even naar: de log, een update van de integratie, de bron zelf. [Open autopauze](/{url}?view=reliability&tab=autopause)"
+  ]
+ },
+ "monitor.MONITOR_REASONS": {
+  "missing": "object ontbreekt",
+  "disabled": "uitgeschakeld",
+  "orphaned": "verweesd",
+  "unavailable": "niet beschikbaar",
+  "problem": "integratie niet geladen",
+  "source_unread": "bron niet gelezen",
+  "scan_unverified": "scan niet betrouwbaar",
+  "automation.blocked": "automatisering geblokkeerd",
+  "automation.dead_actions": "actie van de automatisering heeft een kapotte verwijzing",
+  "automation.dead_condition": "voorwaarde van de automatisering heeft een kapotte verwijzing",
+  "automation.missing_service": "automatisering roept een actie aan die niet bestaat",
+  "automation.never_ok": "automatisering eindigt nooit goed",
+  "automation.rejected": "automatisering geweigerd door Home Assistant",
+  "automation.run_failing": "automatisering mislukt vaak",
+  "script.dead_actions": "script verandert niets: al zijn doelen zijn buiten werking",
+  "script.dead_condition": "een voorwaarde van het script kan nooit waar zijn",
+  "script.never_ok": "script eindigt nooit goed",
+  "script.rejected": "script geweigerd door Home Assistant",
+  "script.run_failing": "script mislukt vaak",
+  "broken_reference": "kapotte verwijzing",
+  "stopped": "app gestopt",
+  "rule_stale": "waarde niet op tijd bijgewerkt",
+  "rule_below_min": "onder de minimumwaarde",
+  "rule_unavailable_long": "te lang niet beschikbaar",
+  "rule_waiting": "respijttijd loopt",
+  "rule_no_value": "geen numerieke waarde",
+  "rule_no_timestamp": "tijd van bijwerken onbekend"
+ },
+ "monitor.MONITOR_TEXTS": {
+  "uncertain_open": "Controle onvolledig; de laatst bevestigde storing ({last_reason}) is nog niet opgelost.",
+  "uncertain": "Controle onvolledig.",
+  "impaired": "Belangrijke functie verstoord: {reason}",
+  "link": "Huisfuncties openen"
+ },
+ "policy_watch.TEXTS": [
+  "HA Housekeeper: nieuwe overtredingen van regels",
+  "Nieuwe overtredingen: {count}. Getroffen: {names}. [De nieuwe overtredingen openen](/{url}?view=policies&tab=violations&filter=new)"
+ ],
+ "notify.TEXTS": [
+  "HA Housekeeper: nieuwe kapotte verwijzingen",
+  "{count} nieuwe kapotte verwijzing(en): {names}. [Alle kapotte verwijzingen openen](/{url}?view=findingsNav&filter=broken_reference)"
+ ],
+ "cleanup_exec.LOGBOOK_DEVICE": [
+  "Apparaat “{}” {}",
+  [
+   "vergeten",
+   "verwijderd"
+  ]
+ ],
+ "safety_notify.TEXTS": {
+  "title_down": "Iets voor de veiligheid is uitgevallen",
+  "title_broken": "Automatisering werkt niet",
+  "title_back": "Weer terug",
+  "title_works": "Werkt weer",
+  "title_test": "Testmelding van Housekeeper",
+  "test": "Zo ziet een melding eruit als iets voor de veiligheid uitvalt.",
+  "down": "{names} is uitgevallen.",
+  "down_many": "Uitgevallen: {names}.",
+  "cause": "{cause} is uitgevallen. Betrokken: {names}.",
+  "broken": "{names}: {reason}.",
+  "open": "Nog open: {names}.",
+  "back": "Weer terug: {names}.",
+  "works": "Werkt weer: {names}.",
+  "more": "{names} en nog {n}",
+  "link": "Openen in Housekeeper"
+ }
+}

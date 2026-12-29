@@ -195,7 +195,7 @@ NOTE_SCHEMA = vol.Schema(
 )
 UNDO_SCHEMA = vol.Schema({vol.Required("at"): vol.All(str, vol.Length(max=40))})
 RELATION_LIMIT = 25
-USED = ("TRIGGERS_ON", "USES_AS_CONDITION", "TARGETS", "REFERENCES", "SHOWS", "INCLUDES")
+USED = ("TRIGGERS_ON", "USES_AS_CONDITION", "TARGETS", "REFERENCES", "SHOWS", "INCLUDES", "CALLS")
 BELONGS = ("OWNS", "PROVIDES", "CONTAINS", "VIA_DEVICE")
 OBJECT_FIELDS = (
     "status",
@@ -462,6 +462,8 @@ def findings(
         }
         if finding.get("affected_object"):
             item["affected"] = finding["affected_object"]
+        if finding.get("guards"):
+            item["guards"] = True
         if finding.get("ignored"):
             info = finding.get("ignore_info") or {}
             item["decision"] = {

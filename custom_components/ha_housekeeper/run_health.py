@@ -363,6 +363,12 @@ def evaluate(
                     ][RUNS]
                     for back in range(WINDOW_DAYS - 1, -1, -1)
                 ],
+                "errors_per_day": [
+                    (days.get((today - timedelta(days=back)).isoformat()) or {"c": [0] * FIELDS})[
+                        "c"
+                    ][ERROR]
+                    for back in range(WINDOW_DAYS - 1, -1, -1)
+                ],
                 "per_day_30": [
                     (days.get((today - timedelta(days=back)).isoformat()) or {"c": [0] * FIELDS})[
                         "c"

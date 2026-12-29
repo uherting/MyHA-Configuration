@@ -13,6 +13,7 @@ from urllib.parse import quote
 
 from .cleanup import USAGE_RELATIONS
 from .finding_topics import BROKEN_REFERENCES, DOWN, FAILING_AUTOMATIONS, UNNEEDED
+from .urgency import SAFETY_FACTS
 
 WAIT_STATES = ("setup_retry", "setup_in_progress", "paused")
 QUIET_OUTAGE_DAYS = 7  # a device that has been down this long, with (almost) nothing on it, is most likely off on purpose
@@ -27,10 +28,25 @@ def _domain(snapshot: dict[str, Any], entry_id: str) -> str | None:
     return None
 
 
+def _note_fits(finding: dict[str, Any]) -> bool:
+    """Whether an outage may be advised as intended by a note: only where little depends on it.
+
+    A device people switch off also where it is in use, never where it matters for safety. A finding without a
+    reach (an older state) is taken as it always was.
+    """
+    reach = finding.get("reach")
+    if finding.get("used_hidden") and not finding.get("switch_off"):
+        return False
+    if reach in (None, "none", "visible"):
+        return True
+    return reach == "active" and bool(finding.get("switch_off"))
+
+
 def _quiet_outage(finding: dict[str, Any], snapshot: dict[str, Any]) -> bool:
-    """Whether an outage has lasted a week or more and almost nothing depends on it."""
+    """Whether an outage has lasted a week or more and almost nothing depends on it: no use was found,
+    also none through a helper or group."""
     since = finding.get("first_detected_at")
-    if not since:
+    if not since or finding.get("reach") not in (None, "none"):
         return False
     try:
         began = datetime.fromisoformat(since)
@@ -46,8 +62,10 @@ def _quiet_outage(finding: dict[str, Any], snapshot: dict[str, Any]) -> bool:
     )
     if cause is None:
         return True
-    return cause.get("total_followers", 0) <= QUIET_OUTAGE_FOLLOWERS and not any(
-        (cause.get("consumers") or {}).values()
+    return (
+        cause.get("total_followers", 0) <= QUIET_OUTAGE_FOLLOWERS
+        and cause.get("reach") in (None, "none")
+        and not any((cause.get("consumers") or {}).values())
     )
 
 
@@ -73,6 +91,8 @@ def mark_deletions(snapshot: dict[str, Any]) -> None:
             finding["lone_call"] = True
             if deletion_advised(finding, snapshot):
                 finding["delete_advised"] = True
+            elif finding.get("watches_safety"):
+                finding["delete_held"] = "guards"
             else:  # why not: something uses it, or a plan cannot delete it from where it is
                 finding["delete_held"] = "used" if _used(finding, snapshot) else "file"
 
@@ -114,6 +134,8 @@ def deletion_advised(finding: dict[str, Any], snapshot: dict[str, Any]) -> bool:
         lone_call(finding)
         and bool((finding.get("evidence") or [{}])[0].get("in_yaml"))
         and not _used(finding, snapshot)
+        # It watches over something safety-related: not one to delete, on or off.
+        and not finding.get("watches_safety")
     )
 
 
@@ -246,16 +268,20 @@ DISABLEABLE_AUTOMATION_RULES = frozenset({"automation.never_triggered", "automat
 def _unneeded_ways(finding: dict[str, Any]) -> list[dict[str, Any]]:
     """The ways for something unneeded.
 
-    An automation: the careful step first (switched off, it can be switched on again), then deleting it, and the
-    round last, a tool for many objects at once. Anything else: the round first; the note and the actions of the
-    object only where the object has them.
+    An automation: the careful step first (switched off, it can be switched on again), then deleting
+    it, and the round last, a tool for many objects at once. Deleting is never recommended, and
+    switching off not where the automation acts on something that matters for safety. Anything else:
+    the round first; the note and the actions of the object only where the object has them.
     """
     rule_id = finding["rule_id"]
     if rule_id in DELETABLE_AUTOMATION_RULES:
-        disableable = rule_id in DISABLEABLE_AUTOMATION_RULES
-        ways = [_way("disable_automation", "panel", True)] if disableable else []
-        ways.append(_way("delete_automation", "panel", not disableable))
-        ways.append(_way("cleanup_round", "panel"))
+        safety = any(f.get("fact") in SAFETY_FACTS for f in finding.get("impact_facts", []))
+        ways = []
+        if rule_id in DISABLEABLE_AUTOMATION_RULES:
+            ways.append(_way("disable_automation", "panel", not safety))
+        ways.append(_way("delete_automation", "panel"))
+        if not finding.get("guards"):  # the round leaves out what watches over safety
+            ways.append(_way("cleanup_round", "panel"))
         return ways
     ways = [_way("cleanup_round", "panel", True)]
     if rule_id.partition(".")[0] in NOTE_DOMAINS:
@@ -301,6 +327,20 @@ def _dead_ways(finding: dict[str, Any], snapshot: dict[str, Any]) -> list[dict[s
     if finding["rule_id"] == "automation.blocked":
         ways.append(_way("object_actions", "panel"))
     return ways
+
+
+def _noted_last(ways: list[dict[str, Any]], fits: bool) -> list[dict[str, Any]]:
+    """Where the note does not fit it stays a way, but the last one, and looking at the object comes first.
+
+    A recommended way stays in front. With nothing recommended the first way reads as advice:
+    neither "intended" nor "replace it" should.
+    """
+    rank = {"object_actions": 0, "mark": 2}
+    return (
+        ways
+        if fits
+        else sorted(ways, key=lambda w: -1 if w["recommended"] else rank.get(w["way"], 1))
+    )
 
 
 def ways_for(
@@ -359,16 +399,18 @@ def ways_for(
             {},
         )
         single = len(device.get("config_entry_ids") or []) == 1
-        quiet = _quiet_outage(finding, snapshot)
+        fits = _note_fits(finding)
+        quiet = fits and _quiet_outage(finding, snapshot)
         if single:
             ways.append(_way("reload", "panel", not quiet))
         ways.extend(
             [
-                _way("mark", "panel", quiet or not single),
+                _way("mark", "panel", fits and (quiet or not single)),
                 _way("exchange", "panel"),
                 _way("object_actions", "panel"),
             ]
         )
+        ways = _noted_last(ways, fits)
     elif rule == "device.not_seen":
         # The note is there already: wait longer, or take it away; a device that is gone for good is swapped or tidied.
         ways.extend(
@@ -394,11 +436,13 @@ def ways_for(
         page = f"/hassio/addon/{quote(finding['object_id'], safe='')}/info"
         ways.extend([_way("start_app", "link", True, path=page), _way("mark", "panel")])
     else:  # an entity without a value, or silent
+        fits = _note_fits(finding)
         ways.extend(
             [
-                _way("mark", "panel", True),
+                _way("mark", "panel", fits),
                 _way("replace_entity", "panel"),
                 _way("object_actions", "panel"),
             ]
         )
+        ways = _noted_last(ways, fits)
     return ways

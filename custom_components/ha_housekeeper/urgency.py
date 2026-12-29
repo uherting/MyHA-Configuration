@@ -4,20 +4,27 @@ The urgency comes from what hangs on the object (``reach``), never from how long
 lasted. The length of an outage only decides whether Housekeeper still waits (``watching``,
 until ``watch_until``) and whether it is off for good (``long_off``, for the guided cleanup).
 
-- ``reach``: ``safety`` (something critical), ``active`` (an automation or script that is on uses
-  it), ``visible`` (only dashboards or things that are off) or ``none`` (no use found). A device,
-  integration or app has at least the reach of the outages that hang on it.
+- ``reach``: ``safety`` (something critical, itself or what lives on it), ``active`` (an automation or
+  script that is on uses it, also through a helper, group, scene or place, or a helper regulates with
+  it), ``visible`` (only dashboards, things that are off, an automation that loses just one of several,
+  the settings of an integration, a voice assistant or HomeKit) or ``none`` (no use found). A device,
+  integration or app has at least the reach of the outages that hang on it, a device also that of its gone
+  entities that are still needed.
 - ``urgency``: ``now`` for safety and active use, ``soon`` for visible use, ``whenever`` when no use
   is found. A guess (``entity.stale``, a duplicate, a value that is normal at times) with active use
   is ``soon``, not ``now``; safety outweighs a guess. An integration that does not load and a stopped
   app are at least ``soon``: once their wait is over, they do not come back by themselves. What is
   left over (topic ``unneeded``) is always ``whenever``. What the user has put aside (ignored) lifts
-  nothing above it.
+  nothing above it. A safety sensor that is often unknown for a while (``pattern_kept``) is ``soon`` for its
+  first day (the third threshold), and so is a device or integration that is safety only because of it.
+- ``still_needed``: a gone entity (``GONE_RULES``) that something on uses (``now``), or that is safety and has no
+  working twin (``soon``), is no leftover: its topic is ``down``.
 - ``watching``: an outage that can come back by itself (an integration Home Assistant retries, an
   app its watchdog restarts) is watched for a while first, 4 hours (the second threshold) when
   something active hangs on it, a day (the third) otherwise; safety, a setup error and an
   integration paused on purpose are never watched. An entity not provided is watched a day: some
-  integrations add their entities only with the first event after a start. One that came back by itself
+  integrations add their entities only with the first event after a start; one that is safety and still needed
+  is watched 4 hours, the one exception to "safety is never watched". One that came back by itself
   after earlier restarts (``after_start``) is watched twice as long as the longest of those, at most the
   fourth threshold, and then carries ``waits_longer``.
 - ``switch_off``: the device is of a kind people switch off (a TV, a computer, a printer, a washing machine, a
@@ -35,22 +42,35 @@ from datetime import datetime, timedelta
 from typing import Any, Final
 
 from .certainty import GUESSED, level_of
-from .finding_topics import UNNEEDED, topic_of
+from .finding_topics import UNNEEDED, topic_for, topic_of
 from .impact import APP_RULE, DEVICE_RULE, ENTITY_OUTAGE_RULES, OUTAGE_RULE, REAUTH_RULE
 from .outage_levels import DIRECT_ENTRY_STATES, Levels
 
 URGENCY_RANK: Final = {"none": 0, "whenever": 1, "soon": 2, "now": 3}
 REACH_RANK: Final = {"none": 0, "visible": 1, "active": 2, "safety": 3}
-SAFETY_FACTS: Final = frozenset({"critical", "target_critical", "controls_critical"})
+# What it acts on; says nothing about safety while the automation or script is switched off.
+ACTING_FACTS: Final = frozenset({"target_critical", "controls_critical"})
+SAFETY_FACTS: Final = ACTING_FACTS | {"critical", "feeds_critical"}
 ACTIVE_FACTS: Final = frozenset(
-    {"used_by_active", "runs_active", "runs_failing", "blueprint_shared", "no_restart"}
+    {
+        "used_by_active",
+        "used_indirectly",
+        "runs_active",
+        "runs_failing",
+        "rejected",
+        "blueprint_shared",
+        "no_restart",
+    }
 )
 VISIBLE_FACTS: Final = frozenset(
     {
         "on_dashboards",
+        "used_in_part",
+        "shown_indirectly",
         "many_dependents",
         "runs_inactive",
         "voice",
+        "in_integration",
         "silent_gap",
         "voice_assistant",
         "voice_devices",
@@ -64,6 +84,15 @@ FLOOR_RULES: Final = frozenset({OUTAGE_RULE, REAUTH_RULE, APP_RULE})
 # Outages that often come back by themselves: watched before they count.
 HEALING_RULES: Final = frozenset({*ENTITY_OUTAGE_RULES, DEVICE_RULE, OUTAGE_RULE, APP_RULE})
 NOT_PROVIDED_RULE: Final = "entity.not_provided"
+# An entity that is gone for good: a leftover, unless something still needs it.
+GONE_RULES: Final = frozenset(
+    {
+        NOT_PROVIDED_RULE,
+        "entity.state_missing",
+        "entity.device_missing",
+        "entity.config_entry_missing",
+    }
+)
 HINT_RULES: Final = frozenset(
     {"config_entry.missing_attribute", "device.not_seen", "device.mqtt_silent"}
 )
@@ -122,6 +151,8 @@ def _own_reach(finding: dict[str, Any]) -> str:
     # Home Assistant exposes media players to Assist unasked: for a device people switch off that says nothing.
     if finding.get("switch_off"):
         facts.discard("voice")
+    if any(fact.get("off") for fact in finding.get("impact_facts") or []):
+        facts -= ACTING_FACTS
     if facts & SAFETY_FACTS:
         return "safety"
     if facts & ACTIVE_FACTS:
@@ -129,6 +160,25 @@ def _own_reach(finding: dict[str, Any]) -> str:
     if facts & VISIBLE_FACTS:
         return "visible"
     return "none"
+
+
+def _in_use(finding: dict[str, Any]) -> bool:
+    """Whether something on uses the object, directly or through a helper, group or scene."""
+    return any(
+        fact["fact"] in ("used_by_active", "used_indirectly")
+        for fact in finding.get("impact_facts") or []
+    )
+
+
+def _still_needed(finding: dict[str, Any], by_key: dict[str, dict[str, Any]]) -> bool:
+    """Whether a gone entity is missed. Beside a working twin only its use counts: else every old lock entry
+    would ask for a look."""
+    if finding["rule_id"] not in GONE_RULES:
+        return False
+    if _in_use(finding):
+        return True
+    entity = by_key.get(f"entity:{finding['object_id']}") or {}
+    return finding["reach"] == "safety" and not entity.get("duplicate_of")
 
 
 def _guess(finding: dict[str, Any]) -> bool:
@@ -142,6 +192,21 @@ def _heals(finding: dict[str, Any]) -> bool:
         kind = ((finding.get("evidence") or [{}])[0]).get("kind")
         return kind not in DIRECT_ENTRY_STATES and kind != "paused"
     return True
+
+
+def _since(finding: dict[str, Any]) -> datetime | None:
+    try:
+        return datetime.fromisoformat(finding.get("first_detected_at") or "")
+    except (TypeError, ValueError):
+        return None
+
+
+def just_started(finding: dict[str, Any], now: datetime, hours: int) -> bool:
+    """Whether a safety sensor that is often unknown for a while, as after a restart, has only just become so."""
+    if finding["rule_id"] != "entity.state_unknown" or not finding.get("pattern_kept"):
+        return False
+    since = _since(finding)
+    return since is not None and now - since < timedelta(hours=hours)
 
 
 def linked_devices(devices: list[dict[str, Any]]) -> dict[str, list[str]]:
@@ -227,7 +292,8 @@ def _lift_reach(
     findings: list[dict[str, Any]],
     by_key: dict[str, dict[str, Any]],
 ) -> None:
-    """A device, integration or app reaches at least as far as the outages that hang on it."""
+    """A device, integration or app reaches at least as far as the outages that hang on it, a device also as far as
+    its gone entities that are still needed."""
 
     def owner_of(field: str) -> Callable[[dict[str, Any]], str | None]:
         return lambda f: (by_key.get(f"entity:{f['object_id']}") or {}).get(field)
@@ -242,27 +308,54 @@ def _lift_reach(
     )
     for below_rules, below_owner, above_rules, above_owner in steps:
         worst: dict[str, str] = {}
+        firm: set[str] = set()  # something safety below does not wait
         for finding in findings:
-            below = finding["rule_id"] in below_rules and not finding.get("ignored")
+            below = finding["rule_id"] in below_rules
+            # A gone entity its device is still missed for: a note on the device would hide it too.
+            below = below or (above_rules == (DEVICE_RULE,) and bool(finding.get("still_needed")))
+            below = below and not finding.get("ignored")
             owner = below_owner(finding) if below else None
             if owner and REACH_RANK[finding["reach"]] > REACH_RANK[worst.get(owner, "none")]:
                 worst[owner] = finding["reach"]
+            # Use by a neighbour is none of it: if it calls, the causes raise the device.
+            # A gone entity nothing uses is worth a look, but no alarm: neither is its device.
+            unused = finding.get("still_needed") and not _in_use(finding)
+            if (
+                owner
+                and finding["reach"] == "safety"
+                and not finding.get("just_started")
+                and not unused
+            ):
+                firm.add(owner)
         for finding in findings:
             owner = above_owner(finding) if finding["rule_id"] in above_rules else None
             if owner and REACH_RANK[worst.get(owner, "none")] > REACH_RANK[finding["reach"]]:
+                own_calls = REACH_RANK[finding["reach"]] >= REACH_RANK["active"]
                 finding["reach"] = worst[owner]
                 finding["reach_lifted"] = True
+                if worst[owner] == "safety" and owner not in firm and not own_calls:
+                    finding["just_started"] = True
+
+
+def is_hint(finding: dict[str, Any]) -> bool:
+    """Whether a finding is only an observation; a silent device with something hanging on it is more."""
+    if finding["rule_id"] == "device.mqtt_silent" and finding.get("reach") in ("safety", "active"):
+        return False
+    return finding["rule_id"] in HINT_RULES
 
 
 def _urgency(finding: dict[str, Any]) -> str:
     if (
-        finding["rule_id"] in HINT_RULES
+        is_hint(finding)
         or finding.get("runtime_created")
         or finding.get("topic", topic_of(finding["rule_id"])) == UNNEEDED
     ):
         return "whenever"
     reach = finding["reach"]
     level = {"safety": "now", "active": "now", "visible": "soon", "none": "whenever"}[reach]
+    # A gone lock or detector that nothing on uses is worth a look, but no alarm.
+    if finding.get("still_needed") and not _in_use(finding):
+        level = "soon"
     # A guess does not call for you now; a stopped app that only inherits from below is no guess.
     if (
         level == "now"
@@ -276,6 +369,8 @@ def _urgency(finding: dict[str, Any]) -> str:
         and finding["rule_id"] == "config_entry.missing_entity"
         and ((finding.get("evidence") or [{}])[0]).get("integration_settings")
     ):
+        level = "soon"
+    if level == "now" and finding.get("just_started"):
         level = "soon"
     if finding["rule_id"] in FLOOR_RULES and URGENCY_RANK[level] < URGENCY_RANK["soon"]:
         level = "soon"
@@ -307,36 +402,38 @@ def apply_urgency(
             "switch_off",
             "urgency_from",
             "waits_longer",
+            "still_needed",
         ):
             finding.pop(key, None)
         if _switch_off(finding, by_key, parts):
             finding["switch_off"] = True
+        if just_started(finding, now, other_hours):
+            finding["just_started"] = True
         finding["reach"] = _own_reach(finding)
         finding["guess"] = _guess(finding)
+        if finding["rule_id"] in GONE_RULES:
+            if _still_needed(finding, by_key):
+                finding["still_needed"] = True
+            finding["topic"] = topic_for(finding)
     _lift_reach(findings, by_key)
     for finding in findings:
         finding["urgency"] = _urgency(finding)
         finding["watching"] = False
-        since_text = finding.get("first_detected_at")
+        since = _since(finding)
         heals = _heals(finding)
-        if not (heals or finding["rule_id"] == NOT_PROVIDED_RULE) or not isinstance(
-            since_text, str
-        ):
-            continue
-        try:
-            since = datetime.fromisoformat(since_text)
-        except ValueError:
+        if not (heals or finding["rule_id"] == NOT_PROVIDED_RULE) or since is None:
             continue
         age = now - since
         if heals and age >= timedelta(hours=long_hours):
             finding["long_off"] = True
-        if finding["reach"] == "safety":
+        safety = finding["reach"] == "safety"
+        if safety and not finding.get("still_needed"):
             continue
-        short = heals and finding["reach"] == "active" and not finding.get("switch_off")
+        short = safety or (heals and finding["reach"] == "active" and not finding.get("switch_off"))
         grace = timedelta(hours=active_hours if short else other_hours)
         # What came back by itself after earlier restarts is given the time it took then.
         learned = finding.get("after_start")
-        if learned and learned["last"] < long_hours * 3600:
+        if learned and not safety and learned["last"] < long_hours * 3600:
             longer = min(timedelta(seconds=2 * learned["longest"]), timedelta(hours=long_hours))
             if longer > grace:
                 grace = longer
@@ -344,7 +441,8 @@ def apply_urgency(
         if age < grace:
             finding["watching"] = True
             finding["watch_until"] = (since + grace).isoformat()
-    # An automation that does nothing because of an outage waits as long as the outage does.
+    # An automation that does nothing because of an outage waits as long as the outage does, unless it guards
+    # something: safety is never watched.
     waits = {
         f["object_id"]: f["watch_until"]
         for f in findings
@@ -352,17 +450,17 @@ def apply_urgency(
     }
     for finding in findings:
         finding.pop("reach_lifted", None)
+        finding.pop("just_started", None)
         until = [waits[e] for e in finding.get("needs", ()) if e in waits]
-        if until:
+        if until and finding["reach"] != "safety":
             finding["watching"], finding["watch_until"] = True, max(until)
 
 
 def quiet(finding: dict[str, Any]) -> bool:
     """Whether a finding is no news yet: watched, still waiting before it counts, or only a hint."""
-    return (
-        bool(finding.get("watching") or finding.get("waiting") or finding.get("runtime_created"))
-        or finding["rule_id"] in HINT_RULES
-    )
+    return bool(
+        finding.get("watching") or finding.get("waiting") or finding.get("runtime_created")
+    ) or is_hint(finding)
 
 
 def chain_keys(cause: dict[str, Any], causes: dict[str, dict[str, Any]]) -> list[str]:

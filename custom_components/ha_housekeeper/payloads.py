@@ -37,6 +37,7 @@ class ExposureItem(TypedDict):
     entity_id: str
     name: str
     assistants: NotRequired[list[str]]
+    known: bool  # said to be meant so, for every assistant that reaches it
 
 
 class ExposureIntegration(TypedDict):
@@ -47,16 +48,27 @@ class ExposureIntegration(TypedDict):
 
 
 class ExposureFinding(TypedDict):
+    id: str  # the kind, with the assistant and name or the domain where a kind can stand twice
     kind: str
     level: str
     count: int
     items: NotRequired[list[ExposureItem]]
     assistant: NotRequired[str]
     assistants: NotRequired[list[str]]
+    open_assistants: NotRequired[list[str]]  # those nobody said are meant so
     integrations: NotRequired[list[ExposureIntegration]]
     reach: NotRequired[int]
     alias: NotRequired[str]
     domain: NotRequired[str]
+    open: int  # how many of them nobody said are meant so
+    known: dict[str, str] | None  # {"at"}: all of it is meant so
+    added: bool  # it was meant so as a whole, then something was added
+
+
+class ExposureReach(TypedDict):
+    kind: str  # the domain; of covers only garage doors, gates and doors
+    counts: dict[str, int]  # per assistant
+    no_pin: int
 
 
 class ExposureResult(TypedDict):
@@ -66,6 +78,7 @@ class ExposureResult(TypedDict):
     assistants: list[ExposureAssistant]
     bridges: list[ExposureBridge]
     webhooks: int  # a count only, never an id or a url
+    reach: list[ExposureReach]
     checked: int
     findings: list[ExposureFinding]
 
@@ -103,6 +116,7 @@ class ReliabilityResult(Reply):
     missing: NotRequired[bool]
     entries: list[ReliabilityRow]
     unstable: dict[str, Any]
+    joint: list[dict[str, Any]]
     window_days: int
     coverage: ReliabilityCoverage
     comparison: dict[str, bool]
@@ -124,6 +138,7 @@ class RunsRow(TypedDict, total=False):
     mean_ms: int | None
     max_ms: int | None
     per_day: list[int]
+    errors_per_day: list[int]
     lower_bound: bool
     change: dict[str, Any] | None
     findings: list[dict[str, Any]]
@@ -167,7 +182,9 @@ class DbHealthResult(Reply, total=False):
     estimated: bool  # MariaDB/MySQL: the server estimates the size
     db_bytes: int | None
     wal_bytes: int | None
+    checked: list[str]  # the kinds of findings that could be looked for
     growth: dict[str, Any]
+    size_days: list[dict[str, Any]]  # the last stored days, oldest first: day, bytes
     restart_gaps: int
     integrity: dict[str, Any]
     tables: list[dict[str, Any]]  # the largest tables: name, bytes (data and indexes)
@@ -311,12 +328,15 @@ class PlanSummary(TypedDict):
     undoable: bool
     summary: dict[str, Any] | None
     file_snapshot_dropped: bool
-    followup: str | None  # watching, clean, regression, stopped
+    followup: str | None  # watching, clean, regression, acknowledged, stopped
     followup_until: str | None
     objects: list[str]
     done_objects: list[str]
     done_count: int
     kinds: list[str]
+    kind_counts: dict[str, int]
+    names: list[str]
+    repaired: list[str]
 
 
 class RecorderSpan(TypedDict):
@@ -343,7 +363,8 @@ class EntitySpaceRanking(TypedDict, total=False):
 
     entities: list[
         dict[str, Any]
-    ]  # entity_id, rows, states_bytes, variants, shared, attrs_bytes, bytes
+    ]  # entity_id, rows, rows_24h (None: not counted), states_bytes, variants, shared, attrs_bytes,
+    # bytes; the finished result also used, has_statistics, known, excluded, suggest_exclude
     entities_total: int
     loose_states_bytes: int  # states without an entity
     loose_attrs_bytes: int  # attribute rows no state uses

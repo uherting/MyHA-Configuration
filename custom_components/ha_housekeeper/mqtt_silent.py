@@ -10,7 +10,8 @@ Only a message that arrived live counts as a sign of life. One the broker had ke
 delivered after every restart and says nothing. A topic that several devices listen to (the status of a
 bridge) says nothing about a single one either, so a device without a topic of its own is not watched.
 Time without Home Assistant or without the broker does not count against a device, and one that came
-back from a long pause before gets at least twice that pause.
+back from a long pause before gets at least twice that pause. A device with something hanging on it is
+found sooner: after a short time, or twice its pause, but never later than the limit of the others.
 """
 
 from __future__ import annotations
@@ -24,7 +25,9 @@ from typing import Any, Final
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .const import MQTT_SILENT_STORAGE_KEY, STORAGE_VERSION
+from .const import IMPORTANT_SILENT_DAYS, MQTT_SILENT_STORAGE_KEY, STORAGE_VERSION
+from .impact import DEVICE_RULE, ENTITY_OUTAGE_RULES
+from .urgency import just_started
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -89,6 +92,67 @@ def read_mqtt(
     except (AttributeError, KeyError, TypeError):
         _LOGGER.debug("The MQTT integration keeps its messages differently", exc_info=True)
         return None
+
+
+def _limit_days(limit_days: int, pause: int, important: bool) -> int | None:
+    """After how many days of silence a device counts; ``None`` with the detection switched off."""
+    if not limit_days:
+        return None
+    if important:
+        return min(max(IMPORTANT_SILENT_DAYS, 2 * pause), limit_days)
+    return max(limit_days, 2 * pause)
+
+
+def down_devices(
+    findings: list[dict[str, Any]], entities: list[dict[str, Any]], now: datetime, hours: int
+) -> set[str]:
+    """Devices whose own finding stands for their silence.
+
+    Not one with a sensor that is let off for the first day after a restart (``just_started``): its device is
+    let off with it, the silence is not.
+    """
+    device_of = {e["object_id"]: e.get("device_id") for e in entities}
+    waiting = {device_of.get(f["object_id"]) for f in findings if just_started(f, now, hours)}
+    return {f["object_id"] for f in findings if f["rule_id"] == DEVICE_RULE} - waiting
+
+
+def settle_silent(
+    findings: list[dict[str, Any]],
+    entities: list[dict[str, Any]],
+    carriers: dict[str, frozenset[str]],
+    now: datetime,
+    hours: int,
+) -> tuple[list[dict[str, Any]], set[str]]:
+    """Leave out what would be said twice, once the decisions are on the findings.
+
+    A silent device whose important entities (``carriers``) all show an outage adds nothing; an outage
+    that is hidden does not count, nor one still let off for its first day after a restart. What the
+    sensors of the others no longer report is part of their silence. Returns the findings and the keys of
+    the silent ones left out, whose decisions are kept.
+    """
+    shown = {
+        f["object_id"]
+        for f in findings
+        if f["rule_id"] in ENTITY_OUTAGE_RULES
+        and not f.get("ignored")
+        and not just_started(f, now, hours)
+    }
+    silent, left = set(), set()
+    for finding in findings:
+        if finding["rule_id"] != RULE:
+            continue
+        carried = carriers.get(finding["object_id"])
+        if carried and carried <= shown:
+            left.add(finding["key"])
+        else:
+            silent.add(finding["object_id"])
+    covered = {e["object_id"] for e in entities if e.get("device_id") in silent}
+    return [
+        f
+        for f in findings
+        if not (f["rule_id"] == "entity.stale" and f["object_id"] in covered)
+        and not (f["rule_id"] == RULE and f["key"] in left)
+    ], left
 
 
 class MqttSilentStore:
@@ -182,6 +246,7 @@ class MqttSilentStore:
         devices: list[dict[str, Any]],
         now: datetime,
         limit_days: int,
+        important: frozenset[str] = frozenset(),
     ) -> None:
         """Tell each announced device its last message, its limit and the topic of its announcement."""
         for device in devices:
@@ -196,7 +261,7 @@ class MqttSilentStore:
                 "last_message": item.get("last"),
                 "watched_since": item["since"],
                 "longest_pause_days": pause,
-                "limit_days": max(limit_days, 2 * (pause or 0)) if limit_days else None,
+                "limit_days": _limit_days(limit_days, pause or 0, device["object_id"] in important),
                 "topic": found.topics[0],
                 "topics": len(found.topics),
             }

@@ -496,6 +496,15 @@ async def entry_reports(hass: HomeAssistant) -> list[dict[str, Any]]:
     return items
 
 
+def access_automations(scanner: Any, snapshot: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The automations of a snapshot with their triggers, for the webhooks of ``access_report``."""
+    return [
+        {**item, **(scanner.get_details("automation", item["object_id"]) or {})}
+        for item in (snapshot or {}).get("objects", [])
+        if item["object_type"] == "automation"
+    ]
+
+
 async def access_report(
     hass: HomeAssistant, ignored: Any, automations: list[dict[str, Any]] | None = None
 ) -> dict[str, Any]:
