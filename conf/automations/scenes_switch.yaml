@@ -5,11 +5,11 @@
 # ############################################################
 
 # ############################################################
-#  Activate Good Night scene at 10:30 PM
+#  Activate Good Night scene
 # ############################################################
-- alias: Activate Good Night scene at 10:30 PM
+- alias: Activate Good Night scene
   id: "01a2902f-2f65-77ac-81c7-50effbcfe9bd"
-  description: "Activate the Good Night scene at 10:30 PM"
+  description: "Activate the Good Night scene"
   mode: single
   max_exceeded: silent
 
@@ -17,7 +17,7 @@
   # --------------------- TRIGGER ---------------------
   triggers:
     - trigger: time
-      at: "22:30:00"
+      at: "23:30:00"
   # -------------------- CONDITIONS -------------------
   conditions: []
   # --------------------- ACTIONS ---------------------
