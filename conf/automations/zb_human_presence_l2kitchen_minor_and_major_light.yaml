@@ -47,30 +47,38 @@
               entity_id: binary_sensor.sun_dwn_twilight
               state: "on"
           then:
+            # main light on
             - action: switch.turn_on
               entity_id: switch.l2storage01_l2_kitchen01_ssr_09
-
-# ############################################################
-# L2 Kitchen minor/major off after there is no motion for x minutes
-# ############################################################
-- alias: L2 Kitchen minor/major off when ZB HumanPresence not detected for a while
-  id: "b741c8ff-bea9-4648-a7f6-c0edb59cf0df"
-  initial_state: true
-  # --------------------- TRIGGER ---------------------
-  # no motion is detected for x minutes or door is closed
-  triggers:
-    - trigger: state
-      entity_id: binary_sensor.zb_humanpresence_l2_kitchen_01_presence
-      to: "off"
-      for:
-        minutes: 1
-  # --------------------- ACTIONS ---------------------
-  action:
-    # --------------------- SSR OFF ---------------------
-    - action: switch.turn_off
-      entity_id: switch.l2kitchen01_ssr_01
-    - action: switch.turn_off
-      entity_id: switch.l2storage01_l2_kitchen01_ssr_09
-# ############################################################
-#  END OF FILE
-# ############################################################
+            # wait until current_temperature is below 23
+            - wait_template: >
+                {{ (is_state('binary_sensor.zb_humanpresence_l2_kitchen_01_presence', 'off')) }}
+            - action: light.turn_off
+              entity_id: light.wled_corridor
+#
+# as wait_template: is being used above we no longer need the automation below
+#
+# # ############################################################
+# # L2 Kitchen minor/major off after there is no motion for x minutes
+# # ############################################################
+# - alias: L2 Kitchen minor/major off when ZB HumanPresence not detected for a while
+#   id: "b741c8ff-bea9-4648-a7f6-c0edb59cf0df"
+#   initial_state: true
+#   # --------------------- TRIGGER ---------------------
+#   # no motion is detected for x minutes or door is closed
+#   triggers:
+#     - trigger: state
+#       entity_id: binary_sensor.zb_humanpresence_l2_kitchen_01_presence
+#       to: "off"
+#       for:
+#         minutes: 1
+#   # --------------------- ACTIONS ---------------------
+#   action:
+#     # --------------------- SSR OFF ---------------------
+#     - action: switch.turn_off
+#       entity_id: switch.l2kitchen01_ssr_01
+#     - action: switch.turn_off
+#       entity_id: switch.l2storage01_l2_kitchen01_ssr_09
+# # ############################################################
+# #  END OF FILE
+# # ############################################################
