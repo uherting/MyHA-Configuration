@@ -26,9 +26,9 @@
   #       states('binary_sensor.is_it_safe_to_send_notifications')
   #     }}"
   # -------------------- CONDITIONS -------------------
-  condition: []
+  conditions: []
   # --------------------- ACTIONS ---------------------
-  action:
+  actions:
     # ------------------- SEND NOTIFICATION -------------------
     - action: script.tg_send_txt
       data:

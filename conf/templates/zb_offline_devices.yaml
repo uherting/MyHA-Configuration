@@ -16,16 +16,15 @@
       unique_id: "ff0fb012-8a84-452d-88d0-9c9a4a6a7e03"
       icon: mdi:counter
       # availability: True  # defaults to True
-      # unit_of_measurement: "cm"  # unnecessary!!!
-      # the state unnecessary and useless!!!
       state: >-
         {% set result = namespace(sensors=[]) %}
         {% for s in states.sensor
             | selectattr('attributes.device_class', 'defined')
             | selectattr('attributes.device_class', '==', 'timestamp')
             | selectattr('object_id', 'search', 'last_seen')
-            if states(s.entity_id) == 'unavailable' or
-               ((now() - (states(s.entity_id) | as_datetime)) > timedelta(days=1)) %}
+            if (states(s.entity_id) == 'unavailable') or
+               ((states(s.entity_id) != 'unavailable') and 
+               ((now() - (states(s.entity_id) | as_datetime)) > timedelta(days=1))) %}
           {% set result.sensors = result.sensors + [s.name | replace(' Last seen', '')] %}
         {% endfor %}
         {{ result.sensors }}
@@ -36,8 +35,9 @@
               | selectattr('attributes.device_class', 'defined')
               | selectattr('attributes.device_class', '==', 'timestamp')
               | selectattr('object_id', 'search', 'last_seen')
-              if states(s.entity_id) == 'unavailable' or
-                 ((now() - (states(s.entity_id) | as_datetime)) > timedelta(days=1)) %}
+              if (states(s.entity_id) == 'unavailable') or
+                ((states(s.entity_id) != 'unavailable') and 
+                ((now() - (states(s.entity_id) | as_datetime)) > timedelta(days=1))) %}
             {% set result.sensors = result.sensors + [s.name | replace(' Last seen', '')] %}
           {% endfor %}
           {{ result.sensors }}
